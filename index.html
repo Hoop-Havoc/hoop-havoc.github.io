@@ -317,7 +317,6 @@ canvas.fxprev{display:block;width:100%;height:130px;border:3px solid #0b0612;box
           <text class="tw b" x="74" y="196">Havoc</text>
         </g>
       </svg>
-      <p class="tag">One button. Floppy players. Ridiculous dunks. Every point drops you on a brand new court.</p>
       <div class="modes">
         <button class="btn red" id="b1p" type="button"><b>Singleplayer</b><small>You're the Hot Dogs</small></button>
         <button class="btn split" id="b2p" type="button"><b>Multiplayer</b><small>Hot Dogs vs Ice Pops</small></button>
@@ -10202,8 +10201,9 @@ document.head.insertAdjacentHTML('beforeend', `<style id="hhCos">
 .pat-galaxy{background:radial-gradient(circle at 30% 30%,#fff 1px,transparent 2px) 0 0/10px 10px,linear-gradient(135deg,#46208c,#e8483b)}.pat-gold{background:#e8483b;box-shadow:inset 0 0 0 3px #ffd34d}.pat-royal{background:linear-gradient(135deg,#e8483b 38%,#ffd34d 38% 56%,#e8483b 56%);box-shadow:inset 0 0 0 2px #ffd34d}
 @media (max-width:640px){.lookwrap{grid-template-columns:1fr}.lookcard{position:static}}
 </style>`);
-const GAME_VERSION = 142;
+const GAME_VERSION = 143;
 const UPDATES = [
+  [143, 'Cleaner title', ['Removed the line of text under the title logo on the home screen.']],
   [142, 'Relay on', ['Online play now has its own relay server. If two players can\'t connect directly, the game goes through the relay instead of failing.']],
   [141, 'Relay ready', ['Online play can now use a Cloudflare relay when a direct connection between two players fails.']],
   [140, 'Fewer taunts', ['The winning team laughs at the other team much less often, and never when someone is doing their celebration, so custom green celebrations show up again.',
