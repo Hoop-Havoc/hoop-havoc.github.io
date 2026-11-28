@@ -8994,9 +8994,23 @@ function drawPing() {
   ctx.fillStyle = 'rgba(18,11,28,.78)'; rr(12, 12, w, 22, 11); ctx.fill(); ctx.fillStyle = c; ctx.beginPath(); ctx.arc(22, 23, 3.5, 0, 7); ctx.fill(); ctx.fillStyle = CREAM; ctx.fillText(t, 30, 24);
   ctx.restore();
 }
+// Cloudflare relay: a tiny Cloudflare Worker hands out short-lived relay logins (the secret key stays on Cloudflare, never in this page).
+// Paste the Worker's address here to switch it on. Left empty, the game uses the free public servers above.
+const TURN_URL = '';
+let turnAt = 0;
+function netLoadTurn() {
+  if (!TURN_URL || window.__netTest || performance.now() - turnAt < 3.6e6 && turnAt) return Promise.resolve();
+  const ac = new AbortController(), to = setTimeout(() => ac.abort(), 4000);
+  return fetch(TURN_URL, { signal: ac.signal }).then(r => r.ok ? r.json() : null).then(j => {
+    const list = j && j.iceServers; if (!Array.isArray(list) || !list.length) return;
+    const clean = list.map(s => ({ ...s, urls: [].concat(s.urls || []).filter(u => !/:53(\?|$)/.test(u)) })).filter(s => s.urls.length);   // port 53 times out in browsers
+    NET_OPTS.config.iceServers = [NET_OPTS.config.iceServers[0], ...clean]; turnAt = performance.now();
+  }).catch(() => {}).finally(() => clearTimeout(to));
+}
 function netLoadPeer() {
-  if (window.Peer || window.__netTest) return Promise.resolve();
-  return new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'; s.onload = ok; s.onerror = () => no(new Error('load')); document.head.appendChild(s); });
+  if (window.__netTest) return Promise.resolve();
+  if (window.Peer) return netLoadTurn();
+  return new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'; s.onload = ok; s.onerror = () => no(new Error('load')); document.head.appendChild(s); }).then(netLoadTurn);
 }
 // a tiny wrapper so the game doesn't care whether it's PeerJS or the local test channel
 function netWrapPeer(c) { const w = { send: o => { try { if (c.open) c.send(o); } catch (e) {} }, close: () => { try { c.close(); } catch (e) {} } }; c.on('data', d => { if (net && net.conn === w) netRecv(d); }); c.on('close', () => { if (net && net.conn === w) netDrop(); }); c.on('error', () => { if (net && net.conn === w) netDrop(); }); return w; }
@@ -10186,8 +10200,9 @@ document.head.insertAdjacentHTML('beforeend', `<style id="hhCos">
 .pat-galaxy{background:radial-gradient(circle at 30% 30%,#fff 1px,transparent 2px) 0 0/10px 10px,linear-gradient(135deg,#46208c,#e8483b)}.pat-gold{background:#e8483b;box-shadow:inset 0 0 0 3px #ffd34d}.pat-royal{background:linear-gradient(135deg,#e8483b 38%,#ffd34d 38% 56%,#e8483b 56%);box-shadow:inset 0 0 0 2px #ffd34d}
 @media (max-width:640px){.lookwrap{grid-template-columns:1fr}.lookcard{position:static}}
 </style>`);
-const GAME_VERSION = 140;
+const GAME_VERSION = 141;
 const UPDATES = [
+  [141, 'Relay ready', ['Online play can now use a Cloudflare relay when a direct connection between two players fails.']],
   [140, 'Fewer taunts', ['The winning team laughs at the other team much less often, and never when someone is doing their celebration, so custom green celebrations show up again.',
     'Taunt lines like "HAHAHAHA!" now use the same speech bubbles as everything else players say.']],
   [139, 'Mayhem', ['Singleplayer is red and Multiplayer is blue on the home screen.', 'New mode, Mayhem: turbo speed, golden balls, Havoc rounds, power-up rain and two random twists every point. First to 11.',
