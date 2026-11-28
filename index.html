@@ -8982,7 +8982,9 @@ const NET_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const netCode = () => Array.from({ length: 4 }, () => NET_ABC[Math.floor(Math.random() * NET_ABC.length)]).join('');
 const NET_OPTS = { config: { iceServers: [
   { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun2.l.google.com:19302', 'stun:stun3.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] },
-  { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:80?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject' } ] } };   // the relay only carries the game when a direct link fails
+  { urls: ['stun:stun.relay.metered.ca:80'] },
+  { urls: ['turn:global.relay.metered.ca:80', 'turn:global.relay.metered.ca:80?transport=tcp', 'turn:global.relay.metered.ca:443', 'turns:global.relay.metered.ca:443?transport=tcp',
+           'turn:standard.relay.metered.ca:80', 'turns:standard.relay.metered.ca:443?transport=tcp'], username: 'e6fe3bb9bad7603f6bb73374', credential: 'YCXeI+TNNT+UTxXc' } ] } };   // the relay only carries the game when a direct link fails
 let netPing = 0, netPingT = 0;
 function netPingTick(now) {
   if (!net || !net.ready || now - netPingT < 1000) return; netPingT = now; net.conn.send({ t: 'ping', c: now });
@@ -10200,8 +10202,9 @@ document.head.insertAdjacentHTML('beforeend', `<style id="hhCos">
 .pat-galaxy{background:radial-gradient(circle at 30% 30%,#fff 1px,transparent 2px) 0 0/10px 10px,linear-gradient(135deg,#46208c,#e8483b)}.pat-gold{background:#e8483b;box-shadow:inset 0 0 0 3px #ffd34d}.pat-royal{background:linear-gradient(135deg,#e8483b 38%,#ffd34d 38% 56%,#e8483b 56%);box-shadow:inset 0 0 0 2px #ffd34d}
 @media (max-width:640px){.lookwrap{grid-template-columns:1fr}.lookcard{position:static}}
 </style>`);
-const GAME_VERSION = 141;
+const GAME_VERSION = 142;
 const UPDATES = [
+  [142, 'Relay on', ['Online play now has its own relay server. If two players can\'t connect directly, the game goes through the relay instead of failing.']],
   [141, 'Relay ready', ['Online play can now use a Cloudflare relay when a direct connection between two players fails.']],
   [140, 'Fewer taunts', ['The winning team laughs at the other team much less often, and never when someone is doing their celebration, so custom green celebrations show up again.',
     'Taunt lines like "HAHAHAHA!" now use the same speech bubbles as everything else players say.']],
