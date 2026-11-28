@@ -276,7 +276,28 @@ canvas.fxprev{display:block;width:100%;height:130px;border:3px solid #0b0612;box
 .gsm{display:block;margin-top:4px;font-size:11px;opacity:.75}
 @media (max-width:720px){.gar{grid-template-columns:1fr}.gside{position:static;display:grid;grid-template-columns:150px 1fr;grid-template-rows:auto auto}.gside1{grid-row:1/3}.gstage .lookpv{height:150px}.gar canvas.fxprev.gfx{height:80px}}
 @media (max-height:430px){.gar{grid-template-columns:170px 1fr;gap:10px}.gside{gap:6px}.gstage .lookpv{height:130px}.gplate b{font-size:15px}.gar canvas.fxprev.gfx{height:56px}.gkits{gap:4px}.gkp{width:32px;height:32px}.gks{font-size:9px;padding:3px}.ggrid{grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:6px}.gt{padding:6px 4px}.gimg,.gemo{width:44px;height:44px;line-height:44px;font-size:26px}.gtab{padding:6px 8px;font-size:11px}}
-@media (prefers-reduced-motion:reduce){.gt,.gtab{transition:none}.gt.pop{animation:none}}
+.gstage .lookpv{animation:gIdle 2.6s ease-in-out infinite;transform-origin:50% 92%}
+@keyframes gIdle{50%{transform:translateY(-3px) scaleY(1.01)}}
+.gside1.eq .gstage .lookpv{animation:gHop .62s cubic-bezier(.3,1.5,.5,1)}
+@keyframes gHop{0%{transform:scale(1,1)}18%{transform:scale(1.08,.9)}45%{transform:translateY(-22px) scale(.95,1.06) rotate(-4deg)}70%{transform:translateY(0) scale(1.06,.93)}100%{transform:none}}
+.gside1::before{content:"";position:absolute;left:50%;top:58%;width:30px;height:30px;margin:-15px;border-radius:50%;border:3px solid var(--mustard,#ffc83d);opacity:0;pointer-events:none;z-index:2}
+.gside1.eq::before{animation:gRing .6s ease-out .18s}
+@keyframes gRing{0%{opacity:.9;transform:scale(.4)}100%{opacity:0;transform:scale(6.5)}}
+.gside1.try .gstage{animation:gTry .18s ease-out}
+@keyframes gTry{from{opacity:.55;transform:translateY(3px)}}
+.gside1.try .gplate small::after{content:" · trying on"}
+.gpane.gin2 .gt{animation:gIn .26s cubic-bezier(.2,.9,.3,1) backwards;animation-delay:calc(var(--i,0) * 22ms)}
+@keyframes gIn{from{opacity:0;transform:translateY(8px)}}
+.gt.shake{animation:gShake .36s ease}
+@keyframes gShake{20%,60%{transform:translateX(-5px) rotate(-2deg)}40%,80%{transform:translateX(5px) rotate(2deg)}}
+.gnb{position:absolute;top:5px;left:5px;padding:2px 6px;background:#ff4d6d;color:#fff;font:700 9px/1.2 var(--pixel,inherit);font-style:normal;border:2px solid #0b0612;animation:gNb 1.4s ease-in-out infinite;z-index:1}
+@keyframes gNb{50%{transform:scale(1.12)}}
+.gtab.hasnew{position:relative}.gtab.hasnew[aria-selected="true"]::after{display:none}.gtab.hasnew::after{content:"";position:absolute;top:-4px;right:-4px;width:11px;height:11px;border-radius:50%;background:#ff4d6d;border:2px solid #0b0612}
+.gkp.kon{animation:gKit .5s cubic-bezier(.2,1.6,.4,1);box-shadow:0 0 0 3px var(--mustard,#ffc83d)}
+@keyframes gKit{40%{transform:scale(1.25) rotate(8deg)}}
+#bLocker.newdot{position:relative}#bLocker.newdot::after{content:"New";position:absolute;top:-8px;right:-8px;padding:2px 6px;background:#ff4d6d;color:#fff;font:700 10px/1.2 var(--pixel,inherit);border:2px solid #0b0612;animation:gNb 1.4s ease-in-out infinite}
+@media (max-height:720px) and (min-height:431px){.door{min-height:0!important;padding:8px 10px!important;flex-direction:row!important;justify-content:center;align-items:center;gap:7px}.door .plate,.door .handle,.door .vents{display:none!important}.door i{margin:0!important;width:18px!important;height:18px!important}.doors{margin-bottom:10px!important}.gstage .lookpv{height:160px}.gside1{padding-top:6px}.gplate b{font-size:17px}}
+@media (prefers-reduced-motion:reduce){.gt,.gtab{transition:none}.gt.pop,.gt.shake,.gpane.gin2 .gt,.gstage .lookpv,.gside1.eq .gstage .lookpv,.gside1.eq::before,.gside1.try .gstage,.gnb,.gkp.kon,#bLocker.newdot::after{animation:none}}
 
 .glvl{display:flex;align-items:center;gap:10px;margin:0 0 10px}.glvl b{font:700 14px/1 var(--pixel,inherit);color:var(--mustard,#ffc83d)}.glvl .xpbar{flex:1}.glvl small{font-size:11px;opacity:.8}
 @media (max-height:430px){.gdesc{display:none}.gt b{font-size:10.5px}.gt small{font-size:9px}.gplate small{display:none}.glvl{margin-bottom:6px}}
@@ -421,6 +442,7 @@ const $ = id => document.getElementById(id);
 const SV = (() => { let d = null; try { d = JSON.parse(localStorage.getItem('hh-save') || 'null'); } catch (e) {}
   return Object.assign({ xp: 0, car: {}, ach: {}, team: { name: 'HOT DOGS', c: 0 }, rules: {}, lock: null, maps: [], dunks: [], voice: true, daily: {}, best: {} }, d || {}); })();
 function persist() { try { localStorage.setItem('hh-save', JSON.stringify(SV)); } catch (e) {} }
+if (!SV.lvReset1) { SV.xp = 0; SV.lvReset1 = true; persist(); }
 const car = k => SV.car[k] || 0, carAdd = (k, n = 1) => { SV.car[k] = car(k) + n; };
 const DEF1 = { name: 'ICE POPS', color: '#2f7de1', dark: '#1b4e94' };
 const TOURNEY_LBL = r => ['round one', 'round two', 'round three', 'the quarterfinal', 'the semifinal', 'the final'][Math.min(5, r)] || 'the final';
@@ -8529,23 +8551,37 @@ async function acctFresh() {
   catch (e) { if (e.status === 400 || e.status === 401) { acct = null; acctSave(); acctUI(); } return false; }
 }
 async function acctUser() { const u = await sb('/auth/v1/user'); acct.id = u.id; acct.email = u.email || acct.email; try { acct.pw = (u.identities || []).some(x => x.provider === 'email') || (u.app_metadata && (u.app_metadata.providers || []).includes('email')); const un = u.user_metadata && u.user_metadata.username; if (un) { acct.user = un; if (!SV.username) SV.username = un; } } catch (e) {} acct.name = (u.user_metadata && (u.user_metadata.full_name || u.user_metadata.name)) || acct.name; acctSave(); }
-// pull the cloud save; if both exist, keep the one that's further along (and say so)
+const DEVICE_KEYS = ['vol', 'voice', 'noVib', 'replays', 'onboarded', 'toured', 'seenVer', 'btn', 'tutRepeat', 'tutMini', 'tourNext', 'lvReset1', 'pnCase', 'achReset1'];
+function saveMerge(a, b) {   // a = account, b = this device
+  const ax = a.xp || 0, bx = b.xp || 0, base = JSON.parse(JSON.stringify(ax >= bx ? a : b)), o = ax >= bx ? b : a;
+  base.xp = Math.max(ax, bx);
+  base.ach = { ...(o.ach || {}), ...(base.ach || {}) };
+  const mx = k => { base[k] = { ...(base[k] || {}) }; for (const [x, v] of Object.entries(o[k] || {})) if (typeof v === 'number') base[k][x] = Math.max(base[k][x] || 0, v); else if (!(x in base[k])) base[k][x] = v; };
+  mx('car'); mx('best');
+  for (const k of ['maps', 'dunks']) base[k] = [...new Set([...(base[k] || []), ...(o[k] || [])])];
+  const ks = [0, 1, 2].map(i => (base.kits || [])[i] || null), extra = (o.kits || []).filter(k => k && !ks.some(m => m && JSON.stringify(m) === JSON.stringify(k)));
+  for (let i = 0; i < 3 && extra.length; i++) if (!ks[i]) ks[i] = extra.shift(); if (ks.some(Boolean)) base.kits = ks;
+  base.gauntBest = Math.max(a.gauntBest || 0, b.gauntBest || 0) || undefined;
+  for (const k of DEVICE_KEYS) if (k in b) base[k] = b[k];
+  return base;
+}
+// pull the cloud save and merge this device's progress into it
 async function acctPull(first) {
   if (!(await acctFresh())) return;
   try {
     const rows = await sb(`/rest/v1/saves?select=data,updated_at&user_id=eq.${acct.id}`);
     const cloud = rows && rows[0] && rows[0].data;
     if (!cloud || typeof cloud !== 'object') { await acctPush(true); if (first) toast('Signed in', 'Your progress now saves to your account.'); return; }
-    const lx = SV.xp || 0, cx = cloud.xp || 0;
-    if (cx > lx || (first && cx === lx && JSON.stringify(cloud).length > JSON.stringify(SV).length)) {
-      Object.keys(SV).forEach(k => delete SV[k]); Object.assign(SV, cloud); SV.onboarded = true; persist(); try { syncLevel(); syncSettingsUI(); } catch (e) {}
-      if (first) toast('Welcome back!', `Loaded your account: level ${lvlInfo().L}.`);
-    } else { await acctPush(true); if (first) toast('Signed in', lx > cx ? 'This device was further along, so your account got updated.' : 'Your progress is saved to your account.'); }
+    if (!cloud.lvReset1) { cloud.xp = 0; cloud.lvReset1 = true; }
+    const before = JSON.stringify(SV), m = saveMerge(cloud, SV), lv0 = lvlInfo(cloud.xp || 0).L;
+    Object.keys(SV).forEach(k => delete SV[k]); Object.assign(SV, m); SV.onboarded = true; persist(); try { syncLevel(); syncSettingsUI(); } catch (e) {}
+    if (JSON.stringify(m) !== JSON.stringify(cloud)) await acctPush(true);
+    if (first) toast('Signed in', lvlInfo().L > lv0 ? `This device's progress moved onto your account. You're level ${lvlInfo().L}.` : `Your account is loaded: level ${lvlInfo().L}.`);
     if (acctGift()) await acctPush(true);
     acctSyncT = Date.now(); acctUI();
   } catch (e) { acctState = `Couldn't reach your account (${String(e.message || e.status || 'unknown').slice(0, 120)}). Progress is still saved on this device.`; acctUI(); }
 }
-const MAXED = ['themorningfallcorp@gmail.com'];
+const MAXED = [];   // the level 100 gift is off: every account restarted at level 1 in v144
 function acctGift() {   // these accounts are always level 100
   if (!acct || !acct.email || !MAXED.includes(String(acct.email).trim().toLowerCase())) return false;
   if (!SV.achReset1) { SV.ach = {}; SV.achReset1 = true; persist(); toast('Trophies reset', 'Your trophy case is empty again. Practice no longer gives trophies.'); }
@@ -8588,11 +8624,20 @@ async function acctSaveUser() {
   try { await sb('/auth/v1/user', { method: 'PUT', body: JSON.stringify({ data: { username: v } }) }); acctState = `Username saved: ${v}.`; } catch (e) { acctState = `Saved on this device. Couldn't reach your account (${String(e.message || '').slice(0, 80)}).`; }
   acctUI();
 }
-async function acctOut() { try { await sb('/auth/v1/logout', { method: 'POST' }); } catch (e) {} acct = null; acctSave(); acctState = 'Signed out. Your progress stays on this device too.'; acctUI(); }
+let acctOutArm = 0;
+async function acctOut() {
+  if (Date.now() - acctOutArm > 4000) { acctOutArm = Date.now(); const b = $('acOut'); if (b) b.textContent = 'Tap again to sign out'; setTimeout(() => { const b2 = $('acOut'); if (b2 && Date.now() - acctOutArm >= 4000) b2.textContent = 'Sign out'; }, 4100); return; }
+  acctOutArm = 0; clearTimeout(acctPushTimer); try { await acctPush(true); } catch (e) {}
+  try { await sb('/auth/v1/logout', { method: 'POST' }); } catch (e) {} acct = null; acctSave();
+  const keep = {}; for (const k of DEVICE_KEYS) if (k in SV) keep[k] = SV[k];
+  Object.keys(SV).forEach(k => delete SV[k]); Object.assign(SV, { xp: 0, car: {}, ach: {}, team: { name: 'HOT DOGS', c: 0 }, rules: {}, lock: null, maps: [], dunks: [], voice: true, daily: {}, best: {} }, keep); persist();
+  try { syncLevel(); syncSettingsUI(); } catch (e) {}
+  acctState = 'Signed out. This device is back to a fresh level 1 save. Sign in again to get your progress back.'; acctUI();
+}
 function acctHTML() {
   const ago = acctSyncT ? Math.max(0, Math.round((Date.now() - acctSyncT) / 60000)) : -1;
   if (acct && acct.id) return `<div class="acct"><div class="acct-h">Account</div><p class="acct-who">Signed in as <b>${(acct.name || acct.email || 'you').replace(/</g, '&lt;')}</b>${acct.name && acct.email ? `<small>${acct.email.replace(/</g, '&lt;')}</small>` : ''}</p>
-    <p class="acct-s">${acctState || (ago < 0 ? 'Your progress saves to your account automatically.' : ago === 0 ? 'Saved to your account just now.' : `Saved to your account ${ago} min ago.`)}</p>
+    <p class="acct-s">${acctState || (ago < 0 ? 'Your level, trophies, kits and gear save to your account automatically.' : ago === 0 ? 'Saved to your account just now.' : `Saved to your account ${ago} min ago.`)}</p>
     <label class="acct-l" for="acUser">Username <small>shown to friends online</small></label><div class="acct-row"><input id="acUser" maxlength="16" autocomplete="nickname" placeholder="Pick a username" value="${String(SV.username || acct.user || '').replace(/[^A-Za-z0-9_]/g, '')}"><button type="button" class="pick" id="acUserSave">Save</button></div>
     <div class="seg2"><button type="button" class="pick" id="acSync">Save now</button><button type="button" class="pick" id="acPw">${acct.pw ? 'Change password' : 'Set a password'}</button><button type="button" class="pick" id="acOut">Sign out</button></div>
     ${acct.pw ? '' : '<p class="acct-s">Set a password to also sign in by typing your email. It\'s the same account either way.</p>'}</div>`;
@@ -8931,9 +8976,12 @@ function showUnlocks(L) {
   return true;
 }
 let pendUnlock = 0;
+function lockerDot() { const b = $('bLocker'); if (!b) return; const on = SV.garSeenL !== undefined && lvlInfo().L > SV.garSeenL && unlocksBetween(SV.garSeenL, lvlInfo().L); b.classList.toggle('newdot', !!on); }
+function unlocksBetween(a, b) { for (let l = a + 1; l <= b; l++) if (unlocksAt(l).length) return true; return false; }
+setTimeout(() => { try { if (SV.garSeenL === undefined) { SV.garSeenL = lvlInfo().L; persist(); } lockerDot(); } catch (e) {} }, 300);
 function gainXP(n) {
   if (autoPlay) return; n = Math.round(n * 1.125);   // 1.5x the old rate
-  const b = lvlInfo().L; SV.xp += n; persist(); const a = lvlInfo().L;
+  const b = lvlInfo().L; SV.xp += n; persist(); const a = lvlInfo().L; try { lockerDot(); } catch (e) {}
   if (a >= 10) unlock('lvl10'); if (a >= 25) unlock('lvl25'); if (a >= 50) unlock('lvl50');
   if (a > b) { const mid = !attract && $('over').hidden && $('menu').hidden && (state === 'play' || state === 'intro' || state === 'scored');
     if (mid) { toast(`Level ${a}!`, 'New gear unlocked. See it after the game.'); pendUnlock = Math.max(pendUnlock || 0, a); } else if (!$('over').hidden || !showUnlocks(a)) toast(`Level ${a}!`, 'Unlocked: ' + rewardsAt(a).join(', ') + '.'); if (a >= 5) unlock('lvl5'); }
@@ -9603,6 +9651,8 @@ function garItems(tab) {   // [value, name, level, iconHTML, selected]
   }
   return [];
 }
+let garNewFrom = 999;
+const garNew = lv => lv > garNewFrom && lv <= lvlInfo().L;
 function garPane() {
   const L = lvlInfo().L;
   if (garTab === 'team') { const T = SV.team || {};
@@ -9613,8 +9663,8 @@ function garPane() {
       <button class="tog" type="button" role="switch" data-gsw="useMine" aria-checked="${!!SV.useMine}"><span>Always play as my team<small>Keep your name and colours; only the opponent changes.</small></span><i></i></button></div>`; }
   const items = garItems(garTab), desc = { jersey: 'Printed across your jerseys, with matching shorts and socks.', shoes: 'High-tops for your players. The best ones shine and glow.', band: 'Headbands with knot tails that flutter when you run.', trail: 'Follows your shots and passes. Hover to preview it above.', scorefx: 'Goes off at the rim when your team scores. Hover to preview it above.', star: (() => { const S = STARS.find(x => x[1] === (SV.style || {}).star); return 'A named star joins your named player in 2v2 games, and each one has a real perk.' + (S ? ` ${S[1]}: ${S[5]}` : ' Pick one below.'); })(), colour: 'Your team colour, used on jerseys and the scoreboard.', outfit: 'What your players wear in games.' }[garTab] || '';
   const owned = items.filter(it => it[2] <= L).length;
-  return `<p class="gdesc">${desc}<span class="gcount">${owned} / ${items.length} unlocked</span></p><div class="ggrid${garTab === 'outfit' ? ' gwide' : ''}">${items.map(([v, n, lv, ic, sel, sub]) => { const [rn, rc] = RARITY(lv), lk = lv > L;
-    return `<button type="button" class="gt${lk ? ' lk' : ''}" data-g="${garTab}" data-v="${v}" data-lv="${lv}" aria-pressed="${String(!!sel)}" ${lk ? 'aria-disabled="true"' : ''} style="--rc:${rc}">${ic}<b>${n}</b><small>${lk ? '🔒 Level ' + lv : sub || rn}</small></button>`; }).join('')}</div>`;
+  return `<p class="gdesc">${desc}<span class="gcount">${owned} / ${items.length} unlocked</span></p><div class="ggrid${garTab === 'outfit' ? ' gwide' : ''}">${items.map(([v, n, lv, ic, sel, sub], i) => { const [rn, rc] = RARITY(lv), lk = lv > L;
+    return `<button type="button" class="gt${lk ? ' lk' : ''}${garNew(lv) ? ' gnew' : ''}" data-g="${garTab}" data-v="${v}" data-lv="${lv}" aria-pressed="${String(!!sel)}" ${lk ? 'aria-disabled="true"' : ''} style="--rc:${rc};--i:${Math.min(i, 14)}">${ic}<b>${n}</b><small>${lk ? '🔒 Level ' + lv : sub || rn}</small>${garNew(lv) && !lk ? '<em class="gnb">New</em>' : ''}</button>`; }).join('')}</div>`;
 }
 function garSide(over) {   // the player, wearing what you're hovering if you're trying something on
   const sv = SV.style, st = SV.team; if (over) { if (over.g === 'colour') SV.team = { ...(SV.team || {}), c: +over.v }; else if (['jersey', 'shoes', 'band'].includes(over.g)) SV.style = { ...(SV.style || {}), [over.g === 'jersey' ? 'pattern' : over.g]: over.g === 'band' ? +over.v : over.v }; }
@@ -9627,9 +9677,12 @@ function garKits() {
     return `<div class="gkit${k ? '' : ' empty'}"><button type="button" class="gkp" data-kw="${i}" ${k ? `style="background-image:url(${patPNG((k.style || {}).pattern || 'solid', c[0], c[1], 96, 96)})" aria-label="Wear kit ${i + 1}"` : 'aria-label="Empty kit slot" disabled'}>${k ? '' : '+'}</button><small>${k ? String(niceName(k.name || '')).replace(/[<>&]/g, '').slice(0, 10) : 'Kit ' + (i + 1)}</small>${k && k.pname ? `<small class="gkpn">${String(k.pname).replace(/[<>&]/g, '').slice(0, 12)}</small>` : ''}<button type="button" class="gks" data-ks="${i}">${k ? 'Replace' : 'Save'}</button></div>`; }).join('');
 }
 function garage(room) {
+  if (SV.garSeenL === undefined) { SV.garSeenL = lvlInfo().L; persist(); }
+  garNewFrom = SV.garSeenL; if (SV.garSeenL !== lvlInfo().L) { SV.garSeenL = lvlInfo().L; persist(); } lockerDot();
   room.innerHTML = `<div class="gar"><aside class="gside"><div class="gside1">${garSide()}</div><canvas class="fxprev gfx" aria-label="Preview of your ball trail and score effect"></canvas><div class="gkits">${garKits()}</div></aside>
-    <section class="gmain">${(() => { const I = lvlInfo(); return `<div class="glvl"><b>Level ${I.L}</b><span class="xpbar"><i style="width:${I.cur / I.need * 100}%"></i></span><small>${I.cur} / ${I.need} XP</small></div>`; })()}<nav class="gtabs" role="tablist">${GAR_TABS.map(([k, n, ic]) => `<button type="button" class="gtab" role="tab" data-gt="${k}" aria-selected="${String(garTab === k)}"><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg><span>${n}</span></button>`).join('')}</nav><div class="gpane">${garPane()}</div></section></div>`;
+    <section class="gmain">${(() => { const I = lvlInfo(); return `<div class="glvl"><b>Level ${I.L}</b><span class="xpbar"><i style="width:${I.cur / I.need * 100}%"></i></span><small>${I.cur} / ${I.need} XP</small></div>`; })()}<nav class="gtabs" role="tablist">${GAR_TABS.map(([k, n, ic]) => `<button type="button" class="gtab${k !== 'team' && garItems(k).some(it => garNew(it[2])) ? ' hasnew' : ''}" role="tab" data-gt="${k}" aria-selected="${String(garTab === k)}"><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg><span>${n}</span></button>`).join('')}</nav><div class="gpane">${garPane()}</div></section></div>`;
   const G = room.querySelector('.gar'), side = G.querySelector('.gside1'), pane = G.querySelector('.gpane'), kits = G.querySelector('.gkits');
+  const hop = () => { side.classList.remove('eq'); void side.offsetWidth; side.classList.add('eq'); };
   const refresh = (all) => { side.innerHTML = garSide(); kits.innerHTML = garKits(); if (all) { pane.innerHTML = garPane(); wireInputs(); } else pane.querySelectorAll('.gt').forEach(b => { const it = garItems(b.dataset.g).find(x => String(x[0]) === b.dataset.v); if (it) b.setAttribute('aria-pressed', String(!!it[4])); }); };
   const wireInputs = () => {
     const ni = $('gNameIn'); if (ni) { ni.addEventListener('keydown', e => e.stopPropagation()); ni.addEventListener('change', () => { const v = ni.value.replace(/[^A-Za-z ]/g, '').trim().slice(0, 14); if (v) { SV.team.name = v.toUpperCase(); SV.useMine = true; persist(); applyTeam(); refresh(true); } }); }
@@ -9638,21 +9691,21 @@ function garage(room) {
   };
   wireInputs();
   G.addEventListener('click', e => {
-    const tb = e.target.closest('[data-gt]'); if (tb) { garTab = tb.dataset.gt; G.querySelectorAll('[data-gt]').forEach(x => x.setAttribute('aria-selected', String(x === tb))); pane.innerHTML = garPane(); wireInputs(); pane.scrollTop = 0; tone(700, 0.04, 'triangle', 0.025); return; }
+    const tb = e.target.closest('[data-gt]'); if (tb) { const pt = G.querySelector('.gtab[aria-selected="true"]'); if (pt) pt.classList.remove('hasnew'); garTab = tb.dataset.gt; G.querySelectorAll('[data-gt]').forEach(x => x.setAttribute('aria-selected', String(x === tb))); pane.innerHTML = garPane(); wireInputs(); pane.scrollTop = 0; pane.classList.remove('gin2'); void pane.offsetWidth; pane.classList.add('gin2'); tb.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }); tone(700, 0.04, 'triangle', 0.025); return; }
     const t = e.target.closest('.gt'); if (t) { const g = t.dataset.g, v = t.dataset.v;
-      if (t.classList.contains('lk')) { toast('Locked', `Unlocks at level ${t.dataset.lv}. Keep playing to level up!`); tone(220, 0.08, 'square', 0.03); return; }
+      if (t.classList.contains('lk')) { t.classList.remove('shake'); void t.offsetWidth; t.classList.add('shake'); toast('Locked', `Unlocks at level ${t.dataset.lv}. You're level ${lvlInfo().L}. Keep playing to level up!`); tone(220, 0.08, 'square', 0.03); return; }
       if (g === 'colour') { SV.team.c = +v; if (SV.rollTeams !== false && !SV.useMine) SV.useMine = true; applyTeam(); }
       else if (g === 'outfit') SV.outfit = v;
       else SV.style = { ...(SV.style || {}), [g === 'jersey' ? 'pattern' : g]: g === 'band' ? +v : v };
-      persist(); refresh(g === 'colour'); tone(880, 0.06, 'triangle', 0.03); t.classList.remove('pop'); void t.offsetWidth; t.classList.add('pop'); return; }
+      const wasSel = t.getAttribute('aria-pressed') === 'true'; persist(); refresh(g === 'colour'); if (!wasSel) hop(); tone(880, 0.06, 'triangle', 0.03); const t2 = g === 'colour' ? pane.querySelector(`.gt[data-v="${v}"]`) : t; if (t2) { t2.classList.remove('pop'); void t2.offsetWidth; t2.classList.add('pop'); const nb = t2.querySelector('.gnb'); if (nb) nb.remove(); t2.classList.remove('gnew'); } return; }
     const gn = e.target.closest('[data-gn]'); if (gn) { SV.team.name = gn.dataset.gn; if (SV.rollTeams !== false && !SV.useMine) { SV.useMine = true; toast('Your team it is', 'You now always play as your team. Only the other team changes.'); } persist(); applyTeam(); refresh(true); return; }
     const sw = e.target.closest('[data-gsw]'); if (sw) { const k = sw.dataset.gsw, on = k === 'rollTeams'; SV[k] = on ? SV[k] === false : !SV[k]; persist(); sw.setAttribute('aria-checked', String(on ? SV[k] !== false : !!SV[k])); applyTeam(); return; }
-    const kw = e.target.closest('[data-kw]'); if (kw) { const k = (SV.kits || [])[+kw.dataset.kw]; if (!k) return; SV.team = { ...(SV.team || {}), name: k.name, c: k.c }; SV.style = { ...(k.style || {}) }; if (k.pname !== undefined) SV.pname = k.pname; if (k.pname2 !== undefined) SV.pname2 = k.pname2; SV.outfit = k.outfit || SV.outfit; SV.useMine = true; persist(); applyTeam(); refresh(true); toast('Kit on', `You're wearing ${niceName(String(k.name))}.`); return; }
-    const ks = e.target.closest('[data-ks]'); if (ks) { const i = +ks.dataset.ks; SV.kits = SV.kits || [null, null, null]; SV.kits[i] = { name: (SV.team || {}).name || 'Hot Dogs', pname: SV.pname || '', pname2: SV.pname2 || '', c: myColorIdx(), style: { ...(SV.style || {}) }, outfit: SV.outfit || 'map' }; persist(); kits.innerHTML = garKits(); toast('Kit saved', `Slot ${i + 1} now holds this look.`); return; }
+    const kw = e.target.closest('[data-kw]'); if (kw) { const k = (SV.kits || [])[+kw.dataset.kw]; if (!k) return; SV.team = { ...(SV.team || {}), name: k.name, c: k.c }; SV.style = { ...(k.style || {}) }; if (k.pname !== undefined) SV.pname = k.pname; if (k.pname2 !== undefined) SV.pname2 = k.pname2; SV.outfit = k.outfit || SV.outfit; SV.useMine = true; persist(); applyTeam(); refresh(true); hop(); const kb = kits.querySelector(`[data-kw="${kw.dataset.kw}"]`); if (kb) kb.classList.add('kon'); tone(988, 0.08, 'triangle', 0.035); toast('Kit on', `You're wearing ${niceName(String(k.name))}.`); return; }
+    const ks = e.target.closest('[data-ks]'); if (ks) { const i = +ks.dataset.ks; SV.kits = SV.kits || [null, null, null]; SV.kits[i] = { name: (SV.team || {}).name || 'Hot Dogs', pname: SV.pname || '', pname2: SV.pname2 || '', c: myColorIdx(), style: { ...(SV.style || {}) }, outfit: SV.outfit || 'map' }; persist(); kits.innerHTML = garKits(); const kb = kits.querySelector(`[data-kw="${i}"]`); if (kb) kb.classList.add('kon'); tone(660, 0.07, 'triangle', 0.03); toast('Kit saved', `Slot ${i + 1} now holds this look.`); return; }
   });
   G.addEventListener('pointerover', e => { const t = e.target.closest && e.target.closest('.gt'); if (!t) return; const g = t.dataset.g;
-    if (g === 'trail') fxPv.tr = t.dataset.v; else if (g === 'scorefx') fxPv.fx = t.dataset.v; else if (['jersey', 'shoes', 'band', 'colour'].includes(g)) side.innerHTML = garSide({ g, v: t.dataset.v }); });
-  G.addEventListener('pointerout', e => { const t = e.target.closest && e.target.closest('.gt'); if (!t || (e.relatedTarget && t.contains(e.relatedTarget))) return; fxPv.tr = null; fxPv.fx = null; if (['jersey', 'shoes', 'band', 'colour'].includes(t.dataset.g)) side.innerHTML = garSide(); });
+    if (g === 'trail') fxPv.tr = t.dataset.v; else if (g === 'scorefx') fxPv.fx = t.dataset.v; else if (['jersey', 'shoes', 'band', 'colour'].includes(g)) { side.innerHTML = garSide({ g, v: t.dataset.v }); side.classList.add('try'); } });
+  G.addEventListener('pointerout', e => { const t = e.target.closest && e.target.closest('.gt'); if (!t || (e.relatedTarget && t.contains(e.relatedTarget))) return; fxPv.tr = null; fxPv.fx = null; if (['jersey', 'shoes', 'band', 'colour'].includes(t.dataset.g)) { side.innerHTML = garSide(); side.classList.remove('try'); } });
   setTimeout(() => { try { fxPreviewStart(); } catch (e) {} }, 40);
 }
 
@@ -10201,8 +10254,13 @@ document.head.insertAdjacentHTML('beforeend', `<style id="hhCos">
 .pat-galaxy{background:radial-gradient(circle at 30% 30%,#fff 1px,transparent 2px) 0 0/10px 10px,linear-gradient(135deg,#46208c,#e8483b)}.pat-gold{background:#e8483b;box-shadow:inset 0 0 0 3px #ffd34d}.pat-royal{background:linear-gradient(135deg,#e8483b 38%,#ffd34d 38% 56%,#e8483b 56%);box-shadow:inset 0 0 0 2px #ffd34d}
 @media (max-width:640px){.lookwrap{grid-template-columns:1fr}.lookcard{position:static}}
 </style>`);
-const GAME_VERSION = 143;
+const GAME_VERSION = 145;
 const UPDATES = [
+  [145, 'Locker polish', ['Your player in the Locker now breathes, and hops when you put on new gear.', 'Trying gear on by hovering fades in smoothly and says "trying on".',
+    'Gear you unlocked since your last visit gets a New badge, and the tabs and Locker button show a dot until you look.', 'Tapping locked gear shakes it and tells you your current level.',
+    'Saving or wearing a kit now flashes the slot.', 'The locker doors shrink on laptop-height screens, so your player and the gear grid fit without scrolling.']],
+  [144, 'Account progress', ['Your level, trophies, kits and gear now live with your account.', 'Signing in moves anything you earned on this device onto your account.',
+    'Signing out puts this device back to a fresh level 1 save. Your account keeps everything for next time.', 'Fresh start: every player and account is back to level 1.']],
   [143, 'Cleaner title', ['Removed the line of text under the title logo on the home screen.']],
   [142, 'Relay on', ['Online play now has its own relay server. If two players can\'t connect directly, the game goes through the relay instead of failing.']],
   [141, 'Relay ready', ['Online play can now use a Cloudflare relay when a direct connection between two players fails.']],
