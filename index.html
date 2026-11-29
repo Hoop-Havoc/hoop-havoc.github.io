@@ -297,6 +297,30 @@ canvas.fxprev{display:block;width:100%;height:130px;border:3px solid #0b0612;box
 @keyframes gKit{40%{transform:scale(1.25) rotate(8deg)}}
 #bLocker.newdot{position:relative}#bLocker.newdot::after{content:"New";position:absolute;top:-8px;right:-8px;padding:2px 6px;background:#ff4d6d;color:#fff;font:700 10px/1.2 var(--pixel,inherit);border:2px solid #0b0612;animation:gNb 1.4s ease-in-out infinite}
 @media (max-height:720px) and (min-height:431px){.door{min-height:0!important;padding:8px 10px!important;flex-direction:row!important;justify-content:center;align-items:center;gap:7px}.door .plate,.door .handle,.door .vents{display:none!important}.door i{margin:0!important;width:18px!important;height:18px!important}.doors{margin-bottom:10px!important}.gstage .lookpv{height:160px}.gside1{padding-top:6px}.gplate b{font-size:17px}}
+#menu .hhtr{position:absolute;top:calc(var(--k)*16);right:calc(var(--k)*18);display:flex;align-items:center;gap:calc(var(--k)*8);z-index:4}
+#menu .hhlinks .verbtn{background:none!important;border:0!important;margin:0 0 0 auto;padding:calc(var(--k)*3) 0;color:var(--mustard);font:600 calc(var(--k)*12)/1 var(--text);box-shadow:none!important;border-radius:0}
+#menu .hhlinks .verbtn:hover{color:#fff;text-decoration:underline;text-underline-offset:3px}
+#menu .hhpill{display:inline-flex;align-items:center;gap:calc(var(--k)*7);height:calc(var(--k)*32);padding:0 calc(var(--k)*12);margin:0;background:rgba(18,10,30,.78);border:calc(var(--k)*1.5) solid rgba(255,240,207,.22);border-radius:99px;color:var(--cream);font:600 calc(var(--k)*13)/1 var(--text);backdrop-filter:blur(4px);box-shadow:0 calc(var(--k)*3) 0 rgba(0,0,0,.35)}
+#menu #lvlStrip.hhpill b{font-size:calc(var(--k)*13);color:var(--mustard)}#menu #lvlStrip.hhpill .xpbar{width:calc(var(--k)*64);flex:none}#menu #lvlStrip.hhpill small{display:none}
+#menu #bAcct{cursor:pointer}#menu #bAcct svg{width:calc(var(--k)*15);height:calc(var(--k)*15);fill:currentColor;opacity:.8}#menu #bAcct:hover{border-color:rgba(255,240,207,.6)}#menu #bAcct.in svg{fill:var(--mustard);opacity:1}
+#menu .more{position:relative;gap:calc(var(--k)*6);justify-content:flex-start;padding-bottom:calc(var(--k)*6)}
+#menu .more .btn{flex:0 0 auto!important;background:none!important;border:0!important;box-shadow:none!important;padding:calc(var(--k)*6) calc(var(--k)*9)!important;color:rgba(255,240,207,.78);font-family:var(--display,inherit);font-size:calc(var(--k)*19)!important;letter-spacing:.3px;text-shadow:0 2px 0 rgba(0,0,0,.45);min-height:0}
+#menu .more .btn i{display:none!important}
+#menu .more .btn:hover,#menu .more .btn:focus-visible{color:#fff;transform:translateY(-2px)!important;filter:none}
+#menu .hhmk{position:absolute;bottom:0;left:0;width:calc(var(--k)*9);height:calc(var(--k)*9);margin-left:calc(var(--k)*-4.5);border-radius:50%;background:radial-gradient(circle at 35% 35%,#ffb35c,#e8742b 60%,#b4501a);box-shadow:0 0 calc(var(--k)*8) rgba(255,140,60,.7);opacity:0;transition:left .24s cubic-bezier(.3,1.3,.5,1),opacity .15s;pointer-events:none}
+#menu .hhmk.on{opacity:1;animation:hhBounce .5s ease-in-out infinite alternate}
+@keyframes hhBounce{to{transform:translateY(calc(var(--k)*-4))}}
+#menu .opts .seg{background:none!important;padding:0!important;border:0!important;box-shadow:none!important;gap:calc(var(--k)*4)}
+#menu .opts .seg>span{font-size:calc(var(--k)*11);color:rgba(255,240,207,.5);margin-right:calc(var(--k)*4)}
+#menu .opts .seg button{background:none!important;box-shadow:none!important;border:0!important;color:rgba(255,240,207,.6);padding:calc(var(--k)*5) calc(var(--k)*7);border-radius:0}
+#menu .opts .seg button:hover{color:#fff}
+#menu .opts .seg button[aria-pressed="true"]{color:#fff;box-shadow:inset 0 calc(var(--k)*-2.5) 0 var(--mustard)!important}
+#menu .opts{gap:calc(var(--k)*4) calc(var(--k)*20)}
+#menu .hhlinks{display:flex;flex-wrap:wrap;gap:calc(var(--k)*4) calc(var(--k)*16)}
+#menu .hhlinks button{background:none;border:0;padding:calc(var(--k)*3) 0;color:rgba(255,240,207,.55);font:600 calc(var(--k)*12)/1 var(--text);cursor:pointer;letter-spacing:.2px}
+#menu .hhlinks button:hover,#menu .hhlinks button:focus-visible{color:#fff;text-decoration:underline;text-underline-offset:3px}
+.small #menu .hhtr{top:calc(var(--k)*10);right:calc(var(--k)*12)}
+@media (prefers-reduced-motion:reduce){#menu .hhmk{transition:none}#menu .hhmk.on{animation:none}}
 @media (prefers-reduced-motion:reduce){.gt,.gtab{transition:none}.gt.pop,.gt.shake,.gpane.gin2 .gt,.gstage .lookpv,.gside1.eq .gstage .lookpv,.gside1.eq::before,.gside1.try .gstage,.gnb,.gkp.kon,#bLocker.newdot::after{animation:none}}
 
 .glvl{display:flex;align-items:center;gap:10px;margin:0 0 10px}.glvl b{font:700 14px/1 var(--pixel,inherit);color:var(--mustard,#ffc83d)}.glvl .xpbar{flex:1}.glvl small{font-size:11px;opacity:.8}
@@ -8976,6 +9000,26 @@ function showUnlocks(L) {
   return true;
 }
 let pendUnlock = 0;
+function homeLayout() {
+  const menu = $('menu'), inn = menu && menu.querySelector('.menu-in'); if (!inn || menu.querySelector('.hhtr')) return;
+  const tr = document.createElement('div'); tr.className = 'hhtr'; tr.dataset.keep = '';
+  tr.innerHTML = `<button type="button" class="hhpill" id="bAcct"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4.2"/><path d="M3.5 21c.8-4.6 4.3-7 8.5-7s7.7 2.4 8.5 7z"/></svg><span id="acctLbl">Sign in</span></button>`;
+  const ver = $('bVer'), lv = $('lvlStrip'); if (lv) { lv.classList.add('hhpill'); tr.insertBefore(lv, tr.lastChild); }
+  menu.appendChild(tr);
+  $('bAcct').addEventListener('click', () => { tone(700, 0.04, 'triangle', 0.025); openLocker('settings'); setTimeout(() => { const a = document.querySelector('#panelBody .acct'); if (a) a.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 120); });
+  const more = inn.querySelector('.more'); if (more) { const mk = document.createElement('span'); mk.className = 'hhmk'; mk.setAttribute('aria-hidden', 'true'); more.appendChild(mk);
+    const go = b => { if (!b) { mk.classList.remove('on'); return; } mk.style.left = (b.offsetLeft + b.offsetWidth / 2) + 'px'; mk.classList.add('on'); };
+    more.querySelectorAll('.btn').forEach(b => { b.addEventListener('pointerenter', () => go(b)); b.addEventListener('focus', () => go(b)); b.addEventListener('blur', () => go(null)); });
+    more.addEventListener('pointerleave', () => go(document.activeElement && more.contains(document.activeElement) ? document.activeElement : null)); }
+  const links = document.createElement('nav'); links.className = 'hhlinks'; links.setAttribute('aria-label', 'More');
+  links.innerHTML = `<button type="button" data-hl="tut">How to play</button><button type="button" data-hl="trophies">Trophies</button><button type="button" data-hl="career">Career</button><button type="button" data-hl="settings">Settings</button>`;
+  if (ver) { ver.textContent = `v${GAME_VERSION}: What's new`; links.appendChild(ver); }
+  inn.appendChild(links);
+  links.addEventListener('click', e => { const b = e.target.closest('[data-hl]'); if (!b) return; tone(700, 0.04, 'triangle', 0.025); if (b.dataset.hl === 'tut') $('bTut').click(); else openLocker(b.dataset.hl); });
+  acctLabel(); setInterval(acctLabel, 1500);
+}
+function acctLabel() { const l = $('acctLbl'); if (!l) return; const t = typeof acct !== 'undefined' && acct ? (SV.pname ? niceName(SV.pname) : String(acct.email || 'Account').split('@')[0].slice(0, 14)) : 'Sign in'; if (l.textContent !== t) l.textContent = t; $('bAcct').classList.toggle('in', t !== 'Sign in'); }
+setTimeout(() => { try { homeLayout(); } catch (e) { console.warn(e); } }, 0);
 function lockerDot() { const b = $('bLocker'); if (!b) return; const on = SV.garSeenL !== undefined && lvlInfo().L > SV.garSeenL && unlocksBetween(SV.garSeenL, lvlInfo().L); b.classList.toggle('newdot', !!on); }
 function unlocksBetween(a, b) { for (let l = a + 1; l <= b; l++) if (unlocksAt(l).length) return true; return false; }
 setTimeout(() => { try { if (SV.garSeenL === undefined) { SV.garSeenL = lvlInfo().L; persist(); } lockerDot(); } catch (e) {} }, 300);
@@ -10254,8 +10298,10 @@ document.head.insertAdjacentHTML('beforeend', `<style id="hhCos">
 .pat-galaxy{background:radial-gradient(circle at 30% 30%,#fff 1px,transparent 2px) 0 0/10px 10px,linear-gradient(135deg,#46208c,#e8483b)}.pat-gold{background:#e8483b;box-shadow:inset 0 0 0 3px #ffd34d}.pat-royal{background:linear-gradient(135deg,#e8483b 38%,#ffd34d 38% 56%,#e8483b 56%);box-shadow:inset 0 0 0 2px #ffd34d}
 @media (max-width:640px){.lookwrap{grid-template-columns:1fr}.lookcard{position:static}}
 </style>`);
-const GAME_VERSION = 145;
+const GAME_VERSION = 146;
 const UPDATES = [
+  [146, 'Cleaner home', ['The home screen is cleaner: the menu is a simple row of words with a little ball that follows your pointer.',
+    'Your level and your account now sit together in the top-right corner.', 'How to play, Trophies, Career, Settings and What\'s new are one tap away at the bottom of the menu.']],
   [145, 'Locker polish', ['Your player in the Locker now breathes, and hops when you put on new gear.', 'Trying gear on by hovering fades in smoothly and says "trying on".',
     'Gear you unlocked since your last visit gets a New badge, and the tabs and Locker button show a dot until you look.', 'Tapping locked gear shakes it and tells you your current level.',
     'Saving or wearing a kit now flashes the slot.', 'The locker doors shrink on laptop-height screens, so your player and the gear grid fit without scrolling.']],
