@@ -336,6 +336,20 @@ body.pnl #menu .hhtr{visibility:hidden}
 #boot.go .bt-sh,#boot.go .bt-bar,#boot.go small{opacity:0;transition:opacity .2s}
 @keyframes btRun{0%{transform:none}12%{transform:translateY(4px) scale(1.05,.94)}100%{transform:translateX(75vw) rotate(8deg)}}
 @media (prefers-reduced-motion:reduce){#boot .bt-pl,#boot .bt-bar i,#boot.go .bt-pl{animation:none}#boot .bt-bar i{width:100%}}
+#menu .more{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:calc(var(--k)*6)!important;width:100%;padding:calc(var(--k)*4) 0 calc(var(--k)*8)!important;margin-top:calc(var(--k)*4);border-bottom:calc(var(--k)*1.5) solid rgba(255,240,207,.1)}
+#menu .more .btn{justify-content:center!important;gap:calc(var(--k)*7)!important;padding:calc(var(--k)*9) calc(var(--k)*4)!important;border-radius:calc(var(--k)*10)!important;font-size:calc(var(--k)*18)!important;white-space:nowrap}
+#menu .more .btn i{display:inline-flex!important;width:calc(var(--k)*18);height:calc(var(--k)*18);opacity:.75;margin:0!important}
+#menu .more .btn i svg{width:100%;height:100%}
+#menu .more .btn:hover,#menu .more .btn:focus-visible{background:rgba(255,240,207,.07)!important;transform:none!important}
+#menu .more .btn:hover i,#menu .more .btn:focus-visible i{opacity:1}
+#menu .more #bCourt.set,#menu .more #bRules.set{background:none!important;color:var(--mustard,#ffd34d)!important;text-shadow:0 2px 0 rgba(0,0,0,.45)!important;position:relative}
+#menu .more #bCourt.set::after,#menu .more #bRules.set::after{content:"";position:absolute;top:calc(var(--k)*6);right:calc(var(--k)*2);width:calc(var(--k)*7);height:calc(var(--k)*7);border-radius:50%;background:var(--mustard,#ffd34d)}
+#menu .opts{display:flex!important;flex-direction:column;gap:calc(var(--k)*8)!important;width:100%;margin-top:calc(var(--k)*12)}
+#menu .opts .seg{display:flex!important;box-sizing:border-box;align-items:center;width:100%;gap:calc(var(--k)*4)!important;padding:calc(var(--k)*4)!important;background:rgba(0,0,0,.22)!important;border-radius:calc(var(--k)*12)!important}
+#menu .opts .seg>span{flex:0 0 calc(var(--k)*62);padding-left:calc(var(--k)*10);font:600 calc(var(--k)*13)/1 var(--text)!important;color:rgba(255,240,207,.6)!important;margin:0!important}
+#menu .opts .seg button{flex:1 1 0;min-width:0;padding:calc(var(--k)*8) calc(var(--k)*6)!important;border-radius:calc(var(--k)*9)!important;font-size:calc(var(--k)*15)!important;color:rgba(255,240,207,.7)!important;transition:background .15s,color .15s}
+#menu .opts .seg button[aria-pressed="true"]{background:var(--cream,#fff0cf)!important;color:var(--ink,#1a1026)!important;box-shadow:0 calc(var(--k)*3) 0 rgba(0,0,0,.35)!important;text-shadow:none!important}
+#menu .hhlinks{width:100%;margin-top:calc(var(--k)*14);padding-top:calc(var(--k)*12);border-top:calc(var(--k)*1.5) solid rgba(255,240,207,.1);align-items:center}
 @media (prefers-reduced-motion:reduce){#menu .hhmk{transition:none}#menu .hhmk.on{animation:none}}
 @media (prefers-reduced-motion:reduce){.gt,.gtab{transition:none}.gt.pop,.gt.shake,.gpane.gin2 .gt,.gstage .lookpv,.gside1.eq .gstage .lookpv,.gside1.eq::before,.gside1.try .gstage,.gnb,.gkp.kon,#bLocker.newdot::after{animation:none}}
 
@@ -10362,8 +10376,10 @@ document.head.insertAdjacentHTML('beforeend', `<style id="hhCos">
 .pat-galaxy{background:radial-gradient(circle at 30% 30%,#fff 1px,transparent 2px) 0 0/10px 10px,linear-gradient(135deg,#46208c,#e8483b)}.pat-gold{background:#e8483b;box-shadow:inset 0 0 0 3px #ffd34d}.pat-royal{background:linear-gradient(135deg,#e8483b 38%,#ffd34d 38% 56%,#e8483b 56%);box-shadow:inset 0 0 0 2px #ffd34d}
 @media (max-width:640px){.lookwrap{grid-template-columns:1fr}.lookcard{position:static}}
 </style>`);
-const GAME_VERSION = 151;
+const GAME_VERSION = 152;
 const UPDATES = [
+  [152, 'Home makeover', ['The home screen menu is tidier: Modes, Court, Rules and Locker sit in an even row with their icons, and Teams and CPU are proper switches.',
+    'Fixed: the Rules button went invisible when you had house rules turned on. Now it turns gold with a dot, and so does Court when you lock one in.']],
   [151, 'Ultimates', ['HYPE TIME is now your Ultimate: the same meter, but your team sets off its own special move.', 'Eight Ultimates: Green Zone, Rocket Legs, Deep Freeze, Turbo, Titans, Thunderstrike, Ball Magnet and Jackpot. New ones unlock as you level up.',
     'Pick yours in the new Ultimate tab in the Locker. CPU teams bring their own, and online your friend brings theirs.']],
   [150, 'Cooler players', ['Players leave speed afterimages when they dunk, sprint or fly through the air.', 'The score callout no longer has a points badge stuck on the end, since the points pop out of the hoop now.']],
