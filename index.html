@@ -7887,7 +7887,7 @@ function drawBannerInner() {
   ctx.restore();
   // points patch, stamped onto the end of the call
   const tw = tw0 * fit, ps = t < 0.28 ? 0 : Math.min(1, (t - 0.28) / 0.12), pb = ps < 1 ? 1.6 - ps * 0.6 : 1;
-  if (ps > 0 && !own) {
+  if (false && ps > 0 && !own) {   // the +2/+3 now pops out of the hoop instead
     ctx.save(); ctx.translate(tw / 2 + 44, -24); ctx.rotate(0.14); ctx.scale(pb, pb); ctx.globalAlpha = ps * BF;
     ctx.fillStyle = INKD; ctx.beginPath(); ctx.arc(2, 5, 36, 0, 7); ctx.fill();
     ctx.fillStyle = CREAM; ctx.beginPath(); ctx.arc(0, 0, 36, 0, 7); ctx.fill();
@@ -7931,6 +7931,20 @@ function drawReplaySpot() {
   ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(p.F.x, GROUND + 2, 70, 16, 0, 0, 7); ctx.fill();
   const c = ctx.createLinearGradient(0, 0, 0, GROUND); c.addColorStop(0, 'rgba(255,240,190,0)'); c.addColorStop(1, 'rgba(255,240,190,.12)');
   ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(p.F.x - 20, 0); ctx.lineTo(p.F.x + 20, 0); ctx.lineTo(p.F.x + 70, GROUND); ctx.lineTo(p.F.x - 70, GROUND); ctx.fill();
+}
+function drawSpeedGhosts() {
+  // fast players (dunks, big jumps, sprints) leave two fading afterimages, like a highlight reel
+  if (lite || replay || attract || rec.length < 8 || !(state === 'play' || state === 'scored')) return;
+  const n = rec.length, a = rec[n - 1], b = rec[n - 4], prev = ctx.globalAlpha;
+  if (!a || !b) return;
+  players.forEach((p, i) => {
+    const pa = a.players[i], pb = b.players[i]; if (!pa || !pb || p.iceShatter || pa.team !== p.team) return;
+    const sp = Math.hypot(pa.Hd.x - pb.Hd.x, pa.Hd.y - pb.Hd.y) / 3;   // px per frame
+    if (sp < 7.5 && !p.dunkAnim) return;
+    const k = Math.min(1, (Math.max(sp, 8) - 6.5) / 6);
+    for (const [back, al] of [[6, 0.1], [3, 0.2]]) { const g = rec[n - back] && rec[n - back].players[i]; if (g) { ctx.globalAlpha = prev * al * k; drawPlayer(g); } }
+  });
+  ctx.globalAlpha = prev;
 }
 function drawGhosts() {
   // motion afterimages of the scorer while the tape is slowed down
@@ -8042,7 +8056,7 @@ function draw() {
   for (const r of rings) { ctx.globalAlpha = clamp(1 - r.t * 2.2, 0, 1); ctx.strokeStyle = r.c; ctx.lineWidth = 5 * (1 - r.t * 1.6); ctx.beginPath(); ctx.ellipse(r.x, r.y, (14 + r.t * 420) * r.big, (6 + r.t * 140) * r.big, 0, 0, 7); ctx.stroke(); }
   ctx.globalAlpha = 1;
   drawOrb();
-  drawGreenAuras(); players.forEach(drawPlayer); drawStuns(); drawEmotes(); for (const p of players) if (p.celeb && !p.iceShatter) celebFx(p, 'over', p.scale);
+  drawGreenAuras(); drawSpeedGhosts(); players.forEach(drawPlayer); drawStuns(); drawEmotes(); for (const p of players) if (p.celeb && !p.iceShatter) celebFx(p, 'over', p.scale);
   drawGreenBall(); drawBall(); drawGolden();
   if (ball.holder && !ball.frozen) {   // the gripping hand sits over the ball
     const h = ball.holder, sc = h.scale;
@@ -10323,8 +10337,9 @@ document.head.insertAdjacentHTML('beforeend', `<style id="hhCos">
 .pat-galaxy{background:radial-gradient(circle at 30% 30%,#fff 1px,transparent 2px) 0 0/10px 10px,linear-gradient(135deg,#46208c,#e8483b)}.pat-gold{background:#e8483b;box-shadow:inset 0 0 0 3px #ffd34d}.pat-royal{background:linear-gradient(135deg,#e8483b 38%,#ffd34d 38% 56%,#e8483b 56%);box-shadow:inset 0 0 0 2px #ffd34d}
 @media (max-width:640px){.lookwrap{grid-template-columns:1fr}.lookcard{position:static}}
 </style>`);
-const GAME_VERSION = 149;
+const GAME_VERSION = 150;
 const UPDATES = [
+  [150, 'Cooler players', ['Players leave speed afterimages when they dunk, sprint or fly through the air.', 'The score callout no longer has a points badge stuck on the end, since the points pop out of the hoop now.']],
   [149, 'Score pops', ['Every basket now pops a +2 or +3 out of the hoop in the scoring team\'s colour.', 'Fresh start for gear: everyone\'s outfits, jersey styles and saved kits are cleared.', 'The top-right corner of the home screen shows your username instead of your email.', 'New loading screen: your own player warms up, then runs off into the first court.']],
   [148, 'Fixes', ['Fixed: your level and Sign in button showed on top of the Locker and other menus.', 'Fixed: on phones the kit Save buttons in the Locker were cut off at the bottom and couldn\'t be tapped.']],
   [147, 'Faster online', ['Online games connect faster: the game was asking too many servers at once, which slowed every connection.',
