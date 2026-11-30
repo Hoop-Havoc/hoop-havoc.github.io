@@ -322,6 +322,20 @@ body.pnl #menu .hhtr{visibility:hidden}
 #menu .hhlinks button{background:none;border:0;padding:calc(var(--k)*3) 0;color:rgba(255,240,207,.55);font:600 calc(var(--k)*12)/1 var(--text);cursor:pointer;letter-spacing:.2px}
 #menu .hhlinks button:hover,#menu .hhlinks button:focus-visible{color:#fff;text-decoration:underline;text-underline-offset:3px}
 .small #menu .hhtr{top:calc(var(--k)*10);right:calc(var(--k)*12)}
+#boot{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 45%,#3a2560,#140b22 70%);transition:opacity .45s ease .55s}
+#boot .bt-in{display:grid;justify-items:center;gap:12px;font:600 13px/1 var(--text,sans-serif);color:rgba(255,240,207,.7);letter-spacing:.3px}
+#boot .bt-pl{width:150px;height:170px;animation:btIdle 1.1s ease-in-out infinite;transform-origin:50% 95%}
+#boot .bt-pl svg{width:100%;height:100%;display:block}
+#boot .bt-sh{width:90px;height:12px;margin-top:-18px;border-radius:50%;background:rgba(0,0,0,.45);filter:blur(2px)}
+#boot .bt-bar{width:160px;height:8px;border-radius:9px;background:rgba(255,240,207,.15);overflow:hidden}
+#boot .bt-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#e8742b,#ffc83d);animation:btBar 1.1s ease-out forwards}
+@keyframes btIdle{50%{transform:translateY(-4px) scaleY(1.02)}}
+@keyframes btBar{to{width:100%}}
+#boot.go{opacity:0;pointer-events:none}
+#boot.go .bt-pl{animation:btRun .9s cubic-bezier(.5,0,.8,.4) forwards}
+#boot.go .bt-sh,#boot.go .bt-bar,#boot.go small{opacity:0;transition:opacity .2s}
+@keyframes btRun{0%{transform:none}12%{transform:translateY(4px) scale(1.05,.94)}100%{transform:translateX(75vw) rotate(8deg)}}
+@media (prefers-reduced-motion:reduce){#boot .bt-pl,#boot .bt-bar i,#boot.go .bt-pl{animation:none}#boot .bt-bar i{width:100%}}
 @media (prefers-reduced-motion:reduce){#menu .hhmk{transition:none}#menu .hhmk.on{animation:none}}
 @media (prefers-reduced-motion:reduce){.gt,.gtab{transition:none}.gt.pop,.gt.shake,.gpane.gin2 .gt,.gstage .lookpv,.gside1.eq .gstage .lookpv,.gside1.eq::before,.gside1.try .gstage,.gnb,.gkp.kon,#bLocker.newdot::after{animation:none}}
 
@@ -331,6 +345,7 @@ body.pnl #menu .hhtr{visibility:hidden}
 
 <div id="wrap">
   <canvas id="cv" aria-label="Hoop Havoc game court"></canvas>
+  <div id="boot" aria-hidden="true"><div class="bt-in"><div class="bt-pl" id="btPl"></div><div class="bt-sh"></div><div class="bt-bar"><i></i></div><small>Lacing up</small></div></div>
 
   <div id="hudBtns">
     <button id="bBack" class="ib wide" type="button" hidden>Back</button>
@@ -469,6 +484,7 @@ const SV = (() => { let d = null; try { d = JSON.parse(localStorage.getItem('hh-
   return Object.assign({ xp: 0, car: {}, ach: {}, team: { name: 'HOT DOGS', c: 0 }, rules: {}, lock: null, maps: [], dunks: [], voice: true, daily: {}, best: {} }, d || {}); })();
 function persist() { try { localStorage.setItem('hh-save', JSON.stringify(SV)); } catch (e) {} }
 if (!SV.lvReset1) { SV.xp = 0; SV.lvReset1 = true; persist(); }
+if (!SV.cosReset1) { delete SV.style; delete SV.outfit; delete SV.kits; SV.cosReset1 = true; persist(); }
 const car = k => SV.car[k] || 0, carAdd = (k, n = 1) => { SV.car[k] = car(k) + n; };
 const DEF1 = { name: 'ICE POPS', color: '#2f7de1', dark: '#1b4e94' };
 const TOURNEY_LBL = r => ['round one', 'round two', 'round three', 'the quarterfinal', 'the semifinal', 'the final'][Math.min(5, r)] || 'the final';
@@ -4237,6 +4253,7 @@ function scored(ti, hp) {
   const _was = teams[ti].score, _opp = teams[1 - ti].score;
   ball.airChk = false;
   const B0 = teams[1 - ti].score; teams[ti].score += pts; goalCount++; teams[ti].pop = 1; music.crash = true;
+  if (!attract && hp && isFinite(hp.cx)) { ctx.font = '700 26px ' + (typeof FONT_D !== 'undefined' ? FONT_D : 'sans-serif'); pops.push({ txt: '+' + pts, x: hp.cx, y: (hp.rimY || 300) - 46, c: teams[ti].color, t: 0, w: 40, plus: 1 }); }
   if (!attract && !practice()) {
     const A = teams[ti], B = teams[1 - ti], now = A.score - B.score;
     A.stats.lead = Math.max(A.stats.lead || 0, now);
@@ -8577,7 +8594,7 @@ async function acctFresh() {
   catch (e) { if (e.status === 400 || e.status === 401) { acct = null; acctSave(); acctUI(); } return false; }
 }
 async function acctUser() { const u = await sb('/auth/v1/user'); acct.id = u.id; acct.email = u.email || acct.email; try { acct.pw = (u.identities || []).some(x => x.provider === 'email') || (u.app_metadata && (u.app_metadata.providers || []).includes('email')); const un = u.user_metadata && u.user_metadata.username; if (un) { acct.user = un; if (!SV.username) SV.username = un; } } catch (e) {} acct.name = (u.user_metadata && (u.user_metadata.full_name || u.user_metadata.name)) || acct.name; acctSave(); }
-const DEVICE_KEYS = ['vol', 'voice', 'noVib', 'replays', 'onboarded', 'toured', 'seenVer', 'btn', 'tutRepeat', 'tutMini', 'tourNext', 'lvReset1', 'pnCase', 'achReset1'];
+const DEVICE_KEYS = ['cosReset1', 'vol', 'voice', 'noVib', 'replays', 'onboarded', 'toured', 'seenVer', 'btn', 'tutRepeat', 'tutMini', 'tourNext', 'lvReset1', 'pnCase', 'achReset1'];
 function saveMerge(a, b) {   // a = account, b = this device
   const ax = a.xp || 0, bx = b.xp || 0, base = JSON.parse(JSON.stringify(ax >= bx ? a : b)), o = ax >= bx ? b : a;
   base.xp = Math.max(ax, bx);
@@ -8599,6 +8616,7 @@ async function acctPull(first) {
     const cloud = rows && rows[0] && rows[0].data;
     if (!cloud || typeof cloud !== 'object') { await acctPush(true); if (first) toast('Signed in', 'Your progress now saves to your account.'); return; }
     if (!cloud.lvReset1) { cloud.xp = 0; cloud.lvReset1 = true; }
+    if (!cloud.cosReset1) { delete cloud.style; delete cloud.outfit; delete cloud.kits; cloud.cosReset1 = true; }
     const before = JSON.stringify(SV), m = saveMerge(cloud, SV), lv0 = lvlInfo(cloud.xp || 0).L;
     Object.keys(SV).forEach(k => delete SV[k]); Object.assign(SV, m); SV.onboarded = true; persist(); try { syncLevel(); syncSettingsUI(); } catch (e) {}
     if (JSON.stringify(m) !== JSON.stringify(cloud)) await acctPush(true);
@@ -9021,8 +9039,11 @@ function homeLayout() {
   acctLabel(); setInterval(acctLabel, 1500);
 }
 new MutationObserver(() => document.body.classList.toggle('pnl', !$('panel').hidden)).observe($('panel'), { attributes: true, attributeFilter: ['hidden'] });
-function acctLabel() { const l = $('acctLbl'); if (!l) return; const t = typeof acct !== 'undefined' && acct ? (SV.pname ? niceName(SV.pname) : String(acct.email || 'Account').split('@')[0].slice(0, 14)) : 'Sign in'; if (l.textContent !== t) l.textContent = t; $('bAcct').classList.toggle('in', t !== 'Sign in'); }
+function acctLabel() { const l = $('acctLbl'); if (!l) return; const t = typeof acct !== 'undefined' && acct ? String(SV.username || acct.user || 'Account').slice(0, 16) : 'Sign in'; if (l.textContent !== t) l.textContent = t; $('bAcct').classList.toggle('in', t !== 'Sign in'); }
 setTimeout(() => { try { homeLayout(); } catch (e) { console.warn(e); } }, 0);
+{ const bt = $('boot'); if (bt) { try { $('btPl').innerHTML = lookPreview(); } catch (e) {}
+  const rm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  setTimeout(() => { bt.classList.add('go'); setTimeout(() => bt.remove(), 1100); }, rm ? 300 : 1150); } }
 function lockerDot() { const b = $('bLocker'); if (!b) return; const on = SV.garSeenL !== undefined && lvlInfo().L > SV.garSeenL && unlocksBetween(SV.garSeenL, lvlInfo().L); b.classList.toggle('newdot', !!on); }
 function unlocksBetween(a, b) { for (let l = a + 1; l <= b; l++) if (unlocksAt(l).length) return true; return false; }
 setTimeout(() => { try { if (SV.garSeenL === undefined) { SV.garSeenL = lvlInfo().L; persist(); } lockerDot(); } catch (e) {} }, 300);
@@ -10302,8 +10323,9 @@ document.head.insertAdjacentHTML('beforeend', `<style id="hhCos">
 .pat-galaxy{background:radial-gradient(circle at 30% 30%,#fff 1px,transparent 2px) 0 0/10px 10px,linear-gradient(135deg,#46208c,#e8483b)}.pat-gold{background:#e8483b;box-shadow:inset 0 0 0 3px #ffd34d}.pat-royal{background:linear-gradient(135deg,#e8483b 38%,#ffd34d 38% 56%,#e8483b 56%);box-shadow:inset 0 0 0 2px #ffd34d}
 @media (max-width:640px){.lookwrap{grid-template-columns:1fr}.lookcard{position:static}}
 </style>`);
-const GAME_VERSION = 148;
+const GAME_VERSION = 149;
 const UPDATES = [
+  [149, 'Score pops', ['Every basket now pops a +2 or +3 out of the hoop in the scoring team\'s colour.', 'Fresh start for gear: everyone\'s outfits, jersey styles and saved kits are cleared.', 'The top-right corner of the home screen shows your username instead of your email.', 'New loading screen: your own player warms up, then runs off into the first court.']],
   [148, 'Fixes', ['Fixed: your level and Sign in button showed on top of the Locker and other menus.', 'Fixed: on phones the kit Save buttons in the Locker were cut off at the bottom and couldn\'t be tapped.']],
   [147, 'Faster online', ['Online games connect faster: the game was asking too many servers at once, which slowed every connection.',
     'If joining stalls for 7 seconds, the game now retries through the relay on its own.']],
