@@ -9072,10 +9072,9 @@ const netHost = () => !!(net && net.host && net.ready), netGuest = () => !!(net 
 const NET_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const netCode = () => Array.from({ length: 4 }, () => NET_ABC[Math.floor(Math.random() * NET_ABC.length)]).join('');
 const NET_OPTS = { config: { iceServers: [
-  { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun2.l.google.com:19302', 'stun:stun3.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] },
-  { urls: ['stun:stun.relay.metered.ca:80'] },
-  { urls: ['turn:global.relay.metered.ca:80', 'turn:global.relay.metered.ca:80?transport=tcp', 'turn:global.relay.metered.ca:443', 'turns:global.relay.metered.ca:443?transport=tcp',
-           'turn:standard.relay.metered.ca:80', 'turns:standard.relay.metered.ca:443?transport=tcp'], username: 'e6fe3bb9bad7603f6bb73374', credential: 'YCXeI+TNNT+UTxXc' } ] } };   // the relay only carries the game when a direct link fails
+  { urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] },
+  { urls: ['turn:global.relay.metered.ca:80', 'turn:global.relay.metered.ca:80?transport=tcp', 'turns:global.relay.metered.ca:443?transport=tcp'], username: 'e6fe3bb9bad7603f6bb73374', credential: 'YCXeI+TNNT+UTxXc' } ] } };   // 5 addresses at most: more makes browsers slower to connect
+const NET_RELAY = { ...NET_OPTS, config: { ...NET_OPTS.config, iceTransportPolicy: 'relay' } };   // the relay only carries the game when a direct link fails
 let netPing = 0, netPingT = 0;
 function netPingTick(now) {
   if (!net || !net.ready || now - netPingT < 1000) return; netPingT = now; net.conn.send({ t: 'ping', c: now });
@@ -9157,13 +9156,15 @@ function netShowCode(code) { netMsg(`Your code is <b class="ncode" data-keep>${c
 function netJoinGame() {
   const code = (($('nCode') || {}).value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (code.length !== 4) { netMsg('Type the 4-letter code from your friend.'); return; }
-  netClose(true); net = { host: false, ready: false, code }; netMsg('Connecting...');
-  net.timer = setTimeout(() => { if (net && !net.ready) netFail("Couldn't connect. Check the code. Some networks, like school Wi-Fi, block online play."); }, 15000);
+  const relay = !!netJoinGame.relay; netJoinGame.relay = false;
+  netClose(true); net = { host: false, ready: false, code, relay }; netMsg(relay ? 'Trying the relay...' : 'Connecting...');
+  net.timer = setTimeout(() => { if (net && !net.ready) netFail("Couldn't connect. Check the code. Some networks, like school Wi-Fi, block online play."); }, relay ? 14000 : 21000);
   if (window.__netTest) { net.bc = netWrapTest(code, false); const c = netWrapTestConn(net.bc, 'g'); net.conn = c; c.send({ t: 'hello', me: netMe() }); net.ready = true; netGuestStart(); return; }
   netLoadPeer().then(() => {
     if (!net || net.code !== code) return;
-    const peer = new Peer(NET_OPTS); net.peer = peer;
-    peer.on('open', () => { const c = peer.connect('hoophavoc-' + code.toLowerCase(), { reliable: true, serialization: 'json' }); c.on('open', () => { if (!net) return; net.conn = netWrapPeer(c); net.ready = true; clearTimeout(net.timer); net.conn.send({ t: 'hello', me: netMe() }); netGuestStart(); }); });
+    const peer = new Peer(relay ? NET_RELAY : NET_OPTS); net.peer = peer;
+    peer.on('open', () => { const c = peer.connect('hoophavoc-' + code.toLowerCase(), { reliable: true, serialization: 'json' });
+      if (!relay) net.slow = setTimeout(() => { if (net && !net.ready && net.code === code && !net.relay) { try { c.close(); } catch (e) {} netJoinGame.relay = true; netJoinGame(); } }, 7000); c.on('open', () => { if (!net) return; net.conn = netWrapPeer(c); net.ready = true; clearTimeout(net.timer); clearTimeout(net.slow); net.conn.send({ t: 'hello', me: netMe() }); netGuestStart(); }); });
     peer.on('error', e => { if (net && !net.ready && /network|server-error|socket/.test(e.type) && (net.tries = (net.tries || 0) + 1) <= 2) { netMsg('Server was slow, trying again...'); try { peer.destroy(); } catch (x) {} const t = net.tries; setTimeout(() => { netJoinGame(); if (net) net.tries = t; }, 1200); return; } if (!net || !net.ready) netFail(e.type === 'peer-unavailable' ? 'No game with that code. Check it and try again.' : netErr(e)); });
   }).catch(() => netFail("Couldn't load online play. Check your internet, then try again."));
 }
@@ -10298,8 +10299,10 @@ document.head.insertAdjacentHTML('beforeend', `<style id="hhCos">
 .pat-galaxy{background:radial-gradient(circle at 30% 30%,#fff 1px,transparent 2px) 0 0/10px 10px,linear-gradient(135deg,#46208c,#e8483b)}.pat-gold{background:#e8483b;box-shadow:inset 0 0 0 3px #ffd34d}.pat-royal{background:linear-gradient(135deg,#e8483b 38%,#ffd34d 38% 56%,#e8483b 56%);box-shadow:inset 0 0 0 2px #ffd34d}
 @media (max-width:640px){.lookwrap{grid-template-columns:1fr}.lookcard{position:static}}
 </style>`);
-const GAME_VERSION = 146;
+const GAME_VERSION = 147;
 const UPDATES = [
+  [147, 'Faster online', ['Online games connect faster: the game was asking too many servers at once, which slowed every connection.',
+    'If joining stalls for 7 seconds, the game now retries through the relay on its own.']],
   [146, 'Cleaner home', ['The home screen is cleaner: the menu is a simple row of words with a little ball that follows your pointer.',
     'Your level and your account now sit together in the top-right corner.', 'How to play, Trophies, Career, Settings and What\'s new are one tap away at the bottom of the menu.']],
   [145, 'Locker polish', ['Your player in the Locker now breathes, and hops when you put on new gear.', 'Trying gear on by hovering fades in smoothly and says "trying on".',
