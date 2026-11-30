@@ -297,7 +297,9 @@ canvas.fxprev{display:block;width:100%;height:130px;border:3px solid #0b0612;box
 @keyframes gKit{40%{transform:scale(1.25) rotate(8deg)}}
 #bLocker.newdot{position:relative}#bLocker.newdot::after{content:"New";position:absolute;top:-8px;right:-8px;padding:2px 6px;background:#ff4d6d;color:#fff;font:700 10px/1.2 var(--pixel,inherit);border:2px solid #0b0612;animation:gNb 1.4s ease-in-out infinite}
 @media (max-height:720px) and (min-height:431px){.door{min-height:0!important;padding:8px 10px!important;flex-direction:row!important;justify-content:center;align-items:center;gap:7px}.door .plate,.door .handle,.door .vents{display:none!important}.door i{margin:0!important;width:18px!important;height:18px!important}.doors{margin-bottom:10px!important}.gstage .lookpv{height:160px}.gside1{padding-top:6px}.gplate b{font-size:17px}}
-#menu .hhtr{position:absolute;top:calc(var(--k)*16);right:calc(var(--k)*18);display:flex;align-items:center;gap:calc(var(--k)*8);z-index:4}
+#menu .hhtr{position:absolute;top:calc(var(--k)*16);right:calc(var(--k)*18);display:flex;align-items:center;gap:calc(var(--k)*8)}
+body.pnl #menu .hhtr{visibility:hidden}
+@media (max-height:430px){.gside{position:static!important}}
 #menu .hhlinks .verbtn{background:none!important;border:0!important;margin:0 0 0 auto;padding:calc(var(--k)*3) 0;color:var(--mustard);font:600 calc(var(--k)*12)/1 var(--text);box-shadow:none!important;border-radius:0}
 #menu .hhlinks .verbtn:hover{color:#fff;text-decoration:underline;text-underline-offset:3px}
 #menu .hhpill{display:inline-flex;align-items:center;gap:calc(var(--k)*7);height:calc(var(--k)*32);padding:0 calc(var(--k)*12);margin:0;background:rgba(18,10,30,.78);border:calc(var(--k)*1.5) solid rgba(255,240,207,.22);border-radius:99px;color:var(--cream);font:600 calc(var(--k)*13)/1 var(--text);backdrop-filter:blur(4px);box-shadow:0 calc(var(--k)*3) 0 rgba(0,0,0,.35)}
@@ -9018,6 +9020,7 @@ function homeLayout() {
   links.addEventListener('click', e => { const b = e.target.closest('[data-hl]'); if (!b) return; tone(700, 0.04, 'triangle', 0.025); if (b.dataset.hl === 'tut') $('bTut').click(); else openLocker(b.dataset.hl); });
   acctLabel(); setInterval(acctLabel, 1500);
 }
+new MutationObserver(() => document.body.classList.toggle('pnl', !$('panel').hidden)).observe($('panel'), { attributes: true, attributeFilter: ['hidden'] });
 function acctLabel() { const l = $('acctLbl'); if (!l) return; const t = typeof acct !== 'undefined' && acct ? (SV.pname ? niceName(SV.pname) : String(acct.email || 'Account').split('@')[0].slice(0, 14)) : 'Sign in'; if (l.textContent !== t) l.textContent = t; $('bAcct').classList.toggle('in', t !== 'Sign in'); }
 setTimeout(() => { try { homeLayout(); } catch (e) { console.warn(e); } }, 0);
 function lockerDot() { const b = $('bLocker'); if (!b) return; const on = SV.garSeenL !== undefined && lvlInfo().L > SV.garSeenL && unlocksBetween(SV.garSeenL, lvlInfo().L); b.classList.toggle('newdot', !!on); }
@@ -10299,8 +10302,9 @@ document.head.insertAdjacentHTML('beforeend', `<style id="hhCos">
 .pat-galaxy{background:radial-gradient(circle at 30% 30%,#fff 1px,transparent 2px) 0 0/10px 10px,linear-gradient(135deg,#46208c,#e8483b)}.pat-gold{background:#e8483b;box-shadow:inset 0 0 0 3px #ffd34d}.pat-royal{background:linear-gradient(135deg,#e8483b 38%,#ffd34d 38% 56%,#e8483b 56%);box-shadow:inset 0 0 0 2px #ffd34d}
 @media (max-width:640px){.lookwrap{grid-template-columns:1fr}.lookcard{position:static}}
 </style>`);
-const GAME_VERSION = 147;
+const GAME_VERSION = 148;
 const UPDATES = [
+  [148, 'Fixes', ['Fixed: your level and Sign in button showed on top of the Locker and other menus.', 'Fixed: on phones the kit Save buttons in the Locker were cut off at the bottom and couldn\'t be tapped.']],
   [147, 'Faster online', ['Online games connect faster: the game was asking too many servers at once, which slowed every connection.',
     'If joining stalls for 7 seconds, the game now retries through the relay on its own.']],
   [146, 'Cleaner home', ['The home screen is cleaner: the menu is a simple row of words with a little ball that follows your pointer.',
