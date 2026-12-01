@@ -816,6 +816,7 @@ function replayFrame() {
 function applySnap(sn) {
   const saved = { players, ball, time, particles, hs: hoops.map(hoopVals), ns: hoops.map(h => h.net && h.net.p) };
   players = sn.players; ball = sn.ball; time = sn.time; particles = sn.parts;
+  if (ball) { const L = netTrail[netTrail.length - 1]; if (!L || Math.hypot(L.x - ball.x, L.y - ball.y) > 30 * 4) netTrail = []; if (!L || L.x !== ball.x || L.y !== ball.y) netTrail.push({ x: ball.x, y: ball.y }); if (netTrail.length > 16) netTrail.shift(); ball.trail = netTrail.slice(); }
   sn.hoops.forEach((v, i) => setHoopVals(hoops[i], v));
   if (sn.nets) sn.nets.forEach((a, i) => { const h = hoops[i]; if (a && h && h.net && a.length === h.net.p.length) h.net.p = a; });
   return () => { players = saved.players; ball = saved.ball; time = saved.time; particles = saved.particles; saved.hs.forEach((v, i) => setHoopVals(hoops[i], v)); saved.ns.forEach((a, i) => { if (a) hoops[i].net.p = a; }); };
@@ -9151,6 +9152,7 @@ const NET_OPTS = { config: { iceServers: [
   { urls: ['turn:global.relay.metered.ca:80', 'turn:global.relay.metered.ca:80?transport=tcp', 'turns:global.relay.metered.ca:443?transport=tcp'], username: 'e6fe3bb9bad7603f6bb73374', credential: 'YCXeI+TNNT+UTxXc' } ] } };   // 5 addresses at most: more makes browsers slower to connect
 const NET_RELAY = { ...NET_OPTS, config: { ...NET_OPTS.config, iceTransportPolicy: 'relay' } };   // the relay only carries the game when a direct link fails
 let netPing = 0, netPingT = 0;
+setInterval(() => { try { netPingTick(performance.now()); } catch (e) {} }, 1000);
 function netPingTick(now) {
   if (!net || !net.ready || now - netPingT < 1000) return; netPingT = now; net.conn.send({ t: 'ping', c: now });
 }
@@ -9185,10 +9187,10 @@ function netDrop() {   // the link dropped: keep the game, and try to get it bac
   if (!net) return; if (!net.ready) { netLost(); return; }
   if (net.dropAt) return; net.dropAt = performance.now(); toast('Reconnecting…', 'Hang on, trying to get your friend back.');
   if (!net.host) netRejoin(0);
-  setTimeout(() => { if (net && net.dropAt && performance.now() - net.dropAt >= 11900) { net.dropAt = 0; netLost(); } }, 12000);
+  setTimeout(() => { if (net && net.dropAt && performance.now() - net.dropAt >= 19900) { net.dropAt = 0; netLost(); } }, 20000);
 }
 function netRejoin(n) {
-  if (!net || net.host || !net.dropAt || !net.peer || n > 5) return;
+  if (!net || net.host || !net.dropAt || !net.peer || n > 9) return;
   const pr = net.peer; try { if (pr.disconnected && !pr.destroyed) pr.reconnect(); } catch (e) {}
   setTimeout(() => { if (!net || !net.dropAt) return; try { const c = pr.connect('hoophavoc-' + net.code.toLowerCase(), { reliable: true, serialization: 'json' }); c.on('open', () => { if (!net) return; net.conn = netWrapPeer(c); net.dropAt = 0; net.rxAt = performance.now(); net.conn.send({ t: 'hello', me: netMe(), re: 1 }); toast('Back online', 'You\'re reconnected.'); }); } catch (e) {} setTimeout(() => netRejoin(n + 1), 2000); }, 700);
 }
@@ -9301,7 +9303,7 @@ body.netH #tR,body.netH #pR,body.netH #lR,body.netG #tL,body.netG #pL,body.netG 
 // ---- encoding: numbers trimmed, links between objects turned into small tags ----
 const NET_SKIP = v => (typeof HTMLElement !== 'undefined' && v instanceof HTMLElement) || (typeof HTMLCanvasElement !== 'undefined' && v instanceof HTMLCanvasElement) || (typeof OffscreenCanvas !== 'undefined' && v instanceof OffscreenCanvas) || (typeof CanvasGradient !== 'undefined' && v instanceof CanvasGradient) || (typeof CanvasPattern !== 'undefined' && v instanceof CanvasPattern) || (typeof ImageData !== 'undefined' && v instanceof ImageData) || (typeof AudioNode !== 'undefined' && v instanceof AudioNode) || (typeof Image !== 'undefined' && v instanceof Image) || v instanceof Map || v instanceof Set;
 function netEnc(v, refs, d, seen) {
-  if (typeof v === 'number') return Number.isInteger(v) ? v : Number.isFinite(v) ? Math.round(v * 100) / 100 : null;
+  if (typeof v === 'number') return Number.isInteger(v) ? v : Number.isFinite(v) ? (Math.abs(v) >= 10 ? Math.round(v * 10) / 10 : Math.round(v * 100) / 100) : null;
   if (v === null || typeof v !== 'object') return typeof v === 'function' ? undefined : v;
   if (d > 0 && refs.has(v)) return refs.get(v);
   if (seen.has(v) || d > 7 || NET_SKIP(v)) return undefined;
@@ -9338,7 +9340,10 @@ function netRefs(snapPlayers) {
   return m;
 }
 function netTick(now) {
-  if (now - netLastSend < 40) return; netLastSend = now;
+  if (now - netLastSend < 40) return;
+  const dc = net && net.conn && (net.conn.dataChannel || (net.conn.raw && net.conn.raw.dataChannel));
+  if (dc && dc.bufferedAmount > 60000) return;   // the link is backed up: skip this frame instead of piling it on
+  netLastSend = now;
   const sn = state === 'replay' && replay && rec.length ? replayFrame() : snap();
   sn.parts = sn.parts.slice(-40).map(q => ({ ...q, x: Math.round(q.x), y: Math.round(q.y), vx: Math.round(q.vx || 0), vy: Math.round(q.vy || 0) }));
   const refs = netRefs(sn.players), seen = new Set();
@@ -9347,18 +9352,21 @@ function netTick(now) {
   const pk = { t: 's', n: now, s: { ...netTop({ time: sn.time, hoops: sn.hoops, nets: sn.nets, parts: sn.parts }, refs, seen), players: sn.players.map(p => netTop(p, refs, seen)), ball: netTop(sn.ball, refs, seen) }, g: netTop(netGet(), refs, seen), tm: teams.map(t => { const o = netTop(t, refs, seen); delete o.ai; delete o.roster; return o; }),
     c: [cam.x, cam.y, cam.z].map(v => Math.round(v * 100) / 100), hk, fx: netSfx.splice(0), ov: !$('over').hidden, pz: paused };
   if (hk !== netHoopKey || now - netHpT > 2000) { netHoopKey = hk; netHpT = now; pk.hp = hoops.map(h => { const o = netTop(h, refs, seen); delete o.net; return o; }); pk.ro = teams.map(t => netEnc(t.roster, refs, 1, seen)); }
-  const kf = !netLast || now - netLast.t > 1500 || netLast.p0 !== players[0] || netLast.n !== pk.s.players.length;
+  const kf = !netLast || now - netLast.t > 3000 || netLast.p0 !== players[0] || netLast.n !== pk.s.players.length;
   if (kf) netLast = { t: now, p0: players[0], n: pk.s.players.length, pl: [], tm: [], g: {} };
   const dif = (o, last) => { const r = {}; for (const k in o) { const j = JSON.stringify(o[k]); if (kf || last[k] !== j) { r[k] = o[k]; last[k] = j; } } return r; };
   pk.s.players = pk.s.players.map((p, i) => dif(p, netLast.pl[i] || (netLast.pl[i] = {})));
   pk.tm = pk.tm.map((t, i) => dif(t, netLast.tm[i] || (netLast.tm[i] = {})));
   pk.g = dif(pk.g, netLast.g); if (kf) pk.kf = 1;
-  netLast.nets = netLast.nets || []; pk.s.nets = pk.s.nets.map((n, i) => { const j = JSON.stringify(n); if (!kf && netLast.nets[i] === j) return 0; netLast.nets[i] = j; return n; });   // a net only goes out when it moves
+  netLast.nets = netLast.nets || []; netSeq++; const rnd = v => typeof v === 'number' ? Math.round(v) : Array.isArray(v) ? v.map(rnd) : v && typeof v === 'object' ? (v.$f ? { $f: v.$f.map(Math.round) } : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, rnd(x)]))) : v;
+  pk.s.nets = pk.s.nets.map((n, i) => { if (!kf && netSeq % 3) return 0; const r = rnd(n), j = JSON.stringify(r); if (!kf && netLast.nets[i] === j) return 0; netLast.nets[i] = j; return r; });   // a net only goes out when it moves
+  if (pk.s && pk.s.ball) delete pk.s.ball.trail;
   net.conn.send(pk);
 }
+let netSeq = 0, netTrail = [];
 let netLast = null, netFull = null;
 // host: what the guest pressed
-setInterval(() => { if (!net || !net.ready || !net.rxAt) return; const q = performance.now() - net.rxAt; if (q > 4000 && !net.dropAt && !net.host && net.peer) { netDrop(); return; } if (q > 14000) netLost(); else if (q > 3000 && !net.lagShown) { net.lagShown = true; toast('Reconnecting…', 'Waiting to hear from your friend.'); } }, 1000);   // quiet for 3s: hang on; 12s: they're gone
+setInterval(() => { if (!net || !net.ready || !net.rxAt) return; const q = performance.now() - net.rxAt; if (q > 6000 && !net.dropAt && !net.host && net.peer) { netDrop(); return; } if (q > 20000) netLost(); else if (q > 3500 && !net.lagShown) { net.lagShown = true; toast('Reconnecting…', 'Waiting to hear from your friend.'); } }, 1000);   // quiet for 3s: hang on; 12s: they're gone
 addEventListener('pagehide', () => { try { net && net.conn && net.conn.send({ t: 'bye' }); } catch (e) {} });
 function netRecv(m) {
   if (net) { net.rxAt = performance.now(); if (net.lagShown) { net.lagShown = false; toast('Back online', 'Your friend is back.'); } }
@@ -9413,6 +9421,7 @@ function netGuestFrame(now) {
   const f = b ? clamp((rt - A.n) / Math.max(1, B.n - A.n), 0, 1) : 0, P = f > 0.5 && B ? B : A, pd = f > 0.5 && b ? b : a;
   const sn = b ? blendSnap(a.s, b.s, f) : a.s;
   players = sn.players; ball = sn.ball; time = sn.time; particles = sn.parts;
+  if (ball) { const L = netTrail[netTrail.length - 1]; if (!L || Math.hypot(L.x - ball.x, L.y - ball.y) > 30 * 4) netTrail = []; if (!L || L.x !== ball.x || L.y !== ball.y) netTrail.push({ x: ball.x, y: ball.y }); if (netTrail.length > 16) netTrail.shift(); ball.trail = netTrail.slice(); }
   sn.hoops.forEach((v, i) => hoops[i] && setHoopVals(hoops[i], v));
   if (sn.nets) sn.nets.forEach((n, i) => { const h = hoops[i]; if (n && h && h.net && n.length === h.net.p.length) h.net.p = n; });
   const keepPause = paused;
@@ -10376,8 +10385,10 @@ document.head.insertAdjacentHTML('beforeend', `<style id="hhCos">
 .pat-galaxy{background:radial-gradient(circle at 30% 30%,#fff 1px,transparent 2px) 0 0/10px 10px,linear-gradient(135deg,#46208c,#e8483b)}.pat-gold{background:#e8483b;box-shadow:inset 0 0 0 3px #ffd34d}.pat-royal{background:linear-gradient(135deg,#e8483b 38%,#ffd34d 38% 56%,#e8483b 56%);box-shadow:inset 0 0 0 2px #ffd34d}
 @media (max-width:640px){.lookwrap{grid-template-columns:1fr}.lookcard{position:static}}
 </style>`);
-const GAME_VERSION = 152;
+const GAME_VERSION = 153;
 const UPDATES = [
+  [153, 'Smoother online', ['Online updates are about half the size, so games lag less, especially on slow Wi-Fi.', 'On a slow connection the game now skips stale updates instead of letting them pile up, which was causing growing lag and drops.',
+    'Switching tabs or sitting in a menu no longer makes the game think your friend disconnected.', 'The game waits a little longer before deciding a connection dropped, and keeps trying to reconnect for longer.']],
   [152, 'Home makeover', ['The home screen menu is tidier: Modes, Court, Rules and Locker sit in an even row with their icons, and Teams and CPU are proper switches.',
     'Fixed: the Rules button went invisible when you had house rules turned on. Now it turns gold with a dot, and so does Court when you lock one in.']],
   [151, 'Ultimates', ['HYPE TIME is now your Ultimate: the same meter, but your team sets off its own special move.', 'Eight Ultimates: Green Zone, Rocket Legs, Deep Freeze, Turbo, Titans, Thunderstrike, Ball Magnet and Jackpot. New ones unlock as you level up.',
