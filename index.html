@@ -8580,7 +8580,13 @@ function showOver(w) {
   tone(523, 0.15, 'square', 0.05); setTimeout(() => tone(659, 0.15, 'square', 0.05), 150); setTimeout(() => tone(784, 0.3, 'square', 0.05), 300);
 }
 $('b1p').addEventListener('click', () => startGame(1));
-$('b2p').addEventListener('click', () => openP2Setup());
+$('b2p').addEventListener('click', () => openMulti());
+function openMulti() {
+  const ic = k => MODE_ICON[k] || MODE_ICON['3-point shootout'];
+  const cell = (k, n, d, icon) => `<button class="pick mpick" type="button" data-mp="${k}"><i class="micon" data-keep aria-hidden="true"><svg viewBox="0 0 24 24">${icon}</svg></i>${n}<small>${d}</small></button>`;
+  openPanel('Multiplayer', `<div class="mgrid">${cell('local', 'Same device', isTouch ? 'Two players on this screen: left half vs right half.' : 'Two players on one keyboard: W/E/Q vs the arrow keys.', '<rect x="2" y="5" width="20" height="13" rx="2"/><path d="M8 21h8" stroke="currentColor" stroke-width="2"/>')}${cell('online', 'Online', 'Send a friend a 4-letter code and play them on their own device.', ic('play online'))}</div>`, [['Back', closePanel]]);
+  document.querySelectorAll('#panelBody [data-mp]').forEach(b => b.addEventListener('click', () => { tone(700, 0.04, 'triangle', 0.025); if (b.dataset.mp === 'online') openOnline(); else openP2Setup(); }));
+}
 function openP2Setup() {
   const L = lvlInfo().L, ok = lv => (lv || 0) <= L, T = SV.team || {}, st = SV.style || {}, p2 = SV.p2 || {}, s2 = p2.style || {};
   const opt = (list, cur, f) => list.filter(x => ok(f(x).lv)).map(x => { const o = f(x); return `<option value="${o.v}"${o.v === cur ? ' selected' : ''}>${o.n}</option>`; }).join('');
@@ -9569,14 +9575,13 @@ function openWelcome() {
 const TOUR = [
   { el: '.mark', t: 'Welcome to Hoop Havoc', d: 'Quick tour, about a minute. Use the arrow keys, or tap Next.' },
   { el: '#b1p', t: 'Singleplayer', d: 'You against the CPU. Random teams by default, or play as your own team (set it up in the Locker).' },
-  { el: '#b2p', t: 'Multiplayer', d: 'Two players on one keyboard or screen. Each side can pick a team name and look before the game.' },
+  { el: '#b2p', t: 'Multiplayer', d: 'Play a friend on this device, or online on their own device with a 4-letter code.' },
   { el: '#bFoe', t: 'Rival colour', d: 'Pick the colour the other team wears. Random is the default.' },
   { el: '.seg[aria-label="Team size"]', t: 'Teams', d: '1v1 or 2v2. Two players per side means alley-oops and give-and-gos.' },
   { el: '.seg[aria-label="CPU difficulty"]', t: 'How good is the CPU?', d: 'Rookie, Pro or Legend. Auto adjusts to how you are doing.' },
   { el: '#bModes', t: 'Modes', d: 'Everything else lives in here. Let\'s look inside.' },
   { el: () => { const h = [...document.querySelectorAll('#panelBody .h3')].find(x => /party/i.test(x.textContent)); return h && h.nextElementSibling; }, open: 'modes', t: 'Party modes', d: 'Power Party rains power-ups, Havoc Mode makes every point a Havoc round, and the Gauntlet keeps going until you lose.' },
   { el: () => [...document.querySelectorAll('#panelBody .mpick')].find(b => /tournament/i.test(b.textContent)), open: 'modes', t: 'Tournament', d: 'Six rounds, each with a twist and a rival with its own style. The final is best of 3. Win to climb from Bronze to Diamond.' },
-  { el: () => [...document.querySelectorAll('#panelBody .mpick')].find(b => /online/i.test(b.textContent)), open: 'modes', t: 'Play Online', d: 'Send a friend a 4-letter code and play them on their own device. Your username shows up for them.' },
   { el: '#bCourt', t: 'Court', d: 'There are 24 courts. Play one, a few, or a new one every point.' },
   { el: '#bRules', t: 'Rules', d: 'House rules like big heads, low gravity, turbo or win by 2.' },
   { el: '#bLocker', t: 'Locker', d: 'Your team, your look, your trophies, your stats and your settings.' },
@@ -9703,11 +9708,11 @@ function openChallenges() {
 }
 const MODE_ICON = {"play online": "<circle cx=\"12\" cy=\"12\" r=\"9\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/><path d=\"M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/>", "tournament": "<path d=\"M7 3h10v3h3v2a4 4 0 0 1-4 4h-.3A5 5 0 0 1 13 14.6V17h3v3H8v-3h3v-2.4A5 5 0 0 1 8.3 12H8a4 4 0 0 1-4-4V6h3zm-1 5a2 2 0 0 0 1 1.7V8zm12 0v1.7A2 2 0 0 0 18 8z\"/>", "daily challenge": "<path d=\"M6 2h2v2h8V2h2v2h3v17H3V4h3zm-1 7v10h14V9zm2 2h4v4H7z\"/>", "challenges": "<circle cx=\"12\" cy=\"12\" r=\"9\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/><circle cx=\"12\" cy=\"12\" r=\"5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/><circle cx=\"12\" cy=\"12\" r=\"1.8\"/>", "first to 100": "<path d=\"M5 2h2v20H5zm3 1h11l-2.5 4L19 11H8z\"/>", "dunk contest": "<path d=\"M3 4h18v2h-4v3a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V6H3z\"/><path d=\"M8 11l1 9h6l1-9\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\"/><path d=\"M9 14h6M9.5 17h5\" stroke=\"currentColor\" stroke-width=\"1.4\"/>", "3-point shootout": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M3 12h18M12 3v18M5.6 5.6c3 2.2 3 10.6 0 12.8M18.4 5.6c-3 2.2-3 10.6 0 12.8\" fill=\"none\" stroke=\"rgba(0,0,0,.45)\" stroke-width=\"1.6\"/>", "tutorial": "<path d=\"M12 3 1 9l11 6 9-4.9V17h2V9z\"/><path d=\"M5 13v4c2 2 4.5 3 7 3s5-1 7-3v-4l-7 3.8z\"/>", "practice": "<path d=\"M12 2l4 14H8z\"/><path d=\"M4 17h16v3H4z\"/><path d=\"M9.3 11h5.4l.6 2H8.7z\" fill=\"rgba(0,0,0,.35)\"/>", "auto mode": "<path d=\"M4 13a8 8 0 0 1 16 0v6a2 2 0 0 1-2 2h-2v-7h2.3A6.3 6.3 0 0 0 5.7 14H8v7H6a2 2 0 0 1-2-2z\"/>"};
 function openModes() {
-  const G = [['Play with friends', ['Play Online']], ['Compete', ['Tournament', 'Daily Challenge', 'Challenges', 'First To 100', 'Dunk Contest', '3-Point Shootout']], ['Practice', ['Tutorial', 'Practice']], ['Party modes', ['Power Party', 'Havoc Mode', 'Mayhem', 'Gauntlet']], ['Chill', ['Auto Mode']]];
+  const G = [['Compete', ['Tournament', 'Daily Challenge', 'Challenges', 'First To 100', 'Dunk Contest', '3-Point Shootout']], ['Practice', ['Tutorial', 'Practice']], ['Party modes', ['Power Party', 'Havoc Mode', 'Mayhem', 'Gauntlet']], ['Chill', ['Auto Mode']]];
   const cell = i => { const m = MODES[i], ic = MODE_ICON[m[0].toLowerCase()] || MODE_ICON['3-point shootout']; return `<button class="pick mpick" type="button" data-m="${i}"><i class="micon" data-keep aria-hidden="true"><svg viewBox="0 0 24 24">${ic}</svg></i>${m[0]}<small>${typeof m[1] === 'function' ? m[1]() : m[1]}</small></button>`; };
   const seen = new Set(), low = x => x.toLowerCase();
   let html = G.map(([h, names]) => { const idx = MODES.map((m, i) => i).filter(i => names.some(n => low(n) === low(MODES[i][0]))); idx.forEach(i => seen.add(i)); return idx.length ? `<div class="h3">${h}</div><div class="mgrid">${idx.map(cell).join('')}</div>` : ''; }).join('');
-  const rest = MODES.map((m, i) => i).filter(i => !seen.has(i)); if (rest.length) html += `<div class="h3">More</div><div class="mgrid">${rest.map(cell).join('')}</div>`;
+  const rest = MODES.map((m, i) => i).filter(i => !seen.has(i) && low(MODES[i][0]) !== 'play online'); if (rest.length) html += `<div class="h3">More</div><div class="mgrid">${rest.map(cell).join('')}</div>`;
   openPanel('Modes', html, [['Back', closePanel]]);
   $('panelBody').querySelectorAll('[data-m]').forEach(b => b.onclick = () => MODES[+b.dataset.m][2]());
 }
@@ -10385,8 +10390,9 @@ document.head.insertAdjacentHTML('beforeend', `<style id="hhCos">
 .pat-galaxy{background:radial-gradient(circle at 30% 30%,#fff 1px,transparent 2px) 0 0/10px 10px,linear-gradient(135deg,#46208c,#e8483b)}.pat-gold{background:#e8483b;box-shadow:inset 0 0 0 3px #ffd34d}.pat-royal{background:linear-gradient(135deg,#e8483b 38%,#ffd34d 38% 56%,#e8483b 56%);box-shadow:inset 0 0 0 2px #ffd34d}
 @media (max-width:640px){.lookwrap{grid-template-columns:1fr}.lookcard{position:static}}
 </style>`);
-const GAME_VERSION = 153;
+const GAME_VERSION = 154;
 const UPDATES = [
+  [154, 'Online in Multiplayer', ['Play Online moved: tap Multiplayer, then pick Same device or Online.']],
   [153, 'Smoother online', ['Online updates are about half the size, so games lag less, especially on slow Wi-Fi.', 'On a slow connection the game now skips stale updates instead of letting them pile up, which was causing growing lag and drops.',
     'Switching tabs or sitting in a menu no longer makes the game think your friend disconnected.', 'The game waits a little longer before deciding a connection dropped, and keeps trying to reconnect for longer.']],
   [152, 'Home makeover', ['The home screen menu is tidier: Modes, Court, Rules and Locker sit in an even row with their icons, and Teams and CPU are proper switches.',
