@@ -3459,6 +3459,7 @@ function jumpAngle(p) {
   return lerp(p.a, intent, ball.holder === p && Math.abs(hoops[p.team].cx - p.x) < 170 ? 0.3 : 0.55);   // hop with the lean to go further
 }
 function leanTarget(p) {
+  p.rock = false;
   if (p.celeb) return celebPose(p).lean;
   { const r = reactPose(p); if (r) return r.lean; }
   // a lob is coming: square up and stand tall so the jump goes straight up into it
@@ -3471,7 +3472,14 @@ function leanTarget(p) {
   const sw = Math.sin(time * p.swayF + p.wob);
   let ln;
   if (st) ln = st * 0.46 + sw * 0.3;   // steering: still rocking, but mostly leaning your way
-  else ln = (human ? 0 : clamp(dx / 200, -1, 1) * 0.07) + sw * p.swayA;   // untouched: a pure rock, all the way left and all the way right
+  else {
+    ln = (human ? 0 : clamp(dx / 200, -1, 1) * 0.07) + sw * p.swayA;   // untouched: a pure rock, all the way left and all the way right
+    // the real rock is physics (see the grounded update): these are its turn-around points, shortened near a wall
+    const b = human ? 0 : clamp(dx / 200, -1, 1) * 0.07, wf = x => lerp(0.3, 1, clamp((x - 30) / 100, 0, 1));
+    p.rock = true; p.rockR = p.swayA + b; p.rockL = p.swayA - b;
+    if (p.x > W - 130) p.rockR *= wf(W - p.x); if (p.x < 130) p.rockL *= wf(p.x);
+    if (p.x > W - 75) p.rockR = Math.min(p.rockR, 0.12); if (p.x < 75) p.rockL = Math.min(p.rockL, 0.12);
+  }
   // near a wall (under your own rim, say) the lean toward it is cut short, so a hop never carries you off the court
   if ((p.x < 130 && ln < 0) || (p.x > W - 130 && ln > 0)) ln *= lerp(0.3, 1, clamp((Math.min(p.x, W - p.x) - 30) / 100, 0, 1));
   if (p.x < 75) ln += 0.22 * (1 - p.x / 75); else if (p.x > W - 75) ln -= 0.22 * (1 - (W - p.x) / 75);   // right up on the wall: rock away from it
@@ -3563,6 +3571,16 @@ function stepPlayers(dt) {
       } else if (p.rising > 0) {
         // ease back upright over ~0.6s instead of springing
         p.rising -= dt; p.w = 0; p.vx = clamp(p.vx * 0.8, -60, 60); p.a += (lt - p.a) * Math.min(1, dt * 5.5);
+      } else if (p.rock && !(p.vault > 0) && Math.abs(p.a) < 1.2) {
+        // Basket Random rock: an inverted pendulum. It tips away from upright faster and faster,
+        // plants a foot at the edge and snaps back hard enough to pass upright and tip the other way.
+        const G = 9.5 * body.right, lim = p.a > 0 ? p.rockR : p.rockL;
+        if (Math.abs(p.a) < 0.03 && Math.abs(p.w) < 0.3) p.w += (p.facing || 1) * 1.6 * dt * 10;   // never balance dead upright
+        p.w += (G * Math.sin(p.a) - 0.35 * p.w) * dt;
+        const kick = l => Math.sqrt(2 * G * (1 - Math.cos(l))) * 1.16 + 0.35 + (p.swayF - 3.3) * 0.4;
+        if (p.a >= p.rockR && p.w > 0) { p.a = p.rockR; p.w = -kick(p.rockR); p.squash = Math.max(p.squash || 0, 0.07); }
+        else if (p.a <= -p.rockL && p.w < 0) { p.a = -p.rockL; p.w = kick(p.rockL); p.squash = Math.max(p.squash || 0, 0.07); }
+        else if (Math.abs(p.a) > lim + 0.25) p.w += (34 * (Math.sign(p.a) * lim - p.a) - 6.5 * p.w) * dt;   // knocked past the edge: ease back in
       } else p.w += (34 * body.right * (lt - p.a) - 6.5 * p.w) * dt;
       p.vx *= Math.pow(1 - court.fr, dt * 60);
       if (Math.abs(p.vx) < 3) p.vx = 0;
@@ -10390,8 +10408,10 @@ document.head.insertAdjacentHTML('beforeend', `<style id="hhCos">
 .pat-galaxy{background:radial-gradient(circle at 30% 30%,#fff 1px,transparent 2px) 0 0/10px 10px,linear-gradient(135deg,#46208c,#e8483b)}.pat-gold{background:#e8483b;box-shadow:inset 0 0 0 3px #ffd34d}.pat-royal{background:linear-gradient(135deg,#e8483b 38%,#ffd34d 38% 56%,#e8483b 56%);box-shadow:inset 0 0 0 2px #ffd34d}
 @media (max-width:640px){.lookwrap{grid-template-columns:1fr}.lookcard{position:static}}
 </style>`);
-const GAME_VERSION = 154;
+const GAME_VERSION = 155;
 const UPDATES = [
+  [155, 'Basket Random rock', ['Players now rock like in Basket Random: they tip over faster and faster, plant a foot at the edge and snap back the other way.',
+    'They pass upright slowly and are quickest at the edges, so timing your hop with the lean feels punchier.']],
   [154, 'Online in Multiplayer', ['Play Online moved: tap Multiplayer, then pick Same device or Online.']],
   [153, 'Smoother online', ['Online updates are about half the size, so games lag less, especially on slow Wi-Fi.', 'On a slow connection the game now skips stale updates instead of letting them pile up, which was causing growing lag and drops.',
     'Switching tabs or sitting in a menu no longer makes the game think your friend disconnected.', 'The game waits a little longer before deciding a connection dropped, and keeps trying to reconnect for longer.']],
