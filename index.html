@@ -8481,6 +8481,7 @@ function startGreenBurst(hp) {
   try { startDoom(hp); } catch (e) {}
   const kind = GFX[court.deco] ? court.deco : 'arena', fx = GFX[kind];
   greenBurst = { x: hp.cx, y: hp.rimY + 8, t: 0, h: hp, kind, dur: fx.dur * 1.5, seed: Math.floor(Math.random() * 1000) };
+  for (let i = 0; i < 22; i++) particles.push({ x: hp.cx + rand(-28, 28), y: hp.rimY + rand(4, 40), vx: rand(-40, 40), vy: rand(-300, -110), c: pick(['#5dff7a', '#b6ffc4', '#ffffff']), life: rand(0.6, 1.2), max: 1.2, g: -40, s: rand(2, 4.5) });   // glowing sparks float up out of the net
   if (fx.sfx) fx.sfx();
 }
 function drawGreenBurst() { { const on = greenOn() && !attract; if (document.body.classList.contains('gfx') !== on) document.body.classList.toggle('gfx', on); }
@@ -8491,6 +8492,12 @@ function drawGreenBurst0() {
   const g = greenBurst, h = g && g.h, n = h && h.net; if (!n) return;
   const t = g.t; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   const a = clamp(1 - t / 0.6, 0, 1);
+  if (t < 0.95) {   // a pillar of light shoots up out of the rim, tall and thin, then fades
+    const u = t / 0.95, pa = Math.sin(Math.PI * Math.min(1, u * 1.6)) * (1 - u * 0.4), top = h.rimY - 40 - 300 * ease(Math.min(1, u * 2.2)), wB = 54 * (1 - u * 0.5);
+    const pg = ctx.createLinearGradient(0, h.rimY + 30, 0, top); pg.addColorStop(0, `rgba(93,255,122,${0.5 * pa})`); pg.addColorStop(0.5, `rgba(160,255,190,${0.28 * pa})`); pg.addColorStop(1, 'rgba(93,255,122,0)');
+    ctx.fillStyle = pg; ctx.beginPath(); ctx.moveTo(h.cx - wB, h.rimY + 30); ctx.lineTo(h.cx - wB * 0.25, top); ctx.lineTo(h.cx + wB * 0.25, top); ctx.lineTo(h.cx + wB, h.rimY + 30); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = `rgba(240,255,244,${0.35 * pa})`; ctx.beginPath(); ctx.moveTo(h.cx - 6, h.rimY + 10); ctx.lineTo(h.cx - 1.5, top + 20); ctx.lineTo(h.cx + 1.5, top + 20); ctx.lineTo(h.cx + 6, h.rimY + 10); ctx.closePath(); ctx.fill();   // a bright core
+  }
   if (a > 0) {
     rimPath(h, 0, Math.PI * 2, 0);
     ctx.strokeStyle = `rgba(93,255,122,${0.45 * a})`; ctx.lineWidth = 6 + 14 * a; ctx.stroke();
@@ -10997,8 +11004,9 @@ function drawTrailRibbon() {   // a soft tapered streak behind the ball, like a 
   ctx.globalCompositeOperation = gc; ctx.restore();
 }
 { const db0 = drawBall; drawBall = function () { drawTrailRibbon(); return db0.apply(this, arguments); }; }
-const GAME_VERSION = 161;
+const GAME_VERSION = 162;
 const UPDATES = [
+  [162, 'Bigger greens', ['Every green make now shoots a pillar of light up out of the rim, with glowing sparks floating out of the net, before the court\'s own celebration.']],
   [161, 'Leaderboard and loading screen', ['A Leaderboard, under the home screen links: the top 50 by level, wins, cups, greens and dunks. Sign in and you join it automatically.',
     'The match intro is a proper loading screen now: a rotating tip, a spinning ball, a loading meter and tonight\'s court up front.',
     'Smoother on older laptops: the game lowers its resolution a little when frames run slow and raises it back when things are smooth, and weaker computers start lighter.',
@@ -11170,7 +11178,7 @@ const UPDATES = [
   [47, 'Polish Drop', ['Custom title cards for every court, better blocks, behind-the-back passes, real power-up icons and ice blocks.']],
   [46, 'New Look', ['A full UI revamp, court celebrations, and baskets that always count.']],
 ];
-const UPD_DATES = {161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
+const UPD_DATES = {162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
 const updDate = v => { if (UPD_DATES[v]) return UPD_DATES[v]; if (v < 63) return ''; for (let x = v + 1; x <= GAME_VERSION; x++) if (UPD_DATES[x]) return UPD_DATES[x]; return ''; };
 const updFmt = iso => { if (!iso) return 'Before Nov 18, 2026'; const dt = new Date(iso + 'T12:00:00'), same = dt.toDateString() === new Date().toDateString(); return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + (same ? ' · Today' : ''); };
 function updCard([v, t, items], latest) {
