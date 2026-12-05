@@ -890,6 +890,45 @@ body.pnl #menu .hhtr{visibility:hidden}
   </div>
 </div>
 
+<style id="hhClean">
+/* ===== Clean pass (v163): ~70% Hoop Havoc cartoon, ~30% clean sports UI =====
+   kept: the chunky lettering, press-down buttons, sturdy dark edges, the tricolour stripe, team colours, the purple night.
+   cleaned: flat panels (no dot/checker texture), half-weight edges, a little rounding, softer shadows, more air. */
+:root{--ink:#1d1729;--ink2:#2a2139;--deep:#0f0a17;--line:rgba(255,240,207,.14);--line2:rgba(255,240,207,.26);--panel:#1d1729;--panel2:#251d33}
+#wrap{box-shadow:0 0 0 calc(var(--u)*2) #2a2139,0 calc(var(--u)*18) calc(var(--u)*50) rgba(0,0,0,.45)}
+html body .sheet,html body #panel .sheet,html body #pause .sheet,html body #over .sheet{background:var(--panel)!important;border:2px solid var(--edge,#0b0612)!important;border-radius:10px!important;box-shadow:0 0 0 1px var(--line),0 24px 60px rgba(0,0,0,.5)!important}
+html body .sheet::before{height:6px}
+.center{background:rgba(12,8,19,.72)}
+html body .btn{border-width:2px;border-radius:8px!important;text-shadow:0 1px 0 rgba(0,0,0,.3)}
+html body .btn:hover{filter:brightness(1.07)}
+html body .btn.alt{background:var(--panel2);border-color:var(--line2)}
+html body .btn.alt:hover{border-color:rgba(255,240,207,.6)}
+html body .tog{border-radius:8px!important;border:1.5px solid var(--line2)!important;background:var(--panel2)!important;box-shadow:none!important}
+html body .tog i,html body .tog i::after{border-radius:99px!important;box-shadow:none!important}
+html body .seg{border:1.5px solid var(--line2);border-radius:99px!important;background:rgba(0,0,0,.28)}
+html body .seg button{border-radius:99px!important}
+html body .pick{border-radius:8px!important;border-width:2px!important}
+html body .ib{border-radius:8px!important}
+html body .xpbar,html body .xpbar i{border-radius:99px!important}
+html body .xpbar{border-width:1.5px;background-image:none}
+html body .verbtn{border-radius:99px!important}
+html body #toast{border-radius:10px!important;border-width:2px!important}
+html body kbd{border-radius:4px!important}
+html body .chal,html body .tour,html body .ach,html body .credit,html body .vrow,html body .brk>div,html body .updl>*{border-radius:10px!important}
+/* cards inside panels: flat tiles with a hairline edge */
+#panel .gt,#panel .gsk,#panel .lbr,#panel .wcard,#panel .stat,#panel .ach,#panel .upd{border:1px solid var(--line)!important;box-shadow:none!important;background:var(--panel2)!important}
+#panel .gt{border-radius:10px}
+#panel .gt:hover{transform:translateY(-2px);border-color:var(--line2)!important}
+#panel .gt[aria-pressed="true"]{border:2px solid var(--mustard,#ffbe2e)!important;box-shadow:0 0 0 3px rgba(255,190,46,.18)!important}
+#panel .gt.lk{background:rgba(29,23,41,.6)!important}
+#panel .gtab{border:1px solid var(--line)!important;box-shadow:none!important;background:var(--panel2);border-radius:8px!important}
+#panel .gtab[aria-selected="true"]{background:var(--mustard,#ffbe2e);color:#1b1226;border-color:transparent!important}
+#panel .door{border-width:1.5px!important;border-radius:8px!important;box-shadow:none!important}
+#panel .upddate{background:var(--panel)!important}
+#panel input,#panel select{border-radius:8px}
+.lvl{background:rgba(0,0,0,.28);border:1px solid var(--line);border-radius:99px}
+@media (prefers-reduced-motion:reduce){.btn{transition:none}}
+</style>
 <script>
 (() => {
 'use strict';
@@ -11004,8 +11043,9 @@ function drawTrailRibbon() {   // a soft tapered streak behind the ball, like a 
   ctx.globalCompositeOperation = gc; ctx.restore();
 }
 { const db0 = drawBall; drawBall = function () { drawTrailRibbon(); return db0.apply(this, arguments); }; }
-const GAME_VERSION = 162;
+const GAME_VERSION = 163;
 const UPDATES = [
+  [163, 'Cleaner look', ['A cleaner look across every menu: flat panels, lighter edges, a little rounding and more space, with the same chunky lettering, buttons and colours.']],
   [162, 'Bigger greens', ['Every green make now shoots a pillar of light up out of the rim, with glowing sparks floating out of the net, before the court\'s own celebration.']],
   [161, 'Leaderboard and loading screen', ['A Leaderboard, under the home screen links: the top 50 by level, wins, cups, greens and dunks. Sign in and you join it automatically.',
     'The match intro is a proper loading screen now: a rotating tip, a spinning ball, a loading meter and tonight\'s court up front.',
@@ -11178,7 +11218,7 @@ const UPDATES = [
   [47, 'Polish Drop', ['Custom title cards for every court, better blocks, behind-the-back passes, real power-up icons and ice blocks.']],
   [46, 'New Look', ['A full UI revamp, court celebrations, and baskets that always count.']],
 ];
-const UPD_DATES = {162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
+const UPD_DATES = {163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
 const updDate = v => { if (UPD_DATES[v]) return UPD_DATES[v]; if (v < 63) return ''; for (let x = v + 1; x <= GAME_VERSION; x++) if (UPD_DATES[x]) return UPD_DATES[x]; return ''; };
 const updFmt = iso => { if (!iso) return 'Before Nov 18, 2026'; const dt = new Date(iso + 'T12:00:00'), same = dt.toDateString() === new Date().toDateString(); return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + (same ? ' · Today' : ''); };
 function updCard([v, t, items], latest) {
