@@ -383,6 +383,14 @@ body:has(#panel:not([hidden])) .foebtn{visibility:hidden}
 #panel .glvl{background:rgba(0,0,0,.25);border-radius:99px;padding:6px 12px}
 #panel .gt .gemo{display:grid;place-items:center;width:62px;height:62px;border-radius:50%;font-size:30px;font-style:normal;line-height:1;background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--rc) 55%,#fff 10%),color-mix(in srgb,var(--rc) 25%,#120a1f) 70%);border:3px solid #0b0612;box-shadow:0 0 14px color-mix(in srgb,var(--rc) 45%,transparent),inset 0 -4px 0 rgba(0,0,0,.25)}
 #panel .gt:hover .gemo{transform:scale(1.06) rotate(-4deg)}
+html body #menu .opts{display:none!important}
+#panel .opts.inpanel{display:flex!important;flex-direction:column;gap:14px;align-items:stretch}
+#panel .opts.inpanel .seg{justify-content:space-between;padding:6px}
+#panel .setnote{font-size:12.5px;opacity:.7;margin:10px 0 0}
+.setchip{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:99px;border:1px solid rgba(255,240,207,.22);background:rgba(0,0,0,.3);color:var(--cream,#fff0cf);font:700 14px/1 var(--text,sans-serif);cursor:pointer}
+.setchip:hover{border-color:rgba(255,240,207,.5)}
+.setchip svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.sheet h2{font-size:.86em}
 #panel .gult{color:var(--mustard,#ffc83d);font-weight:800}
 #panel .gulth{display:block;margin-top:4px;opacity:.75;font-size:12.5px}
 #panel .gsknote{margin:0 0 10px;padding:9px 12px;border-radius:10px;background:rgba(255,200,61,.12);border:2px solid rgba(255,200,61,.4);font-size:13px}
@@ -802,6 +810,7 @@ body.pnl #menu .hhtr{visibility:hidden}
         <button class="btn red" id="b1p" type="button"><b>Singleplayer</b><small>You're the Hot Dogs</small></button>
         <button class="btn split" id="b2p" type="button"><b>Multiplayer</b><small>Hot Dogs vs Ice Pops</small></button>
       </div>
+      <button type="button" class="setchip" id="bSetup" aria-label="Match setup: team size and CPU level"></button>
       <div class="more">
         <button class="btn alt ico" id="bModes" type="button"><i data-keep aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg></i>Modes</button>
         <button class="btn alt ico" id="bCourt" type="button"><i data-keep aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="2.5" width="14" height="9" rx="1.5"/><path d="M9 11.5h6l-1 9h-4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9.5 14.5l5 3M14.5 14.5l-5 3" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></i>Court</button>
@@ -7112,9 +7121,9 @@ const TINT = ['#ff9187', '#8fbcff'];   // team colors lifted for text on ink
 function twill(txt, x, y, size, fill, mid = CREAM, k = 1) {
   // tackle-twill lettering: a hard drop shadow, a dark outer edge, a cream (or team) inner edge, then the fill
   ctx.lineJoin = 'round';
-  ctx.strokeStyle = INKD; ctx.lineWidth = size * 0.26 * k;
-  ctx.strokeText(txt, x + size * 0.04, y + size * 0.08); ctx.strokeText(txt, x, y);
-  if (mid) { ctx.strokeStyle = mid; ctx.lineWidth = size * 0.13 * k; ctx.strokeText(txt, x, y); }
+  const ga = ctx.globalAlpha; ctx.strokeStyle = INKD; ctx.lineWidth = size * 0.17 * k;   // v165: a cleaner twill, thinner edges and a softer drop
+  ctx.globalAlpha = ga * 0.55; ctx.strokeText(txt, x + size * 0.025, y + size * 0.055); ctx.globalAlpha = ga; ctx.strokeText(txt, x, y);
+  if (mid) { ctx.strokeStyle = mid; ctx.lineWidth = size * 0.07 * k; ctx.strokeText(txt, x, y); }
   ctx.fillStyle = fill; ctx.fillText(txt, x, y);
   ctx.lineJoin = 'miter';
 }
@@ -7245,6 +7254,9 @@ document.addEventListener('click', e => {   // buy or equip a shot meter
   SV.meter = id; persist(); syncCoins(); const L = $('panel').querySelector('.gpane') ? 'locker' : 'shop'; if (L === 'shop') openShop(); else { const pane = $('panel').querySelector('.gpane'); if (pane) { pane.innerHTML = garPane(); pane.querySelectorAll('canvas[data-pv]').forEach(c2 => meterPreview(c2.dataset.pv, c2)); pane.querySelectorAll('canvas[data-pv]').forEach(c2 => meterPreview(c2.dataset.pv, c2)); } }
 });
 $('coinPill') && $('coinPill').addEventListener('click', () => openShop());
+$('bSetup') && $('bSetup').addEventListener('click', () => openSetup());
+document.addEventListener('click', e => { if (e.target.closest('[data-size],[data-d]')) setTimeout(syncSetupChip, 0); });
+setTimeout(syncSetupChip, 0);
 addCSS(`<style id="hhShop">
 .coinpill{display:inline-flex;align-items:center;gap:6px;padding:5px 12px 5px 7px;border-radius:99px;background:rgba(0,0,0,.35);border:1px solid rgba(255,240,207,.2);color:var(--cream,#fff0cf);font:700 14px/1 var(--text,sans-serif);cursor:pointer}
 .coinpill .coin,.coingain .coin,.shopt .coin{width:16px;height:16px;flex:none}
@@ -8758,7 +8770,7 @@ function drawBanner() {
   if (!banner) return;
   if (banner.t > 2.6) return;
   const out = clamp((banner.t - 2.1) / 0.4, 0, 1);
-  ctx.save(); ctx.globalAlpha = 1 - out; ctx.translate(0, -out * 40);
+  ctx.save(); ctx.globalAlpha = 1 - out; ctx.translate(0, -out * 40); ctx.translate(W / 2, 182); ctx.scale(0.84, 0.84); ctx.translate(-W / 2, -182);   // a touch smaller: cleaner
   BF = 1 - out; drawBannerInner(); BF = 1; ctx.restore();
 }
 let BF = 1;
@@ -9914,7 +9926,7 @@ function applyTeam() {
   $('b2p').style.background = 'var(--blue)';
 }
 // ---- panels ----
-function openPanel(title, html, buttons) {
+function openPanel(title, html, buttons) { { const op = document.querySelector('#panel .opts.inpanel'), more = document.querySelector('#menu .more'); if (op && more) { op.classList.remove('inpanel'); more.after(op); } }   // rescue the match options before the panel is refilled
   { const P = $('panel'); clearTimeout(P._ot); P.classList.remove('hhout'); }
   const keep = !$('panel').hidden && $('panel').dataset.pt === title ? $('panelBody').scrollTop : 0;   // re-drawing the same panel: stay where you were
   $('panel').dataset.pt = title; $('panelTitle').textContent = title; $('panelBody').innerHTML = html; $('panelBody').scrollTop = keep; if (keep) requestAnimationFrame(() => { $('panelBody').scrollTop = keep; });
@@ -9922,7 +9934,14 @@ function openPanel(title, html, buttons) {
   for (const [label, fn, cls] of buttons) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ' + (cls || 'alt'); b.innerHTML = `<b>${label}</b>`; b.onclick = fn; row.appendChild(b); }
   $('panel').hidden = false; if (row.firstChild && !keep) row.firstChild.focus({ preventScroll: true });
 }
-function closePanel(now) { const P = $('panel'); if (P.classList.contains('hhout') && now !== true) return; if (now !== true && !P.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches) { P.classList.add('hhout'); clearTimeout(P._ot); P._ot = setTimeout(() => closePanel(true), 170); return; } clearTimeout(P._ot); P.classList.remove('hhout'); $('panel').hidden = true; if (!$('menu').hidden) { syncLevel(); syncMenuBtns(); } }
+function openSetup() {   // the 2v2 / 1v1 and CPU level switches live here now, not on the home screen
+  const opts = document.querySelector('#menu .opts'); if (!opts) return;
+  openPanel('Match setup', '<div class="setslot"></div><p class="setnote">Applies to Singleplayer and Multiplayer games.</p>', [['Done', closePanel, 'red']]);
+  const slot = document.querySelector('#panel .setslot'); if (slot) { slot.appendChild(opts); opts.classList.add('inpanel'); }
+}
+function syncSetupChip() { const b = $('bSetup'); if (!b) return; const size = (document.querySelector('#menu [data-size][aria-pressed="true"], #panel [data-size][aria-pressed="true"]') || {}).textContent || '2 v 2', d = (document.querySelector('#menu [data-d][aria-pressed="true"], #panel [data-d][aria-pressed="true"]') || {}).textContent || 'Pro';
+  b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>${size.replace(/\s/g, '')} · ${d}`; }
+function closePanel(now) { { const op = document.querySelector('#panel .opts.inpanel'), more = document.querySelector('#menu .more'); if (op && more && now === true) { op.classList.remove('inpanel'); more.after(op); syncSetupChip(); } } const P = $('panel'); if (P.classList.contains('hhout') && now !== true) return; if (now !== true && !P.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches) { P.classList.add('hhout'); clearTimeout(P._ot); P._ot = setTimeout(() => closePanel(true), 170); return; } clearTimeout(P._ot); P.classList.remove('hhout'); $('panel').hidden = true; if (!$('menu').hidden) { syncLevel(); syncMenuBtns(); } }
 function syncMenuBtns() {   // keep the icon, change only the words
   const setT = (id, t) => { const b = $(id), n = [...b.childNodes].filter(x => x.nodeType === 3); if (n.length) { n[0].nodeValue = t; n.slice(1).forEach(x => x.remove()); } else b.append(t); };
   const cOn = !!(SV.lock || (SV.rot && SV.rot.length)), rOn = Object.values(SV.rules).some(Boolean); setT('bCourt', 'Court'); setT('bRules', 'Rules'); $('bCourt').classList.toggle('set', cOn); $('bRules').classList.toggle('set', rOn); }
@@ -11158,8 +11177,9 @@ function drawTrailRibbon() {   // a soft tapered streak behind the ball, like a 
   ctx.globalCompositeOperation = gc; ctx.restore();
 }
 { const db0 = drawBall; drawBall = function () { drawTrailRibbon(); return db0.apply(this, arguments); }; }
-const GAME_VERSION = 164;
+const GAME_VERSION = 165;
 const UPDATES = [
+  [165, 'Cleaner home and lettering', ['The home screen is tidier: team size and CPU level moved into a small Match setup chip under the Play buttons.', 'Big lettering is slimmer: thinner outlines and a softer shadow on court titles, score calls and panel titles, and score calls are a little smaller.']],
   [164, 'Coins, Shop and 2K shot meters', ['Coins: you earn them with every bit of XP, from games, trophies and challenges. You start with a purse based on your level.',
     'The Shop (home screen, or tap your coins): 20 shot meters to buy, from Pro Slim and Neon Tube to Halo Ring and Diamond Drip.',
     'A new 2K-style default meter: a slim bar beside your player with the green window as a band and a tick where you let go. The old meter is still there as Hoop Havoc Original.',
@@ -11339,7 +11359,7 @@ const UPDATES = [
   [47, 'Polish Drop', ['Custom title cards for every court, better blocks, behind-the-back passes, real power-up icons and ice blocks.']],
   [46, 'New Look', ['A full UI revamp, court celebrations, and baskets that always count.']],
 ];
-const UPD_DATES = {164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
+const UPD_DATES = {165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
 const updDate = v => { if (UPD_DATES[v]) return UPD_DATES[v]; if (v < 63) return ''; for (let x = v + 1; x <= GAME_VERSION; x++) if (UPD_DATES[x]) return UPD_DATES[x]; return ''; };
 const updFmt = iso => { if (!iso) return 'Before Nov 18, 2026'; const dt = new Date(iso + 'T12:00:00'), same = dt.toDateString() === new Date().toDateString(); return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + (same ? ' · Today' : ''); };
 function updCard([v, t, items], latest) {
