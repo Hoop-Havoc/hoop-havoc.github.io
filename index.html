@@ -821,7 +821,7 @@ body.pnl #menu .hhtr{visibility:hidden}
           <button type="button" data-d="auto" aria-pressed="false">Auto</button>
         </div>
       </div>
-      <div class="lvl" id="lvlStrip"><b id="lvlN">Level 1</b><span class="xpbar"><i id="lvlBar"></i></span><small id="lvlTxt">0 / 100 XP</small><button type="button" id="bVer" class="verbtn">v69 Updates</button></div>
+      <button type="button" class="coinpill" id="coinPill" aria-label="Coins: open the shop"></button><div class="lvl" id="lvlStrip"><b id="lvlN">Level 1</b><span class="xpbar"><i id="lvlBar"></i></span><small id="lvlTxt">0 / 100 XP</small><button type="button" id="bVer" class="verbtn">v69 Updates</button></div>
     </div>
     <aside class="howto" aria-label="How to play">
       <h2>How to play</h2>
@@ -883,7 +883,7 @@ body.pnl #menu .hhtr{visibility:hidden}
           <button class="btn alt" id="bMenu" type="button"><b>Menu</b></button>
         </div>
         <div class="row2"><button class="btn alt" id="bBox" type="button" aria-expanded="false" aria-controls="stats"><b>Stats</b></button><button class="btn alt" id="bHi" type="button" hidden><b>Highlights</b></button></div>
-        <div class="xprow2" id="xpRow" hidden><div class="xpt"><b id="xpGain">+0 XP</b><span id="xpUp" class="xpup" hidden>Level up!</span></div><div class="xpl"><span class="lvb" id="xpL0">1</span><span class="xpbig"><i id="xpBar"></i></span><span class="lvb nx" id="xpL1">2</span></div><div class="xpparts" id="xpParts"></div><small id="xpLvl" class="xpn"></small></div>
+        <div class="coingain" id="coinGain" hidden></div><div class="xprow2" id="xpRow" hidden><div class="xpt"><b id="xpGain">+0 XP</b><span id="xpUp" class="xpup" hidden>Level up!</span></div><div class="xpl"><span class="lvb" id="xpL0">1</span><span class="xpbig"><i id="xpBar"></i></span><span class="lvb nx" id="xpL1">2</span></div><div class="xpparts" id="xpParts"></div><small id="xpLvl" class="xpn"></small></div>
       </div>
       <div class="box" id="stats" role="table" aria-label="Match stats" hidden></div>
     </div>
@@ -2581,7 +2581,8 @@ function drawFb() {
   }
   noCase = was; ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'; ctx.globalAlpha = 1;
 }
-function callout(txt, x, y, c) { if (attract || state === 'replay') return; callouts = callouts.filter(q => q.t > 0.4 && q.txt !== txt); callouts.push({ txt, x: clamp(x, 120, W - 120), y: clamp(y, 70, H - 120), c, t: 0, rot: rand(-0.09, 0.09) }); }
+function callout(txt, x, y, c) { return;   // big on-court callouts are switched off (by request)
+  if (attract || state === 'replay') return; callouts = callouts.filter(q => q.t > 0.4 && q.txt !== txt); callouts.push({ txt, x: clamp(x, 120, W - 120), y: clamp(y, 70, H - 120), c, t: 0, rot: rand(-0.09, 0.09) }); }
 function drawCallouts() {
   if (!callouts.length) return;
   const was = noCase; noCase = true;
@@ -7162,7 +7163,111 @@ function drawNameTag() {
   ctx.font = `600 13px ${TEXT}`; ctx.fillStyle = CREAM; ctx.fillText(nm, x0 + nw + 18, y + 0.5);
   ctx.globalAlpha = 1; ctx.textBaseline = 'alphabetic';
 }
-function meterBar(p, charge, need, res, a, lobOn, gw = GW) {
+
+// ---- coins, the shop and 2K-style shot meters ----
+const COIN_SVG = '<svg class="coin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#ffc53d" stroke="#8a5a00" stroke-width="2"/><circle cx="12" cy="12" r="5.5" fill="none" stroke="#b8860b" stroke-width="2"/></svg>';
+function coinsOf() { if (typeof SV.coins !== 'number' || !isFinite(SV.coins)) { SV.coins = 150 + 40 * Math.max(0, lvlInfo().L - 1); } return Math.max(0, Math.floor(SV.coins)); }   // first time: a starter purse sized to your level
+function syncCoins() { const b = $('coinPill'); if (b) b.innerHTML = `${COIN_SVG}<b>${coinsOf().toLocaleString()}</b>`; }
+// [id, name, price, shape, colour(s), extra]: shapes are capsule | tube | blocks | chevrons | arc | ring | dots | thermo | rails | original
+const METERS = [['classic', 'Classic', 0, 'capsule', '#ffffff'], ['original', 'Hoop Havoc Original', 0, 'original'], ['slim', 'Pro Slim', 250, 'capsule', '#ffffff', { w: 5 }], ['flame', 'Flame', 300, 'capsule', ['#ffd34d', '#ff4f2d']], ['ice', 'Ice', 300, 'capsule', ['#e8fbff', '#3dd6ff']],
+  ['blocks', 'Blocks', 400, 'blocks', '#ffffff', { n: 8 }], ['dots', 'Dots', 450, 'dots', '#ffffff'], ['neon', 'Neon Tube', 500, 'tube', '#3dd6ff'], ['pinkneon', 'Pink Neon', 500, 'tube', '#ff4fd8'], ['thermo', 'Thermometer', 550, 'thermo', '#ff4f6d'],
+  ['gold', 'Gold Rush', 600, 'capsule', ['#fff1b0', '#ffbe2e'], { glow: '#ffbe2e' }], ['rails', 'Twin Rails', 600, 'rails', '#ffffff'], ['equalizer', 'Equalizer', 650, 'blocks', 'rainbow', { n: 10 }], ['arc', 'Arc', 700, 'arc', '#ffffff'], ['chevrons', 'Chevrons', 750, 'chevrons', '#ffffff'],
+  ['rainbowarc', 'Rainbow Arc', 900, 'arc', 'rainbow'], ['lava', 'Lava Lamp', 1100, 'thermo', '#ff8a2a', { glow: '#ff5a1f' }], ['halo', 'Halo Ring', 1200, 'ring', '#c08bff'], ['galaxy', 'Galaxy', 1500, 'capsule', ['#c08bff', '#3dd6ff'], { glow: '#8e5ad8', w: 12 }], ['diamond', 'Diamond Drip', 3000, 'blocks', '#bfefff', { n: 12, glow: '#7fe8ff' }]];
+const meterOwned = id => { const m = METERS.find(x => x[0] === id); return !!m && (m[2] === 0 || !!(SV.meters || {})[id]); };
+const meterEq = () => { const id = SV.meter || 'classic'; return meterOwned(id) ? id : 'classic'; };
+const RAINBOW = ['#ff4f6d', '#ff8a3d', '#ffd34d', '#5dff7a', '#3dd6ff', '#8e5ad8'];
+function meterColour(c, u) { if (c === 'rainbow') return RAINBOW[Math.min(RAINBOW.length - 1, Math.floor(u * RAINBOW.length))]; if (Array.isArray(c)) return c[Math.round(u * (c.length - 1))]; return c; }
+function meterStyled(M, p, charge, need, res, a, lobOn, gw) {   // 2K-style: a slim meter beside the player, the green window as a band, a white tick where you'll let go
+  const shape = M[3], col = M[4], ex = M[5] || {}, x = p.Hd.x - p.facing * 40, mh = 90, top = p.Hd.y - 30 - mh / 2, w = ex.w || 9;
+  const hi = Math.min(1, need + gw), lo = Math.max(0, need - gw), yAt = u => top + mh * (1 - u), done = res === 'green' ? '#5dff7a' : res === 'miss' ? '#ff6a5e' : null;
+  ctx.save(); ctx.globalAlpha = a; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  if (ex.glow) { ctx.shadowColor = ex.glow; ctx.shadowBlur = 12; }
+  const track = 'rgba(12,8,19,.72)', edge = 'rgba(255,255,255,.88)';
+  const lobBand = (xx, ww) => { if (!lobOn) return; ctx.fillStyle = 'rgba(255,200,61,.45)'; ctx.fillRect(xx, yAt(LOB_MAX), ww, mh * LOB_MAX); if (lobOn === 'glass') { ctx.fillStyle = 'rgba(127,227,255,.6)'; ctx.fillRect(xx, yAt(GLASS_MAX), ww, mh * GLASS_MAX); } };
+  if (shape === 'capsule' || shape === 'tube' || shape === 'thermo') {
+    const ww = shape === 'tube' ? 12 : w;
+    ctx.fillStyle = track; rr(x - ww / 2 - 2, top - 2, ww + 4, mh + 4, (ww + 4) / 2); ctx.fill();
+    ctx.shadowBlur = 0; lobBand(x - ww / 2, ww); if (ex.glow) ctx.shadowBlur = 12;
+    if (need < 1) { ctx.fillStyle = 'rgba(93,255,122,.75)'; ctx.fillRect(x - ww / 2, yAt(hi), ww, Math.max(3, mh * (hi - lo))); }
+    const fill = done || meterColour(col, charge); ctx.fillStyle = fill; if (shape === 'tube') { ctx.shadowColor = fill; ctx.shadowBlur = 14; }
+    rr(x - ww / 2 + 1.5, yAt(charge), ww - 3, Math.max(3, mh * charge), (ww - 3) / 2); ctx.fill(); ctx.shadowBlur = 0;
+    ctx.strokeStyle = edge; ctx.lineWidth = 2; rr(x - ww / 2 - 2, top - 2, ww + 4, mh + 4, (ww + 4) / 2); ctx.stroke();
+    if (shape === 'thermo') { ctx.fillStyle = done || meterColour(col, 1); ctx.beginPath(); ctx.arc(x, top + mh + 9, 9, 0, 7); ctx.fill(); ctx.stroke(); }
+  } else if (shape === 'blocks' || shape === 'dots') {
+    const n = ex.n || 9, gap = 3, bh = (mh - gap * (n - 1)) / n; ctx.shadowBlur = 0; lobBand(x - 7, 14); if (ex.glow) ctx.shadowBlur = 10;
+    for (let i = 0; i < n; i++) { const u0 = i / n, u1 = (i + 1) / n, by = top + mh - (i + 1) * bh - i * gap, on = charge >= (u0 + u1) / 2, inG = u1 > lo && u0 < hi;
+      ctx.fillStyle = on ? (done || meterColour(col, u1)) : inG ? 'rgba(93,255,122,.45)' : track;
+      if (shape === 'dots') { ctx.beginPath(); ctx.arc(x, by + bh / 2, Math.min(5, bh / 2 + 1), 0, 7); ctx.fill(); } else { rr(x - 7, by, 14, bh, 3); ctx.fill(); }
+      if (inG) { ctx.strokeStyle = '#5dff7a'; ctx.lineWidth = 1.5; if (shape === 'dots') { ctx.beginPath(); ctx.arc(x, by + bh / 2, Math.min(5, bh / 2 + 1) + 1.5, 0, 7); ctx.stroke(); } else { rr(x - 8, by - 1, 16, bh + 2, 3); ctx.stroke(); } } }
+  } else if (shape === 'chevrons') {
+    const n = 9, gap = 2, bh = (mh - gap * (n - 1)) / n; ctx.shadowBlur = 0; lobBand(x - 9, 18);
+    for (let i = 0; i < n; i++) { const u0 = i / n, u1 = (i + 1) / n, by = top + mh - (i + 1) * bh - i * gap, on = charge >= (u0 + u1) / 2, inG = u1 > lo && u0 < hi;
+      ctx.fillStyle = on ? (done || meterColour(col, u1)) : inG ? 'rgba(93,255,122,.5)' : track;
+      ctx.beginPath(); ctx.moveTo(x - 10, by + bh); ctx.lineTo(x, by); ctx.lineTo(x + 10, by + bh); ctx.lineTo(x, by + bh * 0.55); ctx.closePath(); ctx.fill(); }
+  } else if (shape === 'arc' || shape === 'ring') {
+    const cx = shape === 'ring' ? p.Hd.x : x - p.facing * -10, cy = shape === 'ring' ? p.Hd.y : top + mh / 2, R = shape === 'ring' ? p.headR + 16 : mh / 2;
+    const A0 = shape === 'ring' ? Math.PI * 0.75 : Math.PI * 0.6, A1 = shape === 'ring' ? Math.PI * 2.25 : Math.PI * 1.4, side = shape === 'ring' ? 1 : p.facing;   // the arc bows away from the player
+    const ang = u => shape === 'ring' ? A0 + (A1 - A0) * u : (side > 0 ? Math.PI - (A0 + (A1 - A0) * u) + Math.PI : A0 + (A1 - A0) * u);
+    const arcSeg = (u0, u1) => { const a0 = ang(u0), a1 = ang(u1); ctx.beginPath(); ctx.arc(cx, cy, R, Math.min(a0, a1), Math.max(a0, a1)); ctx.stroke(); };
+    ctx.lineWidth = 9; ctx.strokeStyle = track; arcSeg(0, 1); ctx.shadowBlur = 0;
+    if (lobOn) { ctx.strokeStyle = 'rgba(255,200,61,.5)'; ctx.lineWidth = 7; arcSeg(0, LOB_MAX); }
+    if (need < 1) { ctx.strokeStyle = 'rgba(93,255,122,.8)'; ctx.lineWidth = 7; arcSeg(lo, hi); }
+    if (charge > 0.005) { ctx.lineWidth = 5; const n = col === 'rainbow' ? 12 : 1; for (let i = 0; i < n; i++) { const u0 = charge * i / n, u1 = charge * (i + 1) / n; ctx.strokeStyle = done || meterColour(col, u1); arcSeg(u0, u1); } }
+    const ta = ang(charge); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(cx + Math.cos(ta) * R, cy + Math.sin(ta) * R, 4.5, 0, 7); ctx.fill();
+  } else if (shape === 'rails') {
+    ctx.shadowBlur = 0; lobBand(x - 7, 14);
+    for (const dx of [-5, 5]) { ctx.fillStyle = track; rr(x + dx - 2, top, 4, mh, 2); ctx.fill(); ctx.fillStyle = done || meterColour(col, charge); rr(x + dx - 2, yAt(charge), 4, mh * charge, 2); ctx.fill(); }
+    if (need < 1) { ctx.fillStyle = 'rgba(93,255,122,.85)'; ctx.fillRect(x - 9, yAt(hi), 18, Math.max(3, mh * (hi - lo))); }
+  }
+  ctx.shadowBlur = 0;
+  if (shape !== 'arc' && shape !== 'ring') { const ty = yAt(charge); ctx.fillStyle = '#ffffff'; rr(x - 13, ty - 1.5, 26, 3, 1.5); ctx.fill(); }   // the release tick
+  if (res === 'green') { ctx.strokeStyle = '#5dff7a'; ctx.lineWidth = 2.5; ctx.globalAlpha = a * 0.8; rr(x - 14, top - 8, 28, mh + 16, 12); ctx.stroke(); }
+  ctx.restore(); ctx.globalAlpha = 1;
+  return { x, top, mh };
+}
+function meterPreview(id, cvs) {   // a still of a meter for shop and locker tiles
+  const M = METERS.find(x => x[0] === id) || METERS[0], c = cvs.getContext('2d'), o = ctx; cvs.width = 120; cvs.height = 150; c.clearRect(0, 0, 120, 150);
+  ctx = c; try { const fake = { Hd: { x: 60 + 40, y: 80 }, facing: 1, headR: 12 }; if (M[3] === 'original') meterBarOriginal(fake, 0.7, SWEET, null, 1, false, 0.06); else meterStyled(M, fake, 0.72, SWEET, null, 1, false, 0.06); } catch (e) {} finally { ctx = o; }
+}
+function openShop(tab = 'meters') {
+  const L = lvlInfo().L, eq = meterEq();
+  const meterTiles = METERS.map(m => { const own = meterOwned(m[0]); return `<button type="button" class="shopt${eq === m[0] ? ' eq' : ''}" data-meter="${m[0]}"><canvas class="shopc" data-pv="${m[0]}" aria-hidden="true"></canvas><b>${m[1]}</b><small class="${own ? 'own' : 'price'}">${eq === m[0] ? 'Equipped' : own ? 'Owned · tap to equip' : `${COIN_SVG}${m[2].toLocaleString()}`}</small></button>`; }).join('');
+  openPanel('Shop', `<div class="shophead"><span>Spend coins on shot meters here. Locked Locker items can be bought early too: tap one in the Locker.</span><span class="coinpill static">${COIN_SVG}<b>${coinsOf().toLocaleString()}</b></span></div><div class="shopgrid">${meterTiles}</div><p class="shopfoot">Coins come from every game, win or lose, plus trophies and challenges.</p>`, [['Done', closePanel, 'red'], ['Locker', () => { closePanel(); openLocker(); }]]);
+  document.querySelectorAll('#panel canvas[data-pv]').forEach(cv2 => meterPreview(cv2.dataset.pv, cv2));
+}
+document.addEventListener('click', e => {   // buy or equip a shot meter
+  const b = e.target.closest('#panel [data-meter]'); if (!b) return; const id = b.dataset.meter, M = METERS.find(x => x[0] === id); if (!M) return;
+  if (!meterOwned(id)) {
+    if (coinsOf() < M[2]) { toast('Not enough coins', `${M[1]} costs ${M[2].toLocaleString()} coins. You have ${coinsOf().toLocaleString()}.`); tone(220, 0.08, 'square', 0.03); return; }
+    if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.querySelector('small').innerHTML = `Tap again to buy for ${M[2].toLocaleString()}`; setTimeout(() => { if (b.isConnected && b.dataset.armed === '1') { b.dataset.armed = ''; b.querySelector('small').innerHTML = `${COIN_SVG}${M[2].toLocaleString()}`; } }, 3000); return; }
+    SV.coins = coinsOf() - M[2]; SV.meters = { ...(SV.meters || {}), [id]: 1 }; toast('Bought!', `${M[1]} is yours and equipped.`); tone(988, 0.12, 'triangle', 0.05); setTimeout(() => tone(1319, 0.16, 'triangle', 0.05), 90);
+  }
+  SV.meter = id; persist(); syncCoins(); const L = $('panel').querySelector('.gpane') ? 'locker' : 'shop'; if (L === 'shop') openShop(); else { const pane = $('panel').querySelector('.gpane'); if (pane) { pane.innerHTML = garPane(); pane.querySelectorAll('canvas[data-pv]').forEach(c2 => meterPreview(c2.dataset.pv, c2)); pane.querySelectorAll('canvas[data-pv]').forEach(c2 => meterPreview(c2.dataset.pv, c2)); } }
+});
+$('coinPill') && $('coinPill').addEventListener('click', () => openShop());
+addCSS(`<style id="hhShop">
+.coinpill{display:inline-flex;align-items:center;gap:6px;padding:5px 12px 5px 7px;border-radius:99px;background:rgba(0,0,0,.35);border:1px solid rgba(255,240,207,.2);color:var(--cream,#fff0cf);font:700 14px/1 var(--text,sans-serif);cursor:pointer}
+.coinpill .coin,.coingain .coin,.shopt .coin{width:16px;height:16px;flex:none}
+#coinPill{margin-right:6px}
+.coinpill.static{cursor:default}
+.coingain{display:inline-flex;align-items:center;gap:6px;margin:6px 0 0;font:700 15px/1 var(--text,sans-serif);color:#ffc53d}
+#panel .shophead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px;font-size:13px;opacity:.9;text-align:left}
+#panel .shopgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px;max-height:52vh;overflow:auto;padding:2px}
+#panel .shopt{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 6px 10px;border-radius:10px;border:1px solid var(--line,rgba(255,240,207,.14));background:var(--panel2,#251d33);color:var(--cream,#fff0cf);font:inherit;cursor:pointer;transition:transform .12s}
+#panel .shopt:hover{transform:translateY(-2px);border-color:rgba(255,240,207,.3)}
+#panel .shopt.eq{border:2px solid #5dff7a;box-shadow:0 0 0 3px rgba(93,255,122,.15)}
+#panel .shopt b{font:700 13px/1.15 var(--text,sans-serif)}
+#panel .shopt small{display:inline-flex;align-items:center;gap:4px;font:700 11.5px/1.2 var(--text,sans-serif)}
+#panel .shopt small.price{color:#ffc53d}#panel .shopt small.own{color:#9aa0b8}#panel .shopt.eq small{color:#5dff7a}
+#panel .shopc{width:72px;height:90px}
+#panel .shopfoot{font-size:12.5px;opacity:.7;margin:10px 0 0}
+</style>`);
+setTimeout(syncCoins, 0);
+function meterBar(p, charge, need, res, a, lobOn, gw = GW) {   // the human player's chosen meter; the CPU and player 2 use the Classic 2K meter
+  const id = p && teams[p.team] && !teams[p.team].cpu && p.team === 0 ? meterEq() : 'classic', M = METERS.find(x => x[0] === id) || METERS[0];
+  return M[3] === 'original' ? meterBarOriginal(p, charge, need, res, a, lobOn, gw) : meterStyled(M, p, charge, need, res, a, lobOn, gw);
+}
+function meterBarOriginal(p, charge, need, res, a, lobOn, gw = GW) {
   const x = p.Hd.x - p.facing * 40, mh = 84, top = p.Hd.y - 30 - mh / 2;
   ctx.globalAlpha = a;
   ctx.fillStyle = INKD; rr(x - 10.5, top - 7 + 3, 21, mh + 14, 10.5); ctx.fill();
@@ -9757,7 +9862,7 @@ function homeLayout() {
   const menu = $('menu'), inn = menu && menu.querySelector('.menu-in'); if (!inn || menu.querySelector('.hhtr')) return;
   const tr = document.createElement('div'); tr.className = 'hhtr'; tr.dataset.keep = '';
   tr.innerHTML = `<button type="button" class="hhpill" id="bAcct"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4.2"/><path d="M3.5 21c.8-4.6 4.3-7 8.5-7s7.7 2.4 8.5 7z"/></svg><span id="acctLbl">Sign in</span></button>`;
-  const ver = $('bVer'), lv = $('lvlStrip'); if (lv) { lv.classList.add('hhpill'); tr.insertBefore(lv, tr.lastChild); }
+  const ver = $('bVer'), lv = $('lvlStrip'); if (lv) { lv.classList.add('hhpill'); tr.insertBefore(lv, tr.lastChild); } { const cp = $('coinPill'); if (cp) { cp.classList.add('hhpill'); tr.insertBefore(cp, lv || tr.lastChild); } }
   menu.appendChild(tr);
   $('bAcct').addEventListener('click', () => { tone(700, 0.04, 'triangle', 0.025); openLocker('settings'); setTimeout(() => { const a = document.querySelector('#panelBody .acct'); if (a) a.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 120); });
   const more = inn.querySelector('.more'); if (more) { const mk = document.createElement('span'); mk.className = 'hhmk'; mk.setAttribute('aria-hidden', 'true'); more.appendChild(mk);
@@ -9765,10 +9870,10 @@ function homeLayout() {
     more.querySelectorAll('.btn').forEach(b => { b.addEventListener('pointerenter', () => go(b)); b.addEventListener('focus', () => go(b)); b.addEventListener('blur', () => go(null)); });
     more.addEventListener('pointerleave', () => go(document.activeElement && more.contains(document.activeElement) ? document.activeElement : null)); }
   const links = document.createElement('nav'); links.className = 'hhlinks'; links.setAttribute('aria-label', 'More');
-  links.innerHTML = `<button type="button" data-hl="tut">How to play</button><button type="button" data-hl="trophies">Trophies</button><button type="button" data-hl="career">Career</button><button type="button" data-hl="settings">Settings</button><button type="button" data-hl="lb">Leaderboard</button>`;
+  links.innerHTML = `<button type="button" data-hl="tut">How to play</button><button type="button" data-hl="trophies">Trophies</button><button type="button" data-hl="career">Career</button><button type="button" data-hl="settings">Settings</button><button type="button" data-hl="lb">Leaderboard</button><button type="button" data-hl="shop">Shop</button>`;
   if (ver) { ver.textContent = `v${GAME_VERSION}: What's new`; links.appendChild(ver); }
   inn.appendChild(links);
-  links.addEventListener('click', e => { const b = e.target.closest('[data-hl]'); if (!b) return; tone(700, 0.04, 'triangle', 0.025); if (b.dataset.hl === 'tut') $('bTut').click(); else if (b.dataset.hl === 'lb') openLeaderboard(); else openLocker(b.dataset.hl); });
+  links.addEventListener('click', e => { const b = e.target.closest('[data-hl]'); if (!b) return; tone(700, 0.04, 'triangle', 0.025); if (b.dataset.hl === 'tut') $('bTut').click(); else if (b.dataset.hl === 'lb') openLeaderboard(); else if (b.dataset.hl === 'shop') openShop(); else openLocker(b.dataset.hl); });
   acctLabel(); setInterval(acctLabel, 1500);
 }
 new MutationObserver(() => document.body.classList.toggle('pnl', !$('panel').hidden)).observe($('panel'), { attributes: true, attributeFilter: ['hidden'] });
@@ -9782,7 +9887,7 @@ function unlocksBetween(a, b) { for (let l = a + 1; l <= b; l++) if (unlocksAt(l
 setTimeout(() => { try { if (SV.garSeenL === undefined) { SV.garSeenL = lvlInfo().L; persist(); } lockerDot(); } catch (e) {} }, 300);
 function gainXP(n) {
   if (autoPlay) return; n = Math.round(n * 1.125);   // 1.5x the old rate
-  const b = lvlInfo().L; SV.xp += n; persist(); const a = lvlInfo().L; try { lockerDot(); } catch (e) {}
+  const b = lvlInfo().L; SV.xp += n; SV.coins = coinsOf() + Math.max(1, Math.round(n * 0.6)); persist(); const a = lvlInfo().L; try { lockerDot(); syncCoins(); } catch (e) {}
   if (a >= 10) unlock('lvl10'); if (a >= 25) unlock('lvl25'); if (a >= 50) unlock('lvl50');
   if (a > b) { const mid = !attract && $('over').hidden && $('menu').hidden && (state === 'play' || state === 'intro' || state === 'scored');
     if (mid) { toast(`Level ${a}!`, 'New gear unlocked. See it after the game.'); pendUnlock = Math.max(pendUnlock || 0, a); } else if (!$('over').hidden || !showUnlocks(a)) toast(`Level ${a}!`, 'Unlocked: ' + rewardsAt(a).join(', ') + '.'); if (a >= 5) unlock('lvl5'); }
@@ -9798,7 +9903,7 @@ setInterval(() => {   // stat-based trophies
   }
 }, 500);
 // ---- your team ----
-function myColorIdx() { const L = typeof lvlInfo === 'function' ? lvlInfo().L : 1, c = (SV.team || {}).c || 0, ok = i => TEAM_COLORS[i] && (TEAM_COLORS[i][2] || 0) <= L; if (ok(c)) return c; const free = TEAM_COLORS.map((x, i) => i).filter(ok).sort((a, b) => (TEAM_COLORS[a][2] || 0) - (TEAM_COLORS[b][2] || 0)); return free.length ? free[0] : 0; }
+function myColorIdx() { const L = typeof lvlInfo === 'function' ? lvlInfo().L : 1, c = (SV.team || {}).c || 0, ok = i => TEAM_COLORS[i] && ((TEAM_COLORS[i][2] || 0) <= L || !!((SV.bought || {})['colour:' + i])); if (ok(c)) return c; const free = TEAM_COLORS.map((x, i) => i).filter(ok).sort((a, b) => (TEAM_COLORS[a][2] || 0) - (TEAM_COLORS[b][2] || 0)); return free.length ? free[0] : 0; }
 function applyTeam() {
   const T = SV.team || {}, c = TEAM_COLORS[myColorIdx()];
   teams[0].name = (T.name || 'HOT DOGS').toUpperCase(); teams[0].color = c[0]; teams[0].dark = c[1];
@@ -10414,7 +10519,7 @@ function lockerCosmetics(room) {
 }
 // ---- the Team & style room, rebuilt as a garage: your player on the left, one category at a time on the right ----
 let garTab = 'jersey';
-const GAR_TABS = [['ult', 'Ultimate', '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>'], ['team', 'Team', '<path d="M12 2 4 6v6c0 5 3.5 9 8 10 4.5-1 8-5 8-10V6z"/>'], ['skills', 'Skills', '<path d="M4 20h4v-6H4zm6 0h4V9h-4zm6 0h4V4h-4z"/>'], ['colour', 'Colour', '<circle cx="12" cy="12" r="9"/>'], ['jersey', 'Jersey', '<path d="M8 3 3 6l2 5 2-1v11h10V10l2 1 2-5-5-3c-.5 1.5-2 2.5-4 2.5S8.5 4.5 8 3z"/>'],
+const GAR_TABS = [['ult', 'Ultimate', '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>'], ['team', 'Team', '<path d="M12 2 4 6v6c0 5 3.5 9 8 10 4.5-1 8-5 8-10V6z"/>'], ['skills', 'Skills', '<path d="M4 20h4v-6H4zm6 0h4V9h-4zm6 0h4V4h-4z"/>'], ['meter', 'Shot meter', '<rect x="9" y="2" width="6" height="20" rx="3"/><rect x="9" y="5" width="6" height="3" fill="#5dff7a"/>'], ['colour', 'Colour', '<circle cx="12" cy="12" r="9"/>'], ['jersey', 'Jersey', '<path d="M8 3 3 6l2 5 2-1v11h10V10l2 1 2-5-5-3c-.5 1.5-2 2.5-4 2.5S8.5 4.5 8 3z"/>'],
   ['shoes', 'Sneakers', '<path d="M2 17h20v3H2zM3 16l1-8h5c1 2 2 3 5 4l6 1c1 .2 2 1.5 2 3z"/>'], ['band', 'Headband', '<circle cx="12" cy="13" r="8"/><path d="M3 9h18v4H3z" fill="#fff" opacity=".6"/>'], ['trail', 'Ball trail', '<circle cx="17" cy="8" r="4"/><path d="M13 9 3 19M12 6 4 12M15 12l-6 8" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>'],
   ['scorefx', 'Score effect', '<path d="M12 2l2.4 6.6L21 9l-5.2 4.2L17.6 20 12 16.2 6.4 20l1.8-6.8L3 9l6.6-.4z"/>'], ['star', 'Star player', '<circle cx="12" cy="7" r="4"/><path d="M4 21c0-5 3.5-8 8-8s8 3 8 8z"/>'], ['outfit', 'On court', '<path d="M3 5h18v14H3z" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M3 16l6-6 4 4 3-3 5 5"/>']];
 const TRAIL_EMO = { none: '⊘', sparkle: '✨', fire: '🔥', rainbow: '🌈', stars: '⭐', bubbles: '🫧', lightning: '⚡', love: '💖', gold: '🪙', notes: '🎵', snow: '❄️', leaves: '🍂', coins: '💰', pixels: '👾', bats: '🦇', comet: '☄️', petals: '🌸', galaxy: '🌌', crowns: '👑', diamonds: '💎', dragon: '🐉', legend: '🏆' };
@@ -10466,9 +10571,13 @@ document.addEventListener('click', e => {   // spend, refund and reset skill poi
   skillRev++; persist(); try { tone(b.dataset.d === '-1' ? 520 : 880, 0.07, 'triangle', 0.04); } catch (err) {}
   const pane = b.closest('.gpane'); if (pane) pane.innerHTML = skillsPane();
 });
+const BUYABLE = new Set(['jersey', 'shoes', 'band', 'trail', 'scorefx', 'colour']);
+const itemPrice = lv => Math.max(100, Math.round(lv * 22 / 10) * 10);   // early-unlock price grows with the level it normally unlocks at
+const bought = (g, v) => !!((SV.bought || {})[g + ':' + v]);
 function garPane() {
   const L = lvlInfo().L;
   if (garTab === 'skills') return skillsPane();
+  if (garTab === 'meter') { const eq = meterEq(); return `<p class="gdesc">The bar that fills when you hold to shoot. Let go in the green. Buy more in the Shop.<span class="gcount">${METERS.filter(m => meterOwned(m[0])).length} / ${METERS.length} owned</span></p><div class="shopgrid">${METERS.map(m => { const own = meterOwned(m[0]); return `<button type="button" class="shopt${eq === m[0] ? ' eq' : ''}" data-meter="${m[0]}"><canvas class="shopc" data-pv="${m[0]}" aria-hidden="true"></canvas><b>${m[1]}</b><small class="${own ? 'own' : 'price'}">${eq === m[0] ? 'Equipped' : own ? 'Owned' : `${COIN_SVG}${m[2].toLocaleString()}`}</small></button>`; }).join('')}</div>`; }
   if (garTab === 'team') { const T = SV.team || {};
     return `<div class="gsec"><b class="glab">Team name</b><div class="gnames">${TEAM_NAMES.map(n => `<button type="button" class="gchip" data-gn="${n}" aria-pressed="${String(T.name === n)}">${tc(n)}</button>`).join('')}</div>
       <div class="gin"><input class="namein" id="gNameIn" maxlength="14" placeholder="Or type your own team name" value="${TEAM_NAMES.includes(T.name) ? '' : niceName(T.name || '')}" aria-label="Custom team name"></div></div>
@@ -10477,8 +10586,8 @@ function garPane() {
       <button class="tog" type="button" role="switch" data-gsw="useMine" aria-checked="${!!SV.useMine}"><span>Always play as my team<small>Keep your name and colours; only the opponent changes.</small></span><i></i></button></div>`; }
   const items = garItems(garTab), desc = { ult: (() => { const u = ULTS.find(x => x[0] === ((SV.style || {}).ult || 'green')) || ULTS[0]; return `<b class="gult">${u[3] || ''} ${u[1]}:</b> ${u[5]}<br><small class="gulth">Dunks, greens and blocks fill the meter next to your team name. When it glows, ${isTouch ? 'tap the Ultimate button' : 'press R'}.</small>`; })(), jersey: 'Printed across your jerseys, with matching shorts and socks.', shoes: 'High-tops for your players. The best ones shine and glow.', band: 'Headbands with knot tails that flutter when you run.', trail: 'Follows your shots and passes. Hover to preview it above.', scorefx: 'Goes off at the rim when your team scores. Hover to preview it above.', star: (() => { const S = STARS.find(x => x[1] === (SV.style || {}).star); return 'A named star joins your named player in 2v2 games, and each one has a real perk.' + (S ? ` ${S[1]}: ${S[5]}` : ' Pick one below.'); })(), colour: 'Your team colour, used on jerseys and the scoreboard.', outfit: 'What your players wear in games.' }[garTab] || '';
   const owned = items.filter(it => it[2] <= L).length;
-  return `<p class="gdesc">${desc}<span class="gcount">${owned} / ${items.length} unlocked</span></p><div class="ggrid${garTab === 'outfit' ? ' gwide' : ''}">${items.map(([v, n, lv, ic, sel, sub], i) => { const [rn, rc] = RARITY(lv), lk = lv > L;
-    return `<button type="button" class="gt${lk ? ' lk' : ''}${garNew(lv) ? ' gnew' : ''}" data-g="${garTab}" data-v="${v}" data-lv="${lv}" aria-pressed="${String(!!sel)}" ${lk ? 'aria-disabled="true"' : ''} style="--rc:${rc};--i:${Math.min(i, 14)}">${ic}<b>${n}</b><small>${lk ? '🔒 Level ' + lv : sub || rn}</small>${garNew(lv) && !lk ? '<em class="gnb">New</em>' : ''}</button>`; }).join('')}</div>`;
+  return `<p class="gdesc">${desc}<span class="gcount">${owned} / ${items.length} unlocked</span></p><div class="ggrid${garTab === 'outfit' ? ' gwide' : ''}">${items.map(([v, n, lv, ic, sel, sub], i) => { const [rn, rc] = RARITY(lv), lk = lv > L && !(BUYABLE.has(garTab) && bought(garTab, v));
+    return `<button type="button" class="gt${lk ? ' lk' : ''}${garNew(lv) ? ' gnew' : ''}" data-g="${garTab}" data-v="${v}" data-lv="${lv}" aria-pressed="${String(!!sel)}" ${lk ? 'aria-disabled="true"' : ''} style="--rc:${rc};--i:${Math.min(i, 14)}">${ic}<b>${n}</b><small>${lk ? (BUYABLE.has(garTab) ? `Lv ${lv} · ${itemPrice(lv).toLocaleString()} coins` : '🔒 Level ' + lv) : sub || rn}</small>${garNew(lv) && !lk ? '<em class="gnb">New</em>' : ''}</button>`; }).join('')}</div>`;
 }
 function garSide(over) {   // the player, wearing what you're hovering if you're trying something on
   const sv = SV.style, st = SV.team; if (over) { if (over.g === 'colour') SV.team = { ...(SV.team || {}), c: +over.v }; else if (['jersey', 'shoes', 'band'].includes(over.g)) SV.style = { ...(SV.style || {}), [over.g === 'jersey' ? 'pattern' : over.g]: over.g === 'band' ? +over.v : over.v }; }
@@ -10497,7 +10606,7 @@ function garage(room) {
     <section class="gmain">${(() => { const I = lvlInfo(); return `<div class="glvl"><b>Level ${I.L}</b><span class="xpbar"><i style="width:${I.cur / I.need * 100}%"></i></span><small>${I.cur} / ${I.need} XP</small></div>`; })()}<nav class="gtabs" role="tablist">${GAR_TABS.map(([k, n, ic]) => `<button type="button" class="gtab${k !== 'team' && garItems(k).some(it => garNew(it[2])) ? ' hasnew' : ''}" role="tab" data-gt="${k}" aria-selected="${String(garTab === k)}"><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg><span>${n}</span></button>`).join('')}</nav><div class="gpane">${garPane()}</div></section></div>`;
   const G = room.querySelector('.gar'), side = G.querySelector('.gside1'), pane = G.querySelector('.gpane'), kits = G.querySelector('.gkits');
   const hop = () => { side.classList.remove('eq'); void side.offsetWidth; side.classList.add('eq'); };
-  const refresh = (all) => { side.innerHTML = garSide(); kits.innerHTML = garKits(); if (all) { pane.innerHTML = garPane(); wireInputs(); } else pane.querySelectorAll('.gt').forEach(b => { const it = garItems(b.dataset.g).find(x => String(x[0]) === b.dataset.v); if (it) b.setAttribute('aria-pressed', String(!!it[4])); }); };
+  const refresh = (all) => { side.innerHTML = garSide(); kits.innerHTML = garKits(); if (all) { pane.innerHTML = garPane(); pane.querySelectorAll('canvas[data-pv]').forEach(c2 => meterPreview(c2.dataset.pv, c2)); wireInputs(); } else pane.querySelectorAll('.gt').forEach(b => { const it = garItems(b.dataset.g).find(x => String(x[0]) === b.dataset.v); if (it) b.setAttribute('aria-pressed', String(!!it[4])); }); };
   const wireInputs = () => {
     const ni = $('gNameIn'); if (ni) { ni.addEventListener('keydown', e => e.stopPropagation()); ni.addEventListener('change', () => { const v = ni.value.replace(/[^A-Za-z ]/g, '').trim().slice(0, 14); if (v) { SV.team.name = v.toUpperCase(); SV.useMine = true; persist(); applyTeam(); refresh(true); } }); }
     const pi2 = $('gPname2In'); if (pi2) { pi2.addEventListener('keydown', e => e.stopPropagation()); pi2.addEventListener('change', () => { const v = pi2.value.replace(/[^A-Za-z .'-]/g, '').trim().slice(0, 12); SV.pname2 = v; rawName(v); persist(); refresh(); toast(v ? 'Name saved' : 'Name cleared', v ? `Player 2 is now ${niceName(v)}.` : 'Player 2 gets a random name again.'); }); }
@@ -10505,9 +10614,15 @@ function garage(room) {
   };
   wireInputs();
   G.addEventListener('click', e => {
-    const tb = e.target.closest('[data-gt]'); if (tb) { const pt = G.querySelector('.gtab[aria-selected="true"]'); if (pt) pt.classList.remove('hasnew'); garTab = tb.dataset.gt; G.querySelectorAll('[data-gt]').forEach(x => x.setAttribute('aria-selected', String(x === tb))); pane.innerHTML = garPane(); wireInputs(); pane.scrollTop = 0; pane.classList.remove('gin2'); void pane.offsetWidth; pane.classList.add('gin2'); tb.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }); tone(700, 0.04, 'triangle', 0.025); return; }
+    const tb = e.target.closest('[data-gt]'); if (tb) { const pt = G.querySelector('.gtab[aria-selected="true"]'); if (pt) pt.classList.remove('hasnew'); garTab = tb.dataset.gt; G.querySelectorAll('[data-gt]').forEach(x => x.setAttribute('aria-selected', String(x === tb))); pane.innerHTML = garPane(); pane.querySelectorAll('canvas[data-pv]').forEach(c2 => meterPreview(c2.dataset.pv, c2)); wireInputs(); pane.scrollTop = 0; pane.classList.remove('gin2'); void pane.offsetWidth; pane.classList.add('gin2'); tb.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }); tone(700, 0.04, 'triangle', 0.025); return; }
     const t = e.target.closest('.gt'); if (t) { const g = t.dataset.g, v = t.dataset.v;
-      if (t.classList.contains('lk')) { t.classList.remove('shake'); void t.offsetWidth; t.classList.add('shake'); toast('Locked', `Unlocks at level ${t.dataset.lv}. You're level ${lvlInfo().L}. Keep playing to level up!`); tone(220, 0.08, 'square', 0.03); return; }
+      if (t.classList.contains('lk')) {
+        const price = itemPrice(+t.dataset.lv);
+        if (BUYABLE.has(g) && coinsOf() >= price) {   // buy it early: tap once to ask, again to buy
+          if (t.dataset.armed !== '1') { t.dataset.armed = '1'; const sm = t.querySelector('small'); if (sm) sm.textContent = `Tap again: buy for ${price.toLocaleString()}`; setTimeout(() => { if (t.isConnected && t.dataset.armed === '1') { t.dataset.armed = ''; if (sm) sm.textContent = `Lv ${t.dataset.lv} · ${price.toLocaleString()} coins`; } }, 3000); tone(660, 0.06, 'triangle', 0.03); return; }
+          SV.coins = coinsOf() - price; SV.bought = { ...(SV.bought || {}), [g + ':' + v]: 1 }; persist(); syncCoins(); t.classList.remove('lk'); t.removeAttribute('aria-disabled'); toast('Bought!', `Unlocked early for ${price.toLocaleString()} coins.`); tone(988, 0.12, 'triangle', 0.05);
+        } else { t.classList.remove('shake'); void t.offsetWidth; t.classList.add('shake'); toast('Locked', BUYABLE.has(g) ? `Unlocks at level ${t.dataset.lv}, or buy it now for ${price.toLocaleString()} coins (you have ${coinsOf().toLocaleString()}).` : `Unlocks at level ${t.dataset.lv}. You're level ${lvlInfo().L}. Keep playing to level up!`); tone(220, 0.08, 'square', 0.03); return; }
+      }
       if (g === 'colour') { SV.team.c = +v; if (SV.rollTeams !== false && !SV.useMine) SV.useMine = true; applyTeam(); }
       else if (g === 'outfit') SV.outfit = v;
       else SV.style = { ...(SV.style || {}), [g === 'jersey' ? 'pattern' : g]: g === 'band' ? +v : v };
@@ -10809,7 +10924,7 @@ function afterGame(w) {
     if (net && net.ready && hasCustomTeam()) { const b = Math.round(xp * 0.5); xp += b; parts.push(['Your own team', b]); }
     const sum = parts.reduce((a, p) => a + p[1], 0); if (xp - sum > 0) parts.push(['Bonus', xp - sum]);
     parts.forEach(p => p[1] = Math.round(p[1] * 1.125));
-    const x0 = SV.xp; gainXP(xp); xpReveal(x0, SV.xp, parts);
+    const x0 = SV.xp, c0 = coinsOf(); gainXP(xp); xpReveal(x0, SV.xp, parts); { const cg = coinsOf() - c0, el = $('coinGain'); if (el) { el.hidden = !(cg > 0); el.innerHTML = `${COIN_SVG}+${cg} coins`; } }
   }
   say(tourney && tourney.round >= TOURNEY.length && w === 0 ? `The ${niceName(teams[0].name)} are champions!` : `And that's the ballgame! The ${niceName(teams[w].name)} win it, ${teams[w].score} to ${teams[1 - w].score}!`, true);
 }
@@ -11043,8 +11158,14 @@ function drawTrailRibbon() {   // a soft tapered streak behind the ball, like a 
   ctx.globalCompositeOperation = gc; ctx.restore();
 }
 { const db0 = drawBall; drawBall = function () { drawTrailRibbon(); return db0.apply(this, arguments); }; }
-const GAME_VERSION = 163;
+const GAME_VERSION = 164;
 const UPDATES = [
+  [164, 'Coins, Shop and 2K shot meters', ['Coins: you earn them with every bit of XP, from games, trophies and challenges. You start with a purse based on your level.',
+    'The Shop (home screen, or tap your coins): 20 shot meters to buy, from Pro Slim and Neon Tube to Halo Ring and Diamond Drip.',
+    'A new 2K-style default meter: a slim bar beside your player with the green window as a band and a tick where you let go. The old meter is still there as Hoop Havoc Original.',
+    'Pick your meter in the Locker\'s new Shot meter tab.',
+    'Locked Locker items can be bought early with coins: tap one, then tap again to buy.',
+    'The big PERFECT, STOLEN and SNATCHED pop-ups are gone.']],
   [163, 'Cleaner look', ['A cleaner look across every menu: flat panels, lighter edges, a little rounding and more space, with the same chunky lettering, buttons and colours.']],
   [162, 'Bigger greens', ['Every green make now shoots a pillar of light up out of the rim, with glowing sparks floating out of the net, before the court\'s own celebration.']],
   [161, 'Leaderboard and loading screen', ['A Leaderboard, under the home screen links: the top 50 by level, wins, cups, greens and dunks. Sign in and you join it automatically.',
@@ -11218,7 +11339,7 @@ const UPDATES = [
   [47, 'Polish Drop', ['Custom title cards for every court, better blocks, behind-the-back passes, real power-up icons and ice blocks.']],
   [46, 'New Look', ['A full UI revamp, court celebrations, and baskets that always count.']],
 ];
-const UPD_DATES = {163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
+const UPD_DATES = {164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
 const updDate = v => { if (UPD_DATES[v]) return UPD_DATES[v]; if (v < 63) return ''; for (let x = v + 1; x <= GAME_VERSION; x++) if (UPD_DATES[x]) return UPD_DATES[x]; return ''; };
 const updFmt = iso => { if (!iso) return 'Before Nov 18, 2026'; const dt = new Date(iso + 'T12:00:00'), same = dt.toDateString() === new Date().toDateString(); return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + (same ? ' · Today' : ''); };
 function updCard([v, t, items], latest) {
