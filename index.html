@@ -608,6 +608,15 @@ body.gfx #hudBtns{opacity:0;pointer-events:none;transition:opacity .25s}
 @keyframes uOut{to{opacity:0}}
 #unlockFx[hidden]{display:none}
 #unlockFx .ucont{margin-top:10px;font:400 20px/1 var(--display);padding:12px 34px;animation:uPop .45s .6s cubic-bezier(.2,1.6,.4,1) both}
+#unlockFx .ulv{position:relative;width:118px;height:118px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 40% 35%,#ffe27a,#ffbe2e 55%,#c97a12);box-shadow:0 0 0 6px rgba(255,190,46,.25),0 0 60px rgba(255,190,46,.55),inset 0 -6px 0 rgba(0,0,0,.18);color:#21162f;animation:uLv .7s cubic-bezier(.2,1.5,.4,1) both}
+#unlockFx .ulv::before{content:'';position:absolute;inset:-26px;border-radius:50%;background:repeating-conic-gradient(rgba(255,226,122,.35) 0 8deg,transparent 8deg 22deg);animation:uSpin 9s linear infinite;z-index:-1;-webkit-mask:radial-gradient(circle,transparent 52%,#000 54%);mask:radial-gradient(circle,transparent 52%,#000 54%)}
+#unlockFx .ulv span{font:800 13px var(--body,inherit);letter-spacing:.12em;text-transform:uppercase;opacity:.75}
+#unlockFx .ulv b{font:400 54px/1 var(--display)}
+#unlockFx .ucoin{display:flex;align-items:center;gap:8px;padding:8px 18px;border-radius:99px;background:rgba(0,0,0,.35);border:2px solid rgba(255,197,61,.5);font:700 17px var(--body,inherit);color:#fff0cf;animation:uPop .45s .25s cubic-bezier(.2,1.6,.4,1) both}
+#unlockFx .ucoin b{color:#ffc53d;font-size:20px}#unlockFx .ucoin svg{width:22px;height:22px}
+@keyframes uLv{0%{transform:scale(.2) rotate(-25deg);opacity:0}60%{transform:scale(1.15) rotate(4deg);opacity:1}100%{transform:none}}
+@keyframes uSpin{to{transform:rotate(1turn)}}
+@media (prefers-reduced-motion:reduce){#unlockFx .ulv,#unlockFx .ulv::before{animation:none}}
 #unlockFx .uhint{font:600 12px var(--body,inherit);color:rgba(255,240,207,.6);margin-top:-4px}
 #unlockFx .uh{font:400 34px/1 var(--display);color:var(--mustard);text-shadow:3px 3px 0 var(--edge);animation:uPop .45s cubic-bezier(.2,1.6,.4,1) both}
 #unlockFx .ur{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;max-width:92vw}
@@ -1142,7 +1151,7 @@ const POWERS = [
   { id:'SPRING', c:'#c8ff5d', letter:'Y' },
 ];
 // how long each one lasts (seconds); 0 = it happens instantly
-const PDUR = { ROCKET: 8, GLUE: 8, FREEZE: 0, GIANT: 8, FIRE: 10, MAGNET: 7, SHRINK: 7, DOUBLE: 15, SNIPER: 9, HEAVY: 7, SPEED: 7, BOOM: 0, JETPACK: 9, LIGHTNING: 0, TORNADO: 6, SHIELD: 12, GHOST: 8, BANANA: 6, BIGRIM: 8, CLOUD: 6, SWAP: 0, SPRING: 8 };
+const PDUR = { ROCKET: 8, GLUE: 8, FREEZE: 0, GIANT: 8, FIRE: 10, MAGNET: 7, SHRINK: 7, DOUBLE: 15, SNIPER: 9, HEAVY: 7, SPEED: 7, BOOM: 0, JETPACK: 9, LIGHTNING: 0, TORNADO: 6, SHIELD: 12, GHOST: 8, BANANA: 10, BIGRIM: 8, CLOUD: 6, SWAP: 0, SPRING: 8 };
 // [id, name, unlock level, icon, short, what it does, seconds]
 const ULTS = [
   ['green', 'Green Zone', 1, '🎯', 'Huge green window', 'For 12 seconds your green window is much bigger.', 12],
@@ -1277,6 +1286,7 @@ function applySnap(sn) {
 }
 function endReplay() { if (!replay) return; if (reel) { nextClip(); return; } const q = replay.quick; replay = null; if (q) { state = 'play'; flashA = Math.max(flashA, 0.3); } else { state = 'scored'; stateT = 0.42; } }
 const GW = 0.052;
+const GAME_SPEED = 0.8;   // normal speed is what slow motion used to be
 const SWEET = 0.8;          // the green window sits near the top of the meter, like 2K            // half-width of the green window on the shot meter
 let meterFx = null, rings = [];
 let wipe = null, roundStart = 0, uiS = 1, quietIntro = false;
@@ -1334,7 +1344,7 @@ function resetBall() {
            dunk: false, immune: 0, thrower: null, frozen: true, stuck: 0, prevY: 110, fire: false, spin: 0, trail: [], tick: 0, sq: 0 };
 }
 function startRound(fresh = true) {
-  round++;
+  round++; try { players.forEach(p => { p.facing = p.team === 0 ? 1 : -1; p.wsplat = null; }); } catch (e) {}   // every point starts everyone facing their hoop
   fresh = fresh || !hoops.length;
   if (fresh) {   // a new court, ball, bodies and rim (practice keeps all of it between makes)
     court = (mode === 3 && !attract && pracCourt && COURTS.find(c => c.deco === pracCourt)) || (rules().samecourt && round > 1 && court) || lockedCourt() || pick(COURTS, court); ballT = rules().plain ? BALLS[0] : pick(BALLS, ballT); body = rules().big ? BODIES[3] : rules().plain ? BODIES[0] : pick(BODIES, body);
@@ -1375,7 +1385,7 @@ function startRound(fresh = true) {
   players.forEach((p, i) => { p.y = GROUND - rand(140, 230) - i * 12; p.grounded = false; p.vy = 0; syncPts(p); });
   resetBall();
   orb = null; powerT = tutorial() ? 1e9 : rand(5, 9); try { powerTick.wind0Set = false; } catch (e) {}
-  teams.forEach(t => { t.pop = 0; t.power = null; t.frozen = 0; t.charge = 0; t.pressT = 0; t.ai.press = false; t.ai.timer = rand(0.1, 0.4); }); pops = []; callouts = []; splats = [];
+  teams.forEach(t => { t.pop = 0; t.power = null; t.frozen = 0; t.charge = 0; t.pressT = 0; t.ai.press = false; t.ai.timer = rand(0.1, 0.4); }); pops = []; callouts = []; splats = []; peels = []; flyLids = [];
   rec = []; pendingReplay = null; replay = null; blockReplay = null; lastTouchT = time + INTRO; roundStart = time; state = 'intro'; stateT = fresh ? INTRO : 0.55; banner = null; timeScale = 1; slowT = 0; hitstop = 0; cam.t = 0;
 }
 function newMatch(isAttract) {
@@ -2157,7 +2167,7 @@ function lobFor(ti) {
   }
   if (mate === h && window.__lobStat) window.__lobStat('thrown', h);
   t.charge = canGlass(h, mate) && Math.abs(hoops[ti].cx - mate.x) < 120 ? 0.1 : 0.22; t.pressed = false; t.pressT = 0;   // a clean lob, never a weak shot (right by the rim it banks off the glass)
-  h.passCD = time + 0.3;
+  h.passCD = time + 0.3; h.wantLob = mate;
   throwBall(h);
 }
 function armGiveGo(c) {
@@ -2210,7 +2220,7 @@ function passBall(h) {
   if (!teams[h.team].cpu && !attract && !mate.gngArmed) pop(`CUTTING! LOB IT BACK (${mode === 2 && h.team === 1 ? '↓' : 'E'})`, h.Hd.x, h.Hd.y - 82, '#7fe3ff');
   h.passCD = time + 0.35; h.shoot = 0.2;
   teams[h.team].charge = 0;
-  tone(btb ? 340 : 260, 0.06, 'triangle', 0.05, 0.8); pop(btb ? 'BEHIND THE BACK!' : 'PASS', h.Hd.x, h.Hd.y - 50, btb ? '#ffc83d' : '#e8e4da'); if (btb) hiss(0.08, 0.04);
+  tone(btb ? 340 : 260, 0.06, 'triangle', 0.05, 0.8); if (btb) pop('BEHIND THE BACK!', h.Hd.x, h.Hd.y - 50, '#ffc83d'); if (btb) hiss(0.08, 0.04);
   tutEv('pass');
   if (window.__E) window.__E('pass');
 }
@@ -2268,7 +2278,7 @@ function drawStuns() {
 function fakeLob(h) {
   const t = teams[h.team];
   if (!lobTarget(h) && !canSelfLob(h)) return;
-  h.fakeT = 0; t.charge = 0.05;                    // a guaranteed lob, never a weak shot
+  h.fakeT = 0; t.charge = 0.05; h.wantLob = lobTarget(h) || h;   // a guaranteed lob, never a weak shot
   throwBall(h);
   pop('FAKE LOB!', h.Hd.x, h.Hd.y - 58, '#ffc83d');
   if (window.__E) window.__E('fakelob');
@@ -2338,9 +2348,9 @@ function throwBall(p) {
   // 2K-style release: timing against the green window decides where the arc lands
   const gw = greenWidth(p), off = t.charge - SWEET, rel = t.charge;
   const green = Math.abs(off) <= gw && !(p.oop > 0) && !behindBoard(p);
-  const low = false;   // lobs come from the Lob button only; letting go early is just an early shot
-  let mate = low ? lobTarget(p) : null;
-  const self = low && !mate && canSelfLob(p);
+  const want = p.wantLob; p.wantLob = null;   // lobs come from the Lob button only (lobFor hands over who it's for); letting go early is just an early shot
+  let mate = want && want !== p ? want : null;
+  const self = want === p;
   if (self) mate = p;                               // toss it up to yourself
   ball.glassed = false; ball.glass = null; ball.carom = false;
   if (mate) {
@@ -2360,7 +2370,7 @@ function throwBall(p) {
       if (window.__E) window.__E('glass-lob');
     }
     if (!self) { p.pointT = 0.7; if (mate.gng && mate.gng.to === p && time < mate.gng.until) armGiveGo(mate); } // passer points at the receiver
-    pop(ball.glass ? (self ? 'GLASS SELF-LOB!' : 'GLASS LOB!') : self ? 'SELF-LOB!' : 'LOB!', mate.Hd.x, mate.Hd.y - 70, '#ffc83d');
+    if (ball.glass) pop(self ? 'GLASS SELF-LOB!' : 'GLASS LOB!', mate.Hd.x, mate.Hd.y - 70, '#ffc83d');
     tone(380, 0.35, 'triangle', 0.05, 2.4); hiss(0.3, 0.04);
   } else {
     // early = short, late = long; a near miss rattles the rim, a bad one misses clean
@@ -2499,7 +2509,7 @@ function catchBallCore(p) {
   if (oop) {
     oopStats.catches++; p.dived = true;
     slowT = Math.max(slowT, 0.12); flashA = Math.max(flashA, 0.2);
-    pop(p.oopPerfect ? 'PERFECT!' : off < 0.18 ? 'NICE!' : 'OOP!', p.Hd.x, p.Hd.y - 50, p.oopPerfect ? '#ffffff' : '#ffc83d');
+    if (p.oopPerfect) pop('PERFECT!', p.Hd.x, p.Hd.y - 50, '#ffffff');
     if (p.oopPerfect) { tone(990, 0.25, 'triangle', 0.06, 1.5); flashA = Math.max(flashA, 0.55); for (let i = 0; i < 20; i++) spark(p.hand.x, p.hand.y, '#ffffff', rand(-220, 220), rand(-220, 160), true); }
     for (let i = 0; i < 16; i++) spark(p.hand.x, p.hand.y, '#ffc83d', rand(-160, 160), rand(-160, 120), true);
     tone(660, 0.12, 'triangle', 0.07, 1.6);
@@ -3335,30 +3345,33 @@ function scoreFx(ti, hp, force) {
   else if (k === 'crown') burst(10, i => ({ x: x + (i - 4.5) * 14, y, vx: 0, vy: rand(-200, -140), c: '#ffd34d', life: 1.4, max: 1.4, g: 80, s: 9, shape: 'crown' }));
   else if (k === 'goat') { ring(20, 280, '#ffd34d', 'star', 7); burst(6, i => ({ x: x + (i - 2.5) * 22, y, vx: 0, vy: -180, c: '#ffd34d', life: 1.6, max: 1.6, g: 60, s: 10, shape: 'crown' })); if (!force) pop('GOAT!', x, y - 70, '#ffd34d'); shake = Math.max(shake, 7); }
 }
-const fxPv = { tr: null, fx: null, raf: 0 };
-function fxPreviewStart() {   // a little arena in the locker: a shot with your trail, then your score effect at the rim
+const fxPv = { tr: null, fx: null, meter: null, raf: 0 };
+function fxPreviewStart(o) {   // a little arena in the locker: a shot with your trail, then your score effect at the rim
+  fxPv.meter = o && o.meter || null; fxPv.tr = o ? o.tr || null : null; fxPv.fx = o ? o.fx || null : null;
   const cvs = [...document.querySelectorAll('canvas.fxprev')]; if (!cvs.length) return;
   for (const c of cvs) { const r = c.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); c.width = Math.max(10, Math.round(r.width * d)); c.height = Math.max(10, Math.round(r.height * d)); }
   cancelAnimationFrame(fxPv.raf); const P = [], st = { t: 0, last: performance.now(), cyc: -1 }, fb = { x: 40, y: 100, vx: 0, vy: 0, r: 7, _rib: [], _td: 0, holder: null };
   const loop = now => {
     if (!cvs.some(c => document.contains(c))) { fxPv.raf = 0; return; }
     const dt = Math.min(0.05, (now - st.last) / 1000); st.last = now; st.t += dt;
-    const T = 2.2, u = (st.t % T) / T, cyc = Math.floor(st.t / T), tr = fxPv.tr || (SV.style || {}).trail || 'none', fxk = fxPv.fx || (SV.style || {}).scorefx || 'none';
+    const T = 2.9, u0 = (st.t % T) / T, WU = 0.24, u = Math.max(0, (u0 - WU) / (1 - WU)), cyc = Math.floor(st.t / T), tr = fxPv.tr || (SV.style || {}).trail || 'none', fxk = fxPv.fx || (SV.style || {}).scorefx || 'none';
     if (cyc !== st.cyc) { st.cyc = cyc; st.fired = false; fb._rib = []; }
     const k = Math.min(1, u / 0.62), px = fb.x, py = fb.y;
-    const c0 = cvs.find(c => c.offsetParent) || cvs[0], W2 = c0.width / (c0.height / 120), hx = W2 * 0.78; st.hx = hx; st.W2 = W2;
-    if (u < 0.62) { fb.x = lerp(W2 * 0.12, hx, k); fb.y = lerp(100, 38, k) - Math.sin(Math.PI * k) * 44; } else { fb.x = hx; fb.y = 38 + (u - 0.62) * 200; }
+    const c0 = cvs.find(c => c.offsetParent) || cvs[0], W2 = c0.width / (c0.height / 120), hx = W2 * 0.78, sx = W2 * 0.14; st.hx = hx; st.W2 = W2;
+    const jump = u0 < WU ? Math.sin(Math.PI * clamp((u0 - WU * 0.45) / (WU * 0.75), 0, 1)) * 14 : u < 0.12 ? (1 - u / 0.12) * 10 : 0; st.u0 = u0; st.WU = WU; st.jump = jump; st.sx = sx;
+    if (u0 < WU) { fb.x = sx + 4; fb.y = 58 - jump; fb._rib = []; }
+    else if (u < 0.62) { fb.x = lerp(sx + 4, hx, k); fb.y = lerp(58 - jump, 38, k) - Math.sin(Math.PI * k) * 44; } else { fb.x = hx; fb.y = 38 + (u - 0.62) * 200; }
     fb.vx = (fb.x - px) / Math.max(dt, 1e-3); fb.vy = (fb.y - py) / Math.max(dt, 1e-3);
     const sv = [ctx, particles, ball, time, shake]; particles = P; ball = fb; time = st.t;
-    try { fb._pv = tr !== 'none' ? tr : null; if (fb._pv && u < 0.75) ballTrail(dt); if (u >= 0.62 && !st.fired) { st.fired = true; if (fxk !== 'none') scoreFx(0, { cx: st.hx, rimY: 40 }, fxk); } } catch (e) {}
+    try { fb._pv = tr !== 'none' ? tr : null; if (fb._pv && u > 0 && u < 0.75) ballTrail(dt); if (u >= 0.62 && !st.fired) { st.fired = true; if (fxk !== 'none') scoreFx(0, { cx: st.hx, rimY: 40 }, fxk); } } catch (e) {}
     for (const p of P) { p.vy += (p.g || 0) * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; } for (let i = P.length - 1; i >= 0; i--) if (P[i].life <= 0) P.splice(i, 1);
-    for (const c of cvs) { if (!document.contains(c) || !c.offsetParent) continue; const g = c.getContext('2d'); ctx = g; try { drawFxPreview(c, g, fb, P, u, st.hx); } catch (e) {} }
+    for (const c of cvs) { if (!document.contains(c) || !c.offsetParent) continue; const g = c.getContext('2d'); ctx = g; try { drawFxPreview(c, g, fb, P, u, st.hx, st); } catch (e) {} }
     [ctx, particles, ball, time, shake] = sv;
     fxPv.raf = requestAnimationFrame(loop);
   };
   fxPv.raf = requestAnimationFrame(loop);
 }
-function drawFxPreview(c, g, fb, P, u, hx) {
+function drawFxPreview(c, g, fb, P, u, hx, st) {
   const sc = c.height / 120, W2 = c.width / sc; g.setTransform(1, 0, 0, 1, 0, 0);
   const bg = g.createLinearGradient(0, 0, 0, c.height); bg.addColorStop(0, '#1c1430'); bg.addColorStop(1, '#2c1f45'); g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height);
   g.setTransform(sc, 0, 0, sc, 0, 0);
@@ -3370,8 +3383,27 @@ function drawFxPreview(c, g, fb, P, u, hx) {
   if (fb._pv) { try { drawTrailRibbon(); } catch (e) {} }
   for (const p of P) { const l = clamp(p.life, 0, 1); g.globalAlpha = Math.min(1, l * 1.4); g.fillStyle = p.c; if (p.shape) drawShape(p.shape, p.x, p.y, p.s, p.life * 3); else if (p.conf) g.fillRect(p.x - p.s, p.y - p.s * 0.4, p.s * 2, p.s * 0.8); else { g.beginPath(); g.arc(p.x, p.y, p.s * (0.4 + l * 0.6), 0, 7); g.fill(); } }
   g.globalAlpha = 1;
+  if (st && st.sx) { try { fxShooter(g, st, u); } catch (e) {} }
   if (fb.y < 115) { g.save(); g.translate(fb.x, fb.y); g.rotate(fb.x * 0.06); g.fillStyle = '#ff8a3d'; g.beginPath(); g.arc(0, 0, 7, 0, 7); g.fill(); g.strokeStyle = '#7a3412'; g.lineWidth = 1.1; g.beginPath(); g.arc(0, 0, 7, 0, 7); g.moveTo(-7, 0); g.lineTo(7, 0); g.moveTo(0, -7); g.quadraticCurveTo(4.5, 0, 0, 7); g.stroke(); g.restore(); }
   g.strokeStyle = '#ff6a2e'; g.lineWidth = 2.6; g.beginPath(); g.moveTo(hx - 16, 40); g.lineTo(hx + 16, 40); g.stroke();
+}
+function fxShooter(g, st, u) {   // the little shooter in the preview stages: winds up, rises, lets it go (and shows the meter filling, in the shop)
+  const c = TEAM_COLORS[myColorIdx()] || TEAM_COLORS[0], x = st.sx, gy = 106 - st.jump, sk = '#c68642', held = st.u0 < st.WU, rel = !held && u < 0.18;
+  g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
+  g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(x, 107, 11 - st.jump * 0.3, 2.4, 0, 0, 7); g.fill();
+  const bend = held ? Math.max(0, 1 - st.u0 / (st.WU * 0.5)) * 4 : 0;
+  g.strokeStyle = sk; g.lineWidth = 4; g.beginPath(); g.moveTo(x - 3, gy - 24 + bend); g.lineTo(x - 4 - bend, gy - 12); g.lineTo(x - 3, gy); g.moveTo(x + 3, gy - 24 + bend); g.lineTo(x + 4 + bend, gy - 12); g.lineTo(x + 4, gy); g.stroke();
+  g.fillStyle = c[1]; g.fillRect(x - 6.5, gy - 28 + bend, 13, 7);
+  g.fillStyle = c[0]; g.beginPath(); g.moveTo(x - 7, gy - 46 + bend); g.lineTo(x + 7, gy - 46 + bend); g.lineTo(x + 7.5, gy - 26 + bend); g.lineTo(x - 7.5, gy - 26 + bend); g.closePath(); g.fill();
+  const hy = gy - 50 + bend, ax = held ? st.u0 / st.WU : 1, handY = held ? lerp(gy - 34, hy - 6, ax) : rel ? hy - 12 : hy + 4, handX = held ? x + 4 : rel ? x + 8 : x + 6;
+  g.strokeStyle = sk; g.lineWidth = 3.6; g.beginPath(); g.moveTo(x + 5, gy - 43 + bend); g.lineTo(handX, handY); g.moveTo(x - 5, gy - 43 + bend); g.lineTo(held ? x + 1 : x - 7, held ? handY + 3 : gy - 30); g.stroke();
+  g.fillStyle = sk; g.beginPath(); g.arc(x, hy - 3, 7, 0, 7); g.fill(); g.fillStyle = '#2a1a10'; g.beginPath(); g.arc(x, hy - 5, 7, Math.PI * 1.05, Math.PI * 1.95); g.fill();
+  if (fxPv.meter) { const M = METERS.find(m => m[0] === fxPv.meter) || METERS[0], fill = held ? clamp(st.u0 / st.WU, 0, 1) * SWEET : SWEET, res = !held && u < 0.5 ? 'green' : null, fake = { Hd: { x: 40, y: 30 }, facing: 1, headR: 12 };
+    const o = ctx; ctx = g; g.save(); g.translate(x - 19, hy - 6); g.scale(0.5, 0.5);
+    try { if (M[3] === 'original') meterBarOriginal(fake, fill, SWEET, res, held || u < 0.5 ? 1 : Math.max(0, 1 - (u - 0.5) * 4), false, 0.06); else meterStyled(M, fake, fill, SWEET, res, held || u < 0.5 ? 1 : Math.max(0, 1 - (u - 0.5) * 4), false, 0.06); } catch (e) {}
+    g.restore(); ctx = o;
+    if (res) { g.globalAlpha = Math.max(0, 1 - u * 2); g.fillStyle = '#5dff7a'; g.font = '700 9px ' + (getComputedStyle(document.body).getPropertyValue('--text') || 'sans-serif'); g.textAlign = 'center'; g.fillText('Excellent', x - 19, hy - 36 - u * 20); g.globalAlpha = 1; } }
+  g.restore();
 }
 function lookPreview() {   // a little player in a proper tank-top jersey, wearing your current look
   const st = SV.style || {}, plain = SV.outfit === 'plain', c = TEAM_COLORS[myColorIdx()] || TEAM_COLORS[0], band = BANDS[plain ? 0 : st.band || 0], sh = SHOES.find(s2 => s2[0] === (plain ? 'classic' : st.shoes || 'classic')) || SHOES[0], pat = plain ? 'solid' : st.pattern || 'solid';
@@ -4154,7 +4186,7 @@ function stepPlayers(dt) {
             const hx = p.x + d * p.L * 0.9; for (let i = 0; i < 22; i++) particles.push({ x: hx + rand(-30, 30), y: GROUND - 4, vx: rand(-200, 200) + d * 80, vy: rand(-170, -30), c: pick(['#d8cbb5', '#b9a98f', '#efe4cf']), life: rand(0.5, 0.9), max: 1, g: 500, s: rand(3, 7), puff: true }); } }
         else if (p.posterT > 0) { p.posterT -= dt; p.vx *= Math.max(0, 1 - dt * 6); p.w += (60 * (side * flatMax(p) - p.a) - 10 * p.w) * dt; }   // flattened: all the way down
         else p.w += (40 * (side * standMax(p) - p.a) - 8 * p.w) * dt;
-        if (p.down <= 0) { const wasPoster = p.posterT !== undefined && p.posterT <= 0.05 && p.posterT > -1; p.posterT = 0; p.timber = 0; p.timberDir = 0; p.fell = false; p.w = 0; p.vx = 0; p.rising = wasPoster ? 0.9 : 0.6; p.squash = 0.2; tone(330, 0.1, 'triangle', 0.03, 1.4); }   // get up calmly, no launch
+        if (p.down <= 0) { const wasPoster = p.posterT !== undefined && p.posterT <= 0.05 && p.posterT > -1; p.posterT = 0; p.timber = 0; p.timberDir = 0; p.fell = false; p.facing = p.team === 0 ? 1 : -1; /* back up facing the right way */ p.w = 0; p.vx = 0; p.rising = wasPoster ? 0.9 : 0.6; p.squash = 0.2; tone(330, 0.1, 'triangle', 0.03, 1.4); }   // get up calmly, no launch
       } else if (p.rising > 0) {
         // ease back upright over ~0.6s instead of springing
         p.rising -= dt; p.w = 0; p.vx = clamp(p.vx * 0.8, -60, 60); p.a += (lt - p.a) * Math.min(1, dt * 5.5);
@@ -4892,7 +4924,18 @@ function trophyScore(ti, f, pts) {
     try { trophyScore(ti, f, teams[ti].score - s0); } catch (e) {}
     return r; }; }
 function scored(ti, hp) {
-  if (hoopShielded(ti)) {   // the lid's on: nothing counts, not even a dunk. The ball rings off the steel.
+  if (hoopShielded(ti) && (ball.dunk || ball.slamUntil > time)) {   // a dunk smashes into the Hoop Shield: no basket, the shield flies off, and the dunker is out cold for a moment
+    const dk = players.find(q => q.dunkAnim || q.hang > 0 || q.dive > 0) || ball.thrower, side = -Math.sign(hp.boardX - W / 2) || 1;
+    flyLids.push({ x: hp.cx, y: hp.rimY - 10, vx: side * rand(260, 380), vy: -rand(520, 640), rot: 0, rotW: side * rand(8, 12), life: 2.6, c: teams[1 - ti].color, w: Math.abs(hp.front - hp.back) + 14 });
+    teams[1 - ti].power = null;
+    ball.y = hp.rimY - ball.r - 14; ball.vy = -rand(200, 300); ball.vx = side * rand(120, 220);
+    ball.shot = false; ball.green = false; ball.dunk = false; ball.oop = false; ball.slamUntil = 0; ball.dunkGuard = null; if (ball.holder) ball.holder = null;
+    if (dk) { dk.dunkAnim = null; dk.hang = 0; dk.hangHoop = null; dk.dive = 0; dk.vy = 120; dk.vx = side * 160; dk.downCD = 0; knockDown(dk, side, 1.6); dk.dizzy = 2.2; dk.stun = Math.max(dk.stun || 0, 1.2); }
+    boom(0.2); shake = Math.max(shake, 18); hitstop = 0.1; tone(200, 0.3, 'square', 0.07, 0.5); tone(1600, 0.25, 'triangle', 0.05, 0.3); hp.flexV = (hp.flexV || 0) + 400;
+    for (let i = 0; i < 30; i++) spark(hp.cx, hp.rimY - 14, pick(['#bfe6ff', '#ffffff', '#7fd4ff']), rand(-360, 360), rand(-420, 60), true);
+    callout('SHIELD SMASHED!', hp.cx, hp.rimY - 96, '#9fd8ff'); return;
+  }
+  if (hoopShielded(ti)) {   // the lid's on: nothing counts. The ball rings off the steel.
     ball.y = hp.rimY - ball.r - 14; ball.vy = -rand(260, 380); ball.vx = -Math.sign(hp.boardX - W / 2) * rand(170, 290);
     ball.shot = false; ball.green = false; ball.dunk = false; ball.oop = false; ball.slamUntil = 0; ball.dunkGuard = null;
     tone(240, 0.22, 'square', 0.06, 0.6); tone(1500, 0.18, 'triangle', 0.04, 0.4); shake = Math.max(shake, 8); hp.lidHit = 1;
@@ -4936,7 +4979,7 @@ function scored(ti, hp) {
   pts += bon;   // bonuses never stack past +1
   ball._dbl = false;
   if (sh === ti && teams[ti].power && teams[ti].power.id === 'DOUBLE' && !goldenRound) { pts += 2; ball._dbl = true; add('Double points +2'); teams[ti].power = null; }
-  if (goldenRound && sh === ti) { pts += 2; add('Golden ball +2'); }   if (chaos && HAVOC[chaos] && sh === ti) { pts += 1; add('Havoc +1'); }
+  if (goldenRound && sh === ti) { pts += 2; add('Golden ball +2'); }
   blockReplay = null;
   const _was = teams[ti].score, _opp = teams[1 - ti].score;
   ball.airChk = false;
@@ -5020,6 +5063,11 @@ function scored(ti, hp) {
     pendingReplay = { endAbs: recBase + rec.length, whoIdx: who ? players.indexOf(who) : -1, hoopIdx: ti, title: winner ? 'GAME WINNER' : ball.shatter ? 'GLASS SHATTERED' : ball.poster ? 'POSTERIZED' : txt.replace('!', ''), color: teams[ti].color,
       sub: [who ? `#${who.num} ${niceName(who.pname)}` : niceName(teams[ti].name), ball.dunkName && ball.oop ? niceName(ball.dunkName) : null, ball.green ? 'Green release' : null].filter(Boolean).join(', ') };
   }
+  else if (!attract && !practice() && txt !== 'OWN GOAL' && !pendingReplay) {   // every other basket is filmed quietly too, so the reel always has enough plays
+    const who = ball.thrower && ball.thrower.team === ti ? ball.thrower : null;
+    pendingReplay = { endAbs: recBase + rec.length, whoIdx: who ? players.indexOf(who) : -1, hoopIdx: ti, title: txt.replace('!', ''), color: teams[ti].color, silent: true, plain: true,
+      sub: who ? `#${who.num} ${niceName(who.pname)}` : niceName(teams[ti].name) };
+  }
   if (SV.replays === false && pendingReplay) pendingReplay.silent = true;   // no replay on screen, but it still goes in the highlights
   if (banner.big) { roar(2.2, 0.14); crowdJump = 1.6; }
   state = 'scored'; stateT = tutorial() ? 1.7 : practice() ? (contest ? (contest.kind === 'three' ? 0.9 : 2.9) : 2.4) : 3;
@@ -5071,7 +5119,15 @@ function powerTick(dt) {
   for (const p of players) {
     if (p.grounded) p.jetUsed = false;
     // banana peel: the other team's feet won't stay put
-    if (has(1 - p.team, 'BANANA') && p.grounded && !(p.down > 0)) { p.w += Math.sin(time * 9 + p.wob * 3) * 26 * dt; if (Math.random() < dt * 0.25 && !p.dunkAnim && ball.holder !== p) knockDown(p, Math.sign(p.a) || 1, 0.7); }
+    { const pw = teams[p.team].power; if (pw && pw.id === 'BANANA' && !pw.peeled) { pw.peeled = 1; spawnPeels(p.team); } }
+    if (has(1 - p.team, 'BANANA') && p.grounded && !(p.down > 0)) p.w += Math.sin(time * 9 + p.wob * 3) * 18 * dt;
+    if (state === 'play' && !ball.holder && !(p.down > 0) && !(p.stun > 0) && time > (p.bonkCD || 0) && ball.thrower && ball.thrower !== p && Math.hypot(ball.vx, ball.vy) > 560 && Math.hypot(ball.x - p.Hd.x, ball.y - p.Hd.y) < p.headR + ball.r) {   // a hard ball off the head: BONK
+      p.bonkCD = time + 1.5; p.stun = 0.9; p.dizzy = 1.4; p.w += Math.sign(ball.vx || 1) * 3; ball.vx *= -0.45; ball.vy = -Math.abs(ball.vy) * 0.5 - 120; ball.shot = false; ball.green = false;
+      pop('BONK!', p.Hd.x, p.Hd.y - 56, '#ffd34d'); tone(620, 0.08, 'square', 0.05, 0.4); setTimeout(() => tone(300, 0.12, 'sine', 0.05, 0.6), 60); for (let i = 0; i < 8; i++) spark(p.Hd.x, p.Hd.y, pick(['#ffd34d', '#ffffff']), rand(-140, 140), rand(-180, -20), true); }
+    if (state === 'play' && p.grounded && !(p.down > 0) && !(p.stun > 0) && time > (p.clonkCD || 0)) { const q = players.find(o => o.team !== p.team && o.grounded && !(o.down > 0) && !(o.stun > 0) && Math.abs(o.x - p.x) < 24 && (o.vx - p.vx) * Math.sign(o.x - p.x) < -620);   // two players running full tilt into each other
+      if (q) { for (const z of [p, q]) { z.clonkCD = time + 2; z.stun = 0.6; z.dizzy = 0.9; z.vx = Math.sign(z.x - (p.x + q.x) / 2 || 1) * 260; z.w += Math.sign(z.vx) * 3; if (ball.holder === z) knockLoose(null); }
+        pop('CLONK!', (p.x + q.x) / 2, Math.min(p.Hd.y, q.Hd.y) - 50, '#ff9d3d'); tone(180, 0.12, 'square', 0.06, 0.5); shake = Math.max(shake, 6); } }
+    if (peels.length && p.grounded && !(p.down > 0) && !p.dunkAnim && Math.abs(p.vx) > 30) { const pe = peels.find(q => q.ti !== p.team && !q.gone && Math.abs(p.x - q.x) < 16); if (pe) slipOnPeel(p, pe); }
   }
   for (const b of fxBolts) b.t += dt; fxBolts = fxBolts.filter(b => b.t < 0.35);
   for (const q of iconPops) q.t += dt; iconPops = iconPops.filter(q => q.t < 1.1);
@@ -5192,6 +5248,7 @@ function animate(dt) {
   const q = ball.lob;
   if (q && q !== ball.thrower && !ball.holder && q.grounded && !teams[q.team].cpu && !ball.autoJ && ball.lobJump !== undefined && time > ball.lobJump + 0.12 && !(q.down > 0)) { ball.autoJ = true; jumpPlayer(q); }   // a late teammate still goes up; your own self-lob you jump for yourself
   for (const r of rings) r.t += dt; rings = rings.filter(r => r.t < 0.5);
+  if (peels.length) stepPeels(dt); if (flyLids.length) stepFlyLids(dt);
   if (meterFx) { meterFx.t += dt; if (meterFx.t > 0.8) meterFx = null; }
 }
 function updateHoops(dt) {
@@ -5284,7 +5341,9 @@ function drawPregame() {
   const P = pregame; if (!P || attract) return;
   const t = P.t, out = clamp((P.dur - t) / 0.5, 0, 1), a = 1, ex = 1 - ease(out);   // ex: the halves swing back open at the end
   const sk = t > 0.95 && t < 1.25 ? (1.25 - t) * 30 : 0;   // the VS slam shakes the screen
-  ctx.save(); ctx.setTransform(scale, 0, 0, scale, OXP, 0); ctx.translate(rand(-sk, sk), rand(-sk, sk)); ctx.globalAlpha = a;
+  ctx.save(); ctx.setTransform(scale, 0, 0, scale, OXP, 0);
+  if (ex <= 0) { ctx.fillStyle = '#140d1f'; ctx.fillRect(-OXP / scale - 20, -20, W + 2 * OXP / scale + 40, H + 40); }   // solid from the very first frame: no peek at the players before the matchup covers them
+  ctx.translate(rand(-sk, sk), rand(-sk, sk)); ctx.globalAlpha = a;
   const kL = ease(clamp(t / 0.45, 0, 1)), kR = ease(clamp((t - 0.08) / 0.45, 0, 1)), mid = W / 2, tilt = 70;
   for (let i = 0; i < 2; i++) {   // the two halves sweep in from their sides
     const T = teams[i], L = i === 0, off = (L ? -(1 - kL) * W * 0.6 : (1 - kR) * W * 0.6) + (L ? -1 : 1) * ex * W * 0.75;
@@ -5344,7 +5403,7 @@ function drawPregame() {
     ctx.fillStyle = CREAM; ctx.font = `700 12px ${TEXT}`; ctx.fillText(msgs[mi] + '.'.repeat(1 + Math.floor(t * 3) % 3), lx + 20, 510);
     ctx.fillStyle = 'rgba(255,240,207,.15)'; rr(lx + 20, 520, 170, 7, 3.5); ctx.fill(); ctx.fillStyle = MUSTARD; rr(lx + 20, 520, Math.max(7, 170 * pr), 7, 3.5); ctx.fill();
     ctx.textAlign = 'right'; ctx.font = `800 12px ${TEXT}`; ctx.fillText(Math.round(pr * 100) + '%', W - 18, 524);
-    ctx.textAlign = 'left'; ctx.font = `500 10px ${TEXT}`; ctx.fillStyle = 'rgba(255,240,207,.55)'; ctx.fillText(isTouch ? 'Tap to start now' : 'Press any key to start now', lx + 20, 538);
+    ctx.textAlign = 'left'; ctx.font = `500 10px ${TEXT}`; ctx.fillStyle = 'rgba(255,240,207,.55)'; 
     ctx.restore(); } }
   ctx.restore();
 }
@@ -5423,7 +5482,7 @@ function drawPregameOld() {
   }
   // countdown bar + skip hint
   ctx.globalAlpha = a; ctx.fillStyle = 'rgba(255,240,207,.15)'; ctx.fillRect(W / 2 - 120, 468, 240, 4); ctx.fillStyle = MUSTARD; ctx.fillRect(W / 2 - 120, 468, 240 * clamp(t / P.dur, 0, 1), 4);
-  ctx.font = `500 13px ${TEXT}`; ctx.fillStyle = 'rgba(255,240,207,.7)'; ctx.textAlign = 'center'; ctx.fillText(isTouch ? 'Tap to start now' : 'Press any key to start now', W / 2, 492);
+  ctx.font = `500 13px ${TEXT}`; ctx.fillStyle = 'rgba(255,240,207,.7)'; ctx.textAlign = 'center'; 
   ctx.restore();
 }
 function havocGlyph(key, r) {   // a little white emblem for each twist, drawn at the origin
@@ -5444,37 +5503,38 @@ function drawHavoc(dt) {   // the twist intro: a hazard band slams across, an em
   const c = havocCard; if (!c || attract) return;
   const dur = c.havoc ? 2.7 : 2.3; c.t += dt; if (c.t > dur) { havocCard = null; return; }
   const t = c.t, inK = ease(Math.min(1, t / 0.22)), outK = ease(clamp((t - (dur - 0.35)) / 0.35, 0, 1)), a = 1 - outK;
-  const X0 = -OXP / scale, WW = W + 2 * OXP / scale, cy = H * 0.42, bh = 150, sk = 60;
+  const X0 = -OXP / scale, WW = W + 2 * OXP / scale, cy = H * 0.4, CW = 600, CH = c.desc ? 176 : 150, L = -CW / 2;
   ctx.save(); ctx.setTransform(scale, 0, 0, scale, OXP, 0);
-  ctx.globalAlpha = 0.38 * a * inK; ctx.fillStyle = '#0a0614'; ctx.fillRect(X0, 0, WW, H);   // dim the court
-  ctx.globalAlpha = a; ctx.translate((1 - inK) * -(W + 300) + outK * (W + 300), 0);
-  const band = (y0, y1) => { ctx.beginPath(); ctx.moveTo(X0 - 40, y0 + sk * 0.25); ctx.lineTo(X0 + WW + 40, y0 - sk * 0.25); ctx.lineTo(X0 + WW + 40, y1 - sk * 0.25); ctx.lineTo(X0 - 40, y1 + sk * 0.25); ctx.closePath(); };
-  band(cy - bh / 2 - 14, cy + bh / 2 + 14); ctx.fillStyle = '#140c22'; ctx.fill();
-  ctx.save(); band(cy - bh / 2 - 14, cy + bh / 2 + 14); ctx.clip();   // hazard stripes along both edges, scrolling
-  const off = (time * 60) % 36; ctx.fillStyle = c.c;
-  for (const [y0, y1] of [[cy - bh / 2 - 14, cy - bh / 2 - 2], [cy + bh / 2 + 2, cy + bh / 2 + 14]]) for (let x = X0 - 80 - off; x < X0 + WW + 80; x += 36) { ctx.beginPath(); ctx.moveTo(x, y1 + 20); ctx.lineTo(x + 18, y0 - 20); ctx.lineTo(x + 36, y0 - 20); ctx.lineTo(x + 18, y1 + 20); ctx.closePath(); ctx.fill(); }
-  ctx.globalAlpha = a * 0.08; ctx.fillStyle = c.c; ctx.fillRect(X0, cy - bh / 2, WW, bh); ctx.globalAlpha = a;
+  { const g = ctx.createRadialGradient(W / 2, cy, 60, W / 2, cy, W * 0.75); g.addColorStop(0, 'rgba(10,6,20,.25)'); g.addColorStop(1, 'rgba(10,6,20,.8)'); ctx.globalAlpha = 0.75 * a * inK; ctx.fillStyle = g; ctx.fillRect(X0, 0, WW, H); }   // the court dims around the card
+  ctx.globalAlpha = a; ctx.translate(W / 2, cy + (1 - inK) * 46 - outK * 24); { const sc = 0.86 + 0.14 * inK + (t < 0.36 ? Math.sin(clamp((t - 0.2) / 0.16, 0, 1) * Math.PI) * 0.03 : 0); ctx.scale(sc, sc); }
+  // the card: dark glass, a coloured rim and glow
+  ctx.save(); ctx.shadowColor = c.c; ctx.shadowBlur = 34 + Math.sin(t * 5) * 6; rr(L, -CH / 2, CW, CH, 22); ctx.fillStyle = 'rgba(18,11,32,.94)'; ctx.fill(); ctx.restore();
+  { const g = ctx.createLinearGradient(L, -CH / 2, L + CW, CH / 2); g.addColorStop(0, c.c + '33'); g.addColorStop(0.5, 'rgba(255,255,255,0)'); g.addColorStop(1, c.c + '22'); rr(L, -CH / 2, CW, CH, 22); ctx.fillStyle = g; ctx.fill(); }
+  rr(L, -CH / 2, CW, CH, 22); ctx.lineWidth = 2.5; ctx.strokeStyle = c.c; ctx.stroke();
+  ctx.save(); rr(L, -CH / 2, CW, CH, 22); ctx.clip();   // scrolling hazard strip along the top edge
+  const off = (time * 70) % 28; ctx.fillStyle = c.c; for (let x = L - 40 - off; x < L + CW + 40; x += 28) { ctx.beginPath(); ctx.moveTo(x, -CH / 2 + 9); ctx.lineTo(x + 9, -CH / 2); ctx.lineTo(x + 23, -CH / 2); ctx.lineTo(x + 14, -CH / 2 + 9); ctx.closePath(); ctx.fill(); }
+  const sweep = ((t * 0.9) % 1.6) - 0.3; { const g = ctx.createLinearGradient(L + CW * sweep - 80, 0, L + CW * sweep + 80, 0); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,255,255,.07)'); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = g; ctx.fillRect(L, -CH / 2, CW, CH); }   // a slow light sweep
   ctx.restore();
-  // the emblem
-  const ex = W / 2 - 300, ep = t < 0.3 ? 0.4 + 0.8 * ease(clamp((t - 0.08) / 0.22, 0, 1)) : 1 + Math.sin(t * 6) * 0.03;
-  ctx.save(); ctx.translate(ex, cy); ctx.rotate(Math.sin(t * 3) * 0.06); ctx.scale(ep, ep);
-  ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.arc(5, 7, 46, 0, 7); ctx.fill();
-  ctx.fillStyle = c.c; ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(0, 0, 46, 0, 7); ctx.fill(); ctx.stroke();
+  // the emblem, with a spinning dashed ring
+  const ex = L + 92, ep = t < 0.34 ? 0.3 + 0.7 * ease(clamp((t - 0.06) / 0.28, 0, 1)) : 1 + Math.sin(t * 5) * 0.025;
+  ctx.save(); ctx.translate(ex, 4); ctx.scale(ep, ep);
+  ctx.save(); ctx.rotate(t * 1.4); ctx.setLineDash([10, 8]); ctx.lineWidth = 3; ctx.strokeStyle = c.c; ctx.globalAlpha = a * 0.7; ctx.beginPath(); ctx.arc(0, 0, 58, 0, 7); ctx.stroke(); ctx.restore();
+  ctx.globalAlpha = a; ctx.fillStyle = c.c; ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(0, 0, 46, 0, 7); ctx.fill(); ctx.stroke();
   ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, 38, Math.PI * 1.1, Math.PI * 1.6); ctx.stroke();
   havocGlyph(c.key || (c.tag === 'Bonus' ? 'gold' : ''), 40); ctx.restore();
-  // the words
-  const tx = W / 2 + 40, dy = c.havoc ? 14 : 0; noCase = true;
+  // the words, left aligned beside the emblem
+  const tx = L + 172, rw = CW - 172 - 28; noCase = true;
   try {
-    const tag = (c.tag || 'Havoc round').toUpperCase(); ctx.font = `800 15px ${TEXT}`; const tw = ctx.measureText(tag).width + 26;
-    ctx.save(); ctx.translate(tx, cy - 44 + dy); ctx.rotate(-0.04); ctx.fillStyle = c.c; ctx.strokeStyle = INK; ctx.lineWidth = 3; rr(-tw / 2, -13, tw, 26, 13); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#140c22'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(tag, 0, 1); ctx.restore();
-    ctx.font = `54px ${HYPE}`; const nm = String(c.name).toUpperCase(), fit = Math.min(1, 500 / Math.max(1, ctx.measureText(nm).width)), punch = t < 0.3 ? 1 + (0.3 - t) * 1.4 : 1, gl = t > 0.12 && t < 0.42 ? (hash(Math.floor(t * 40)) - 0.5) * 10 : 0;
-    ctx.save(); ctx.translate(tx, cy + 8 + dy); ctx.scale(fit * punch, fit * punch); ctx.transform(1, 0, -0.1, 1, 0, 0); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    if (gl) { ctx.globalAlpha = a * 0.6; ctx.fillStyle = '#00f0ff'; ctx.fillText(nm, gl, 2); ctx.fillStyle = '#ff2fa0'; ctx.fillText(nm, -gl, 6); ctx.globalAlpha = a; }   // a quick glitch on the way in
-    twill(nm, 0, 4, 54, c.c, INK, 1); ctx.restore();
+    const tag = (c.tag || 'Havoc round').toUpperCase(); ctx.font = `800 13px ${TEXT}`; const tw = ctx.measureText(tag).width + 22, ty = c.desc ? -46 : -34;
+    ctx.save(); ctx.globalAlpha = a * clamp(t / 0.15, 0, 1); rr(tx, ty - 12, tw, 24, 12); ctx.fillStyle = c.c; ctx.fill(); ctx.fillStyle = '#140c22'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(tag, tx + 11, ty + 1); ctx.restore();
+    ctx.font = `46px ${HYPE}`; const nm = String(c.name).toUpperCase(), fit = Math.min(1, rw / Math.max(1, ctx.measureText(nm).width)), ny = c.desc ? 2 : 14, gl = t > 0.1 && t < 0.4 ? (hash(Math.floor(t * 40)) - 0.5) * 9 : 0;
+    ctx.save(); ctx.translate(tx, ny); ctx.scale(fit, fit); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    if (gl) { ctx.globalAlpha = a * 0.55; ctx.fillStyle = '#00f0ff'; ctx.fillText(nm, gl, 2); ctx.fillStyle = '#ff2fa0'; ctx.fillText(nm, -gl, 6); ctx.globalAlpha = a; }   // a quick glitch on the way in
+    ctx.textAlign = 'center'; const nw = ctx.measureText(nm).width; twill(nm, nw / 2, 4, 46, c.c, INK, 1); ctx.restore();
+    if (c.desc) { ctx.globalAlpha = a * clamp((t - 0.25) / 0.2, 0, 1); ctx.font = `600 16px ${TEXT}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = CREAM; const d = String(c.desc), dw = ctx.measureText(d).width; ctx.save(); ctx.translate(tx, 48); if (dw > rw) ctx.scale(rw / dw, 1); ctx.fillText(d, 0, 0); ctx.restore(); }
   } finally { noCase = false; }
-  if (c.desc && !c.havoc) { ctx.globalAlpha = a * clamp((t - 0.25) / 0.2, 0, 1); ctx.font = `600 17px ${TEXT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = CREAM; ctx.fillText(c.desc, tx, cy + 52); }
-  ctx.restore(); ctx.textBaseline = 'alphabetic';
+  ctx.globalAlpha = a; { const k = clamp(1 - t / dur, 0, 1); rr(L + 22, CH / 2 - 12, CW - 44, 4, 2); ctx.fillStyle = 'rgba(255,255,255,.1)'; ctx.fill(); if (k > 0.01) { rr(L + 22, CH / 2 - 12, (CW - 44) * k, 4, 2); ctx.fillStyle = c.c; ctx.fill(); } }   // how long it stays up
+  ctx.restore(); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   if (t < dt * 1.5) { for (let i = 0; i < 18; i++) spark(rand(80, W - 80), cy + rand(-60, 60), pick([c.c, '#ffffff']), rand(-260, 260), rand(-200, 100), true); shake = Math.max(shake, 8); }
 }
 const CROWD_LINES = {"dunk": ["OHHHH!", "He took off!", "Posterize him!", "Get up!", "What a slam!", "Rim is shaking!", "Did you see that?!"], "green": ["Splash!", "Cash money!", "Wet!", "From way out!", "Too easy!", "Bang!", "Ice in his veins!"], "miss": ["Brick!", "Airball!", "Nooo!", "So close!", "Ouch.", "Come on!"], "block": ["Rejected!", "Get it out!", "Not today!", "Swat!", "Denied!"], "steal": ["Pickpocket!", "Stolen!", "Too slow!", "Snatched!"], "chant": ["De-fense!", "Let's go!", "MVP! MVP!", "Ref, you blind?", "Hot dogs here!", "I love this game!", "Shoot it!", "Pass it!", "Dunk it!", "Wave! Wave!", "Clap clap!", "Go team go!", "We want a dunk!", "Who are you?", "Let's go, let's go!"], "close": ["Tie game!", "This is close!", "I can't watch!", "Clutch time!", "One more!", "Win it!"]};
@@ -6843,8 +6903,8 @@ function drawPlayerBody(p) {
 function drawBall() {
   const tr = ball.trail;
   if (!ball.holder && tr && tr.length > 1) {
-    const gold = ball.lob || ball.oop, grn = ball.green, sp = Math.hypot(ball.vx, ball.vy);
-    if (gold || grn || sp > 650) {
+    const gold = (ball.lob || ball.oop) && !ball.dunk, grn = ball.green && !ball.dunk, sp = Math.hypot(ball.vx, ball.vy);
+    if (gold || grn || (sp > 650 && !ball.dunk)) {
       ctx.lineCap = 'round';
       for (let i = 1; i < tr.length; i++) {
         const a = i / tr.length;
@@ -7070,16 +7130,8 @@ function drawPowerFx() {
   for (let ti = 0; ti < 2; ti++) if (has(1 - ti, 'CLOUD')) { const h = hoops[ti], tt = teams[1 - ti].power.t, a = clamp(tt / 0.4, 0, 1) * clamp((teams[1 - ti].power.max - tt) / 0.4, 0, 1);
     const x0 = Math.min(h.front, h.back) - 10, x1 = Math.max(h.front, h.back) + 4, y = h.rimY - 10, hit = h.lidHit || 0, drop = (1 - clamp(a * 1.4, 0, 1)) * 60;
     h.lidHit = Math.max(0, hit - 0.05);
-    ctx.save(); ctx.globalAlpha = a; ctx.translate(0, -drop + Math.sin(time * 40) * hit * 2);
-    const mg = ctx.createLinearGradient(0, y - 22, 0, y + 6); mg.addColorStop(0, '#eef2fa'); mg.addColorStop(0.45, '#9aa3b5'); mg.addColorStop(1, '#4b5266');
-    ctx.fillStyle = mg; ctx.strokeStyle = INKD; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.moveTo(x0, y + 4); ctx.quadraticCurveTo((x0 + x1) / 2, y - 30, x1, y + 4); ctx.closePath(); ctx.fill(); ctx.stroke();   // the dome
-    ctx.fillStyle = '#5b6377'; ctx.fillRect(x0 - 3, y + 1, x1 - x0 + 6, 6); ctx.strokeRect(x0 - 3, y + 1, x1 - x0 + 6, 6);   // the steel band clamped to the rim
-    ctx.fillStyle = '#d7dde8'; for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.arc(x0 + (x1 - x0) * (i + 0.5) / 5, y + 4, 1.6, 0, 7); ctx.fill(); }   // rivets
-    ctx.globalAlpha = a * (0.35 + 0.25 * Math.sin(time * 4)); ctx.strokeStyle = '#9fd8ff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x0, y + 4); ctx.quadraticCurveTo((x0 + x1) / 2, y - 30, x1, y + 4); ctx.stroke();
-    ctx.globalAlpha = a * 0.6; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x0 + 10, y - 4); ctx.quadraticCurveTo((x0 + x1) / 2 - 8, y - 22, (x0 + x1) / 2 + 4, y - 18); ctx.stroke();   // shine
-    if (hit > 0.3) { ctx.globalAlpha = hit; ctx.fillStyle = '#ffffff'; for (let i = 0; i < 6; i++) { const ang = i / 6 * Math.PI * 2 + time * 9; ctx.fillRect((x0 + x1) / 2 + Math.cos(ang) * 24 - 1.5, y - 12 + Math.sin(ang) * 10 - 1.5, 3, 3); } }
-    ctx.restore(); }
+    ctx.save(); ctx.globalAlpha = a; ctx.translate(0, -drop + Math.sin(time * 40) * hit * 2); drawShieldLid(x0, x1, y, hit, teams[1 - ti].color, 0); ctx.restore(); }
+  for (const L of flyLids) { ctx.save(); ctx.globalAlpha = clamp(L.life, 0, 1); ctx.translate(L.x, L.y); ctx.rotate(L.rot); ctx.translate(-L.x, -L.y); drawShieldLid(L.x - L.w / 2, L.x + L.w / 2, L.y, 0.6, L.c, 1); ctx.restore(); }
   // shield bubble, jetpack, ghost shimmer
   for (const p of players) { const T = teams[p.team];
     if (has(p.team, 'SHIELD')) { ctx.save(); ctx.globalAlpha = 0.28 + 0.08 * Math.sin(time * 5); ctx.strokeStyle = '#6fa8ff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse((p.F.x + p.Hd.x) / 2, (p.F.y + p.Hd.y) / 2, p.L * 0.42, p.L * 0.68, p.a, 0, 7); ctx.stroke(); ctx.restore(); }
@@ -7312,11 +7364,15 @@ function shopPreview(tab, it) {   // the left pane: what it looks like on you, a
   if (!it) return '<div class="shopv-empty">Tap anything to preview it here.</div>';
   const [key, name, [rn, rc], price, ic, own, worn, lv] = it;
   let art = '';
-  if (tab === 'meters') art = `<canvas class="shopv-meter" data-pv="${key}" aria-hidden="true"></canvas>`;
+  if (['meters', 'trail', 'scorefx'].includes(tab)) art = `<canvas class="fxprev shopv-stage" aria-label="A shot showing ${name}"></canvas>`;
   else if (['jersey', 'shoes', 'band', 'colour'].includes(tab)) { let h = ''; try { h = garSide({ g: tab, v: key }); } catch (e) {} art = `<div class="shopv-player">${h}</div>`; }
   else art = `<div class="shopv-icon">${ic}</div>`;
   const btn = worn ? '<button type="button" class="btn alt" disabled><b>Wearing it</b></button>' : own ? '<button type="button" class="btn red" data-shopact="wear"><b>Wear it</b></button>' : `<button type="button" class="btn red" data-shopact="buy"><b>Buy · ${price.toLocaleString()}</b></button>`;
   return `${art}<div class="shopv-info"><b>${name}</b><span style="color:${rc}">${rn}</span>${own ? '<small>Owned</small>' : `<small class="shopv-price">${COIN_SVG}${price.toLocaleString()}</small>`}</div>${btn}${!own && coinsOf() < price ? `<small class="shopv-need">You need ${(price - coinsOf()).toLocaleString()} more coins.</small>` : ''}`;
+}
+function shopStage(it) {   // the live stage in the shop preview: a shot with that meter, trail or score effect
+  if (!it || !['meters', 'trail', 'scorefx'].includes(shopTab)) return; const k = it[0];
+  requestAnimationFrame(() => { try { fxPreviewStart(shopTab === 'meters' ? { meter: k } : shopTab === 'trail' ? { tr: k } : { fx: k }); } catch (e) {} });
 }
 function openShop(tab) {
   if (tab && tab !== shopTab) { shopTab = tab; shopSel = null; }
@@ -7327,12 +7383,12 @@ function openShop(tab) {
     grid += `<button type="button" class="shopt${worn ? ' eq' : ''}${key === shopSel ? ' sel' : ''}" data-ssel="${key}" style="--rc:${rc}"><span class="shopi">${ic}</span><b>${name}</b><small class="${own ? 'own' : 'price'}">${worn ? 'Wearing' : own ? 'Owned' : `${COIN_SVG}${price.toLocaleString()}`}</small></button>`; }
   openPanel('Shop', `<div class="shophead"><div class="shoptabs">${SHOP_TABS.map(([k, n]) => `<button type="button" class="gtab" data-shoptab="${k}" aria-selected="${k === shopTab}">${n}</button>`).join('')}</div><span class="coinpill static">${COIN_SVG}<b>${coinsOf().toLocaleString()}</b></span></div>
     <div class="shopbody"><aside class="shopv" aria-live="polite">${shopPreview(shopTab, cur)}</aside><div class="shopgrid">${grid}</div></div>`, [['Done', closePanel, 'red']]);
-  document.querySelectorAll('#panel canvas[data-pv]').forEach(c2 => meterPreview(c2.dataset.pv, c2));
+  document.querySelectorAll('#panel canvas[data-pv]').forEach(c2 => meterPreview(c2.dataset.pv, c2)); shopStage(cur);
   document.querySelectorAll('#panel [data-shoptab]').forEach(b => b.addEventListener('click', () => openShop(b.dataset.shoptab)));
 }
 document.addEventListener('click', e => {   // Shop: tap to preview, then buy or wear from the preview pane
   const sel = e.target.closest('#panel [data-ssel]');
-  if (sel) { shopSel = sel.dataset.ssel; tone(760, 0.04, 'triangle', 0.025); const it = shopItems(shopTab).find(i => i[0] === shopSel); document.querySelectorAll('#panel [data-ssel]').forEach(b => b.classList.toggle('sel', b === sel)); const pv = document.querySelector('#panel .shopv'); if (pv) { pv.innerHTML = shopPreview(shopTab, it); pv.querySelectorAll('canvas[data-pv]').forEach(c2 => meterPreview(c2.dataset.pv, c2)); } return; }
+  if (sel) { shopSel = sel.dataset.ssel; tone(760, 0.04, 'triangle', 0.025); const it = shopItems(shopTab).find(i => i[0] === shopSel); document.querySelectorAll('#panel [data-ssel]').forEach(b => b.classList.toggle('sel', b === sel)); const pv = document.querySelector('#panel .shopv'); if (pv) { pv.innerHTML = shopPreview(shopTab, it); pv.querySelectorAll('canvas[data-pv]').forEach(c2 => meterPreview(c2.dataset.pv, c2)); shopStage(it); } return; }
   const act = e.target.closest('#panel [data-shopact]'); if (!act) return;
   const it = shopItems(shopTab).find(i => i[0] === shopSel); if (!it) return; const [key, name, , price, , own] = it, g = shopTab;
   if (act.dataset.shopact === 'buy' && !own) {
@@ -7402,12 +7458,22 @@ addCSS(`<style id="hhShop">
 #panel .shopv-need{font-size:12px;opacity:.75;text-align:center}
 #panel .shopv-player{width:100%;display:flex;flex-direction:column;align-items:center}#panel .shopv-player .gplate{display:none}#panel .shopv-player .gstage{transform:scale(.9)}
 #panel .shopv-meter{width:150px;height:186px}
+#panel .shopv-stage{width:100%;aspect-ratio:16/9;border-radius:10px;display:block;box-shadow:inset 0 0 0 1px rgba(255,240,207,.12)}
 #panel .shopv-icon{display:grid;place-items:center;min-height:120px;transform:scale(1.5)}
 #panel .shopv-empty{opacity:.7;padding:40px 0;text-align:center}
 #panel .shopr{grid-column:1/-1;margin:6px 0 0;font:400 15px/1 var(--display);color:var(--rc);display:flex;align-items:center;gap:8px}
 #panel .shopr::after{content:"";flex:1;height:1px;background:color-mix(in srgb,var(--rc) 45%,transparent)}
 #panel .shopt{border-top:3px solid var(--rc,transparent)!important}
 #panel .shopt.sel{outline:2px solid #fff;outline-offset:2px}
+html body #panel .shopgrid .shopt{position:relative;overflow:hidden;padding:12px 8px 10px;border-radius:14px;background:linear-gradient(180deg,color-mix(in srgb,var(--rc,#888) 16%,#1d1628) 0%,#1a1424 62%);border:1px solid color-mix(in srgb,var(--rc,#888) 30%,transparent);box-shadow:0 2px 0 rgba(0,0,0,.25)}
+html body #panel .shopgrid .shopt::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--rc,#888);opacity:.9}
+html body #panel .shopgrid .shopt::after{content:"";position:absolute;left:50%;top:38%;width:70%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--rc,#888) 30%,transparent),transparent 70%);pointer-events:none}
+html body #panel .shopgrid .shopt>*{position:relative;z-index:1}
+html body #panel .shopgrid .shopt:hover{transform:translateY(-3px);border-color:color-mix(in srgb,var(--rc,#888) 70%,transparent);box-shadow:0 8px 18px rgba(0,0,0,.35)}
+html body #panel .shopgrid .shopt.sel{outline:none;border-color:#fff;box-shadow:0 0 0 2px #fff,0 8px 22px color-mix(in srgb,var(--rc,#888) 45%,transparent)}
+html body #panel .shopgrid .shopt.eq{border:1px solid #5dff7a}
+html body #panel .shopgrid .shopt.eq small{background:rgba(93,255,122,.14);padding:3px 8px;border-radius:99px}
+html body #panel .shopgrid .shopt small.price{background:rgba(255,197,61,.12);padding:3px 8px;border-radius:99px}
 @media (max-width:700px){#panel .shopbody{grid-template-columns:minmax(0,1fr)}#panel .shopv{position:static}}
 #panel .shopi{display:grid;place-items:center;min-height:72px}
 #panel .shopi .gsv{width:80px}
@@ -7520,7 +7586,7 @@ function drawHUD() {
     ctx.beginPath(); ctx.moveTo(ax + d * 10, ay); ctx.lineTo(ax - d * 3, ay - 7.5); ctx.lineTo(ax - d * 3, ay + 7.5); ctx.closePath(); ctx.fill();
   }
   // what's special about this game / this point, right under the scoreboard
-  { const tags = []; if (!practice()) { if (rules().by2) tags.push(['Win by 2', MUSTARD]); if (goldenRound) tags.push(['Golden ball: +2 a basket', '#ffd34d', 1, 'Golden ball: ']); if (chaos && HAVOC[chaos]) tags.push(['Havoc: ' + HAVOC[chaos].name + ' · +1 a basket', HAVOC[chaos].c, 1, 'Havoc: ']); }
+  { const tags = []; if (!practice()) { if (rules().by2) tags.push(['Win by 2', MUSTARD]); if (goldenRound) tags.push(['Golden ball: +2 a basket', '#ffd34d', 1, 'Golden ball: ']); if (chaos && HAVOC[chaos]) tags.push(['Havoc: ' + HAVOC[chaos].name, HAVOC[chaos].c, 1, 'Havoc: ']); }
     const sAge = time - roundStart, sA = attract || tutorial() || practice() || state === 'intro' ? 0 : clamp((10 - sAge) / 0.8, 0, 1) * clamp((sAge - INTRO) / 0.3, 0, 1);
     if (sA > 0) for (const [lab, nm] of stipList(false)) tags.push([lab + ': ' + nm, lab === 'Ball' ? '#ff9a4d' : lab === 'Players' ? '#5fe07a' : '#6fc4ff', sA, lab + ': ']);
     const stipT = tags.filter(t => /^(Ball|Players|Hoop): /.test(t[3] || '')), mainT = tags.filter(t => !stipT.includes(t)); let rowY = by + bh + 14;
@@ -8457,11 +8523,60 @@ const bodyTop = p => p.Hd.y - p.headR;
 const offScreen = (p, f) => Math.abs(p.x + f.ox - W / 2) > W / 2 + 170 || p.Hd.y + f.oy < -220;
 const fall = (t, t0, t1, y0, y1) => { const u = clamp((t - t0) / (t1 - t0), 0, 1); return lerp(y0, y1, u * u); };
 const shadowAt = (x, w, a) => { ctx.fillStyle = `rgba(0,0,0,${a})`; ctx.beginPath(); ctx.ellipse(x, GROUND + 2, w, w * 0.16, 0, 0, 7); ctx.fill(); };
+let peels = [];   // Banana power-up: peels on the floor that the other team slips on
+function spawnPeels(ti) {
+  const foes = players.filter(q => q.team !== ti), n = 4;
+  for (let i = 0; i < n; i++) { let x = 0, tries = 0; do { x = rand(120, W - 120); tries++; } while (tries < 20 && (foes.some(q => Math.abs(q.x - x) < 50) || peels.some(q => Math.abs(q.x - x) < 70)));
+    peels.push({ x, ti, t: 0, drop: i * 0.12, rot: rand(-0.4, 0.4) }); }
+  tone(520, 0.08, 'triangle', 0.04); setTimeout(() => tone(390, 0.1, 'triangle', 0.04), 90);
+}
+function slipOnPeel(p, pe) {
+  pe.gone = true; const dir = Math.sign(p.vx) || p.facing;
+  p.vy = -320; p.grounded = false; p.y = Math.min(p.y, GROUND - 1);
+  p.downCD = 0; knockDown(p, -dir, 1.3); p.w = -dir * 12; p.stun = Math.max(p.stun || 0, 0.4);
+  pop('SLIPPED!', p.Hd.x, p.Hd.y - 60, '#ffe066'); tone(900, 0.12, 'sine', 0.06, 0.3); setTimeout(() => tone(140, 0.2, 'square', 0.05, 0.5), 140); shake = Math.max(shake, 5);
+  for (let i = 0; i < 8; i++) spark(pe.x, GROUND - 4, pick(['#ffe066', '#fff3a8', '#ffffff']), rand(-160, 160), rand(-220, -60), true);
+  particles.push({ x: pe.x, y: GROUND - 6, vx: dir * 220, vy: -260, c: '#ffe066', life: 0.8, max: 0.8, g: 900, s: 6 });
+}
+function stepPeels(dt) { for (const q of peels) q.t += dt; peels = peels.filter(q => !q.gone && ((teams[q.ti].power && teams[q.ti].power.id === 'BANANA') || q.t < 1.2)); }
+let flyLids = [];   // a Hoop Shield knocked off by a dunk, spinning away
+function drawShieldLid(x0, x1, y, hit, col, broken) {   // the Hoop Shield: a steel ring clamped on the rim, a glowing hex force dome over it, and a crest on top
+  const cx = (x0 + x1) / 2, w = x1 - x0, hh = 34, t = time;
+  ctx.save(); ctx.beginPath(); ctx.moveTo(x0 - 4, y + 4); ctx.bezierCurveTo(x0 - 2, y - hh, x1 + 2, y - hh, x1 + 4, y + 4); ctx.closePath();
+  const fg = ctx.createRadialGradient(cx, y - 6, 2, cx, y - 6, w * 0.7); fg.addColorStop(0, 'rgba(159,216,255,.18)'); fg.addColorStop(0.7, 'rgba(120,190,255,.34)'); fg.addColorStop(1, 'rgba(210,240,255,.7)'); ctx.fillStyle = fg; ctx.fill();
+  ctx.clip(); ctx.strokeStyle = `rgba(200,236,255,${0.45 + 0.2 * Math.sin(t * 5) + hit * 0.4})`; ctx.lineWidth = 1.3; const R = 7;   // the hex cells
+  for (let r = 0; r < 7; r++) for (let c = -1; c < w / (R * 1.5) + 2; c++) { const hx = x0 + c * R * 1.5, hy = y + 6 - r * R * 1.73 + (c % 2 ? R * 0.87 : 0); ctx.beginPath(); for (let k = 0; k < 6; k++) { const an = k / 6 * Math.PI * 2; ctx[k ? 'lineTo' : 'moveTo'](hx + Math.cos(an) * R, hy + Math.sin(an) * R); } ctx.closePath(); ctx.stroke(); }
+  const sy = y - ((t * 30) % (hh + 10)); ctx.fillStyle = 'rgba(255,255,255,.22)'; ctx.fillRect(x0 - 6, sy, w + 12, 2.5);   // a scanline sweeping up
+  ctx.restore();
+  ctx.save(); ctx.lineWidth = 2.5; ctx.strokeStyle = `rgba(210,240,255,${0.8 + hit * 0.2})`; ctx.shadowColor = '#7fd4ff'; ctx.shadowBlur = 10 + hit * 16;
+  ctx.beginPath(); ctx.moveTo(x0 - 4, y + 4); ctx.bezierCurveTo(x0 - 2, y - hh, x1 + 2, y - hh, x1 + 4, y + 4); ctx.stroke(); ctx.restore();
+  const bg = ctx.createLinearGradient(0, y, 0, y + 8); bg.addColorStop(0, '#e6ebf5'); bg.addColorStop(1, '#5b6377'); ctx.fillStyle = bg; ctx.strokeStyle = INKD; ctx.lineWidth = 2;   // the steel clamp ring
+  rr(x0 - 6, y + 1, w + 12, 7, 3); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#2b3040'; for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.arc(x0 - 2 + (w + 4) * (i + 0.5) / 6, y + 4.5, 1.4, 0, 7); ctx.fill(); }
+  ctx.save(); ctx.translate(cx, y - hh * 0.78);   // the crest on top, in the shielding team's colour
+  ctx.fillStyle = col || '#9fb4d8'; ctx.strokeStyle = INKD; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, -9); ctx.lineTo(8, -6); ctx.quadraticCurveTo(8, 5, 0, 10); ctx.quadraticCurveTo(-8, 5, -8, -6); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(4.5, -4.5); ctx.quadraticCurveTo(4.5, 2, 0, 6); ctx.closePath(); ctx.fill(); ctx.restore();
+  if (hit > 0.3 && !broken) { ctx.save(); ctx.globalAlpha = hit; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; for (let i = 0; i < 8; i++) { const an = i / 8 * Math.PI * 2 + t * 6; ctx.beginPath(); ctx.moveTo(cx + Math.cos(an) * 22, y - 12 + Math.sin(an) * 12); ctx.lineTo(cx + Math.cos(an) * 34, y - 12 + Math.sin(an) * 18); ctx.stroke(); } ctx.restore(); }
+  if (broken) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(cx - 6, y - 20); ctx.lineTo(cx + 2, y - 12); ctx.lineTo(cx - 3, y - 6); ctx.lineTo(cx + 6, y); ctx.stroke(); }
+}
+function stepFlyLids(dt) { for (const L of flyLids) { L.vy += 900 * dt; L.x += L.vx * dt; L.y += L.vy * dt; L.rot += L.rotW * dt; if (L.y > GROUND - 6 && L.vy > 0) { L.y = GROUND - 6; L.vy *= -0.45; L.vx *= 0.7; L.rotW *= 0.6; if (Math.abs(L.vy) > 80) tone(900 + rand(-80, 80), 0.06, 'triangle', 0.03, 0.5); } L.life -= dt * 0.45; } flyLids = flyLids.filter(L => L.life > 0); }
+function drawPeels() {
+  for (const q of peels) { const k = clamp((q.t - q.drop) / 0.3, 0, 1); if (k <= 0) continue; const y = GROUND - 3 - (1 - k) * 220 + Math.sin(k * Math.PI) * 0;
+    ctx.save(); ctx.translate(q.x, y); ctx.rotate(q.rot + (1 - k) * 6);
+    ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(0, 3, 18, 3, 0, 0, 7); ctx.fill();
+    ctx.scale(1.35, 1.35); ctx.lineWidth = 1.3; ctx.strokeStyle = '#7a5a10'; ctx.fillStyle = '#ffe066'; ctx.shadowColor = 'rgba(255,224,102,.6)'; ctx.shadowBlur = 6;
+    for (const s2 of [-1, 0, 1]) { ctx.beginPath(); ctx.moveTo(0, -4); ctx.quadraticCurveTo(s2 * 10, -6, s2 * 15, 1); ctx.quadraticCurveTo(s2 * 8, -1, 0, 0); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+    ctx.fillStyle = '#fff6c8'; ctx.beginPath(); ctx.ellipse(0, -3, 4, 3, 0, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#6b4a1e'; ctx.fillRect(-1.5, -9, 3, 4);
+    ctx.restore(); }
+}
 let splats = [];   // crushed players leave a cartoon splat on the floor (cleared each point)
 function crushStep(d, p, el, at) { const f = dfx(p); if (d.t < at) return; stillP(p); if (!p.grounded) { p.vy = Math.max(p.vy, 400); }
-  if (!f.splat) { f.splat = true; f.gone = true; const c = teams[p.team].color; splats.push({ x: p.x, c, dark: teams[p.team].dark || '#222', t: 0, seed: Math.floor(Math.random() * 1000) });
-    for (let i = 0; i < 26; i++) particles.push({ x: p.x + rand(-14, 14), y: GROUND - rand(6, 30), vx: rand(-320, 320), vy: rand(-380, -80), c: pick([c, c, '#ffffff']), life: rand(0.5, 0.9), max: 0.9, g: 1400, s: rand(2.5, 5) });
-    tone(140, 0.12, 'sine', 0.1, 0.4); hiss(0.18, 0.08); } }
+  doomSplat(p); }
+function splashAt(x, dir) { for (let i = 0; i < 22; i++) particles.push({ x: x + rand(-16, 16), y: GROUND - rand(10, 60), vx: dir * rand(60, 320) + rand(-60, 60), vy: rand(-420, -120), c: pick(['#ffffff', '#bff0ff', '#5fb8ec']), life: rand(0.5, 0.9), max: 0.9, g: 1100, s: rand(2.5, 5) }); tone(300, 0.1, 'sine', 0.05, 0.4); }
+function doomSplat(p) {   // squashed flat: the player pops into a splat on the floor (anvils, weights, the jungle boulder…)
+  const f = dfx(p); if (f.splat) return; f.splat = true; f.gone = true; const c = teams[p.team].color; splats.push({ x: p.x, c, dark: teams[p.team].dark || '#222', t: 0, seed: Math.floor(Math.random() * 1000) });
+  for (let i = 0; i < 26; i++) particles.push({ x: p.x + rand(-14, 14), y: GROUND - rand(6, 30), vx: rand(-320, 320), vy: rand(-380, -80), c: pick([c, c, '#ffffff']), life: rand(0.5, 0.9), max: 0.9, g: 1400, s: rand(2.5, 5) });
+  tone(140, 0.12, 'sine', 0.1, 0.4); hiss(0.18, 0.08);
+}
 function drawSplats() {
   for (const sp of splats) { sp.t += 0.016; const k = Math.min(1, sp.t / 0.12), r = 46 * (0.4 + 0.6 * ease(k));
     ctx.save(); ctx.translate(sp.x, GROUND + 2); ctx.scale(1, 0.32);
@@ -8599,13 +8714,26 @@ const DOOM2 = {
     draw(d) { d.losers.forEach((p, i) => { const sd = d.side, y = p.Hd.y + 30 + i * 6, x = d.t < 0.8 ? lerp(p.x - sd * 640, p.x - sd * 40, ease(clamp(d.t / 0.8, 0, 1))) : p.x - sd * 40 + sd * (d.t - 0.8) * 520;
       if (Math.abs(x - W / 2) > W / 2 + 260) return; drawShark(x, y, sd, d.t < 0.8 ? clamp(d.t / 0.5, 0, 1) : 0, d.t >= 0.8 ? teams[p.team].dark : null, d.t, time);
       if (Math.random() < 0.3) spark(x - sd * 90, y + rand(-20, 20), 'rgba(200,235,255,.8)', rand(-30, 30), rand(-120, -40), false); }); } },
-  washaway: { at: 0.4, hit() { hiss(1.2, 0.07); },
-    step(d, p, el) { stillP(p); const f = dfx(p), cx = d.waveX; if (cx === undefined) return; if (!p.wv && Math.abs(cx - p.x) < 40) p.wv = 1; if (p.wv) { f.ox = cx - p.x - d.dir * 30 + Math.sin(d.t * 8) * 6; f.oy = -60 - Math.abs(Math.sin(d.t * 5)) * 30; f.rot += d.dir * 6 * el; if (offScreen(p, f)) f.gone = true; } },
-    draw(d) { const dir = d.dir = -d.side, x0 = d.cx + d.side * 420; const u = Math.max(0, d.t - 0.2); const x = d.waveX = x0 + dir * u * 560; if (d.t < 0.2 || Math.abs(x - W / 2) > W / 2 + 400) return;
-      const h = 190 * Math.min(1, u * 3); ctx.fillStyle = 'rgba(40,140,210,.88)'; ctx.beginPath(); ctx.moveTo(x - dir * 520, GROUND + 4); ctx.lineTo(x - dir * 520, GROUND - h * 0.45); ctx.quadraticCurveTo(x - dir * 120, GROUND - h * 1.05, x, GROUND - h); ctx.quadraticCurveTo(x + dir * 46, GROUND - h - 6, x + dir * 50, GROUND - h + 40); ctx.quadraticCurveTo(x + dir * 18, GROUND - h + 24, x + dir * 20, GROUND - h * 0.5); ctx.lineTo(x + dir * 40, GROUND + 4); ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(x - dir * 90, GROUND - h * 0.95); ctx.quadraticCurveTo(x, GROUND - h - 14, x + dir * 46, GROUND - h + 30); ctx.stroke(); for (let i = 0; i < 6; i++) { ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.beginPath(); ctx.arc(x + dir * (20 + i * 6) + rand(-6, 6), GROUND - h + 30 + i * 12, 5, 0, 7); ctx.fill(); } } },
+  washaway: { at: 0.4, hit() { hiss(1.2, 0.07); roar(0.8, 0.04); },
+    step(d, p, el) { stillP(p); const f = dfx(p), cx = d.waveX; if (cx === undefined) return; if (!p.wv && (cx - p.x) * d.dir > -50) { p.wv = 1; p.wvT = d.t; splashAt(p.x, d.dir); } if (p.wv) { const k = Math.min(1, (d.t - p.wvT) * 3); f.ox = lerp(0, cx - p.x - d.dir * 70, k) + Math.sin(d.t * 7 + p.x) * 8; f.oy = -lerp(0, 95, k) - Math.sin(d.t * 5 + p.x) * 18; f.rot += d.dir * 7 * el; if (offScreen(p, f)) f.gone = true; } },
+    draw(d) { const dir = d.dir = -d.side, x0 = d.cx + d.side * 460, u = Math.max(0, d.t - 0.2), x = d.waveX = x0 + dir * u * 600;
+      if (d.t < 0.2) { ctx.fillStyle = `rgba(30,110,180,${0.25 * d.t / 0.2})`; ctx.fillRect(dir > 0 ? -60 : W - 60, GROUND - 6, 120, 10); return; }   // the water pulls back first
+      const wet = Math.min(1, u * 1.4); ctx.fillStyle = `rgba(120,200,255,${0.22 * wet})`; ctx.fillRect(Math.min(x0, x) - 40, GROUND - 2, Math.abs(x - x0) + 80, 8);   // a wet shine left behind
+      if (Math.abs(x - W / 2) > W / 2 + 460) return;
+      const h = 210 * Math.min(1, u * 2.6), t = time, B = x - dir * 640;
+      const body = (hh, off, c1, c2) => { const g = ctx.createLinearGradient(0, GROUND - hh, 0, GROUND); g.addColorStop(0, c1); g.addColorStop(1, c2); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(B, GROUND + 6);
+        for (let i = 0; i <= 14; i++) { const xx = B + (x - off - B) * i / 14, yy = GROUND - hh * (0.38 + 0.55 * (i / 14) ** 2) + Math.sin(t * 4 + i * 0.9) * 5; ctx.lineTo(xx, yy); }
+        ctx.quadraticCurveTo(x - off + dir * 40, GROUND - hh - 18, x - off + dir * 62, GROUND - hh + 30); ctx.quadraticCurveTo(x - off + dir * 24, GROUND - hh + 22, x - off + dir * 26, GROUND - hh * 0.45); ctx.lineTo(x - off + dir * 56, GROUND + 6); ctx.closePath(); ctx.fill(); };
+      body(h * 0.82, dir * 60, 'rgba(26,96,160,.85)', 'rgba(16,60,110,.9)');   // the back swell
+      body(h, 0, 'rgba(70,180,235,.94)', 'rgba(22,100,170,.96)');   // the breaking wave
+      ctx.save(); ctx.globalAlpha = 0.35; ctx.strokeStyle = '#bff0ff'; ctx.lineWidth = 3; for (let k = 1; k <= 3; k++) { ctx.beginPath(); for (let i = 0; i <= 10; i++) { const xx = B + (x - B) * i / 10, yy = GROUND - h * (0.2 + 0.18 * k) * (0.4 + 0.6 * (i / 10) ** 2) + Math.sin(t * 5 + i + k) * 4; i ? ctx.lineTo(xx, yy) : ctx.moveTo(xx, yy); } ctx.stroke(); } ctx.restore();
+      ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 9; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x - dir * 120, GROUND - h * 0.9); ctx.quadraticCurveTo(x + dir * 10, GROUND - h - 18, x + dir * 60, GROUND - h + 28); ctx.stroke();   // the foamy lip
+      for (let i = 0; i < 12; i++) { const a = t * 6 + i * 1.7, fx = x + dir * (34 + (i % 4) * 9) + Math.sin(a) * 6, fy = GROUND - h + 26 + i * (h / 14); ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.beginPath(); ctx.arc(fx, fy, 4 + (i % 3) * 2, 0, 7); ctx.fill(); }   // foam tumbling down the face
+      ctx.fillStyle = 'rgba(255,255,255,.85)'; for (let i = 0; i < 9; i++) { ctx.beginPath(); ctx.ellipse(x + dir * (50 + i * 10), GROUND + 1, 14 - i, 5, 0, 0, 7); ctx.fill(); }   // the foam skirt racing ahead
+      if (Math.random() < 0.7) particles.push({ x: x + dir * rand(30, 70), y: GROUND - h + rand(-10, 30), vx: dir * rand(80, 260), vy: rand(-260, -60), c: pick(['#ffffff', '#bff0ff', '#7fd4ff']), life: 0.6, max: 0.6, g: 900, s: rand(2, 4.5) });
+      if (Math.random() < 0.3) shake = Math.max(shake, 3); } },
   boulder: { at: 9, hit() { boom(0.12); },
-    step(d, p, el) { const f = dfx(p), bx = d.bx; if (bx === undefined) return; if (!p.flat && (bx - p.x) * d.side > -10) { p.flat = 1; d.hit = true; d.t = Math.max(d.t, 9); tone(70, 0.3, 'square', 0.05); dust(p.x, GROUND - 4, 12); shake = Math.max(shake, 8); } if (p.flat) { stillP(p); f.sq = Math.min(1, f.sq + el * 14); } },
+    step(d, p, el) { const f = dfx(p), bx = d.bx; if (bx === undefined) return; if (!p.flat && (bx - p.x) * d.side > -10) { p.flat = 1; d.hit = true; d.t = Math.max(d.t, 9); tone(70, 0.3, 'square', 0.05); dust(p.x, GROUND - 4, 12); shake = Math.max(shake, 8); } if (p.flat) { stillP(p); f.sq = Math.min(1, f.sq + el * 14); if (f.sq >= 0.6) doomSplat(p); } },
     draw(d) { const sn = players.find(q => q.celeb && q.celeb.kind === 'SNAKES'); if (sn) { const c = sn.celeb; d.bx = c.bx === undefined ? undefined : c.bx; d.side = -c.dir; d.losers.forEach(p => { if (p.flat) drawStars(p.x, GROUND - 26, d.t); }); return; }   // the scorer's boulder does the squashing
       const R = 72, u = Math.max(0, d.t - 0.15), x = d.bx = (d.side > 0 ? -R - 20 : W + R + 20) + d.side * u * 640; if (Math.random() < 0.5) shake = Math.max(shake, 3); d.losers.forEach(p => { if (p.flat) drawStars(p.x, GROUND - 26, d.t); }); if (Math.abs(x - W / 2) > W / 2 + R + 30) return; shadowAt(x, R * 0.9, 0.3); drawBoulder(x, GROUND - R + 4, R, u * 640 / R * d.side); } },
   mummy: { at: 1.0, hit() { boom(0.12); },
@@ -8746,13 +8874,34 @@ function doomAt(d) { const K = DOOM2[d.kind]; return K ? K.at : DOOM_AT[d.kind] 
 // dunked on: launched into the wall behind the rim, harder the faster the dunk came in (exponential), then splat, stick, slide, peel off
 function startWallSplat(v, dunker) {
   const s = Math.hypot(dunker.vx || 0, dunker.vy || 0), pow = Math.min(7, Math.exp(s / 320) - 1 + 0.6);
-  const hp = hoops[dunker.team], dir = Math.sign(hp.cx - W / 2) || v.timberDir || 1;
-  v.wsplat = { ph: 'fly', dir, pow, t: 0, vx: dir * 260 * (1 + pow * 0.85), vy: -(170 + 55 * pow), wx: clamp(hp.boardX + dir * 22, 46, W - 46) };   // the stanchion behind the rim: always on screen
+  const hp = hoops[dunker.team], wallDir = Math.sign(hp.cx - W / 2) || 1, face = v.facing0 || v.facing || 1; v.facing = face;   // they keep facing the way they were
+  if (face !== wallDir) {   // facing out (at the dunker): no turning round to hit the wall, a full ragdoll the way they face
+    v.wsplat = { ph: 'rag', dir: face, pow, t: 0, vx: face * 200 * (1 + pow * 0.7), vy: -(220 + 60 * pow), w: face * (5 + 1.6 * pow), bounces: 0 };
+  } else v.wsplat = { ph: 'fly', dir: face, pow, t: 0, vx: face * 260 * (1 + pow * 0.85), vy: -(170 + 55 * pow), wx: clamp(hp.boardX + face * 22, 46, W - 46) };   // facing the wall: into the stanchion behind the rim, face first
   v.down = 9; v.downCD = 9; v.posterT = 9; v.timber = 0; v.timberDir = 0; v.fell = true; v.grounded = false; v.y = Math.min(v.y, GROUND - 1); v.vx = 0; v.vy = 0; v.w = 0;
   if (ball.holder === v) knockLoose(null);
 }
 function stepWallSplat(p, dt) {
   const S = p.wsplat; S.t += dt;
+  if (S.ph === 'rag') {   // ragdoll: tumbling, limbs flailing, a bounce or two, a skid, then flat out
+    S.vy += 1500 * dt; p.x += S.vx * dt; p.y += S.vy * dt; p.a += S.w * dt;
+    p.phi = 2.2 + Math.sin(time * 14 + p.x * 0.01) * 1.3; p.phiB = 1.4 + Math.cos(time * 12) * 1.4; p.squash = Math.max(-0.15, (p.squash || 0) * 0.9);
+    if (p.x < 24 || p.x > W - 24) { p.x = clamp(p.x, 24, W - 24); S.vx *= -0.45; S.w *= -0.6; shake = Math.max(shake, 5); tone(90, 0.15, 'sine', 0.07, 0.5); }
+    if (p.y >= GROUND) {
+      p.y = GROUND; const imp = S.vy;
+      if (imp > 260 && S.bounces < 2) { S.bounces++; S.vy = -imp * 0.36; S.vx *= 0.62; S.w = S.w * 0.55 + (Math.random() - 0.5) * 3; p.squash = 0.35; shake = Math.max(shake, 4 + imp / 120); tone(80, 0.2, 'sine', 0.1, 0.5); hiss(0.1, 0.05);
+        courtPuff(p.x, GROUND, 0.8 + imp / 900, 8); }
+      else {   // settle: flat on whichever side it lands, skidding to a stop
+        p.a = Math.atan2(Math.sin(p.a), Math.cos(p.a)); if (Math.abs(p.a) > Math.PI / 2) p.a = Math.sign(p.a) * (Math.PI - Math.abs(p.a));   /* upside down lands flat, not on the head */ const side = Math.sign(Math.sin(p.a)) || S.dir; S.ph = 'skid'; S.t = 0; S.side = side; S.vy = 0; tone(70, 0.25, 'sine', 0.1, 0.5); courtPuff(p.x, GROUND, 1, 10); shake = Math.max(shake, 6); }
+    }
+    p.vx = 0; p.vy = 0; p.grounded = false; syncPts(p); return true;
+  }
+  if (S.ph === 'skid') {
+    p.y = GROUND; p.x = clamp(p.x + S.vx * dt, 24, W - 24); S.vx *= Math.max(0, 1 - dt * 5); p.a += (S.side * flatMax(p) - p.a) * Math.min(1, dt * 14); p.phi += (1.5 - p.phi) * dt * 6;
+    if (Math.random() < 0.5 && Math.abs(S.vx) > 60) particles.push({ x: p.x, y: GROUND - 3, vx: -S.vx * 0.2, vy: rand(-60, -10), c: 'rgba(230,220,200,.7)', life: 0.35, max: 0.35, g: 200, s: rand(2, 4), puff: true });
+    if (Math.abs(S.vx) < 25 || S.t > 1.2) { p.a = S.side * flatMax(p); p.wsplat = null; p.grounded = true; p.vx = 0; p.vy = 0; p.down = 1.6; p.downCD = 2; p.posterT = 1.6; p.fell = true; }
+    p.vx = 0; p.vy = 0; syncPts(p); return true;
+  }
   if (S.ph === 'fly') {
     S.vy += 1500 * dt; p.x += S.vx * dt; p.y = Math.min(GROUND, p.y + S.vy * dt);
     p.a += (S.dir * 1.35 - p.a) * Math.min(1, dt * 9);   // laid out flat, head first at the wall
@@ -8779,9 +8928,9 @@ function stepWallSplat(p, dt) {
   }
   p.vx = 0; p.vy = 0; p.grounded = S.ph === 'peel'; syncPts(p); return true;
 }
-{ const _pv = posterVictim; posterVictim = function (v, dunker) { _pv(v, dunker); if (!v.iceShatter && !attract && !RM) startWallSplat(v, dunker); }; }
+{ const _pv = posterVictim; posterVictim = function (v, dunker) { const f0 = v.facing; _pv(v, dunker); v.facing0 = f0; if (!v.iceShatter && !attract && !RM) startWallSplat(v, dunker); else v.facing = f0; v.facing0 = 0; }; }
 { const _dp = drawPlayer; drawPlayer = function (p) {
-    const S = p.wsplat; if (!S || S.ph === 'fly' || S.ph === 'peel') { _dp(p); return; }
+    const S = p.wsplat; if (!S || !(S.ph === 'stuck' || S.ph === 'slide') || !S.blobs) { _dp(p); return; }
     const k = S.k || 0.5;
     ctx.save(); ctx.globalAlpha = 0.85; ctx.fillStyle = teams[p.team].color;   // the stain on the wall, bigger the harder they hit
     for (const b of S.blobs) { const bx = S.wx - S.dir * 3, by = S.sy + Math.sin(b.an) * b.r * 0.9; ctx.beginPath(); ctx.ellipse(bx, by, 4 + 6 * k, 6 + b.r * 0.25, 0, 0, 7); ctx.fill(); if (b.d) { ctx.fillRect(bx - 2, by, 4, b.d + Math.min(60, (S.ph === 'slide' ? 40 : S.t * 30))); } }
@@ -9057,7 +9206,8 @@ function drawReplaySpot() {
 }
 function drawSpeedGhosts() {
   // fast players (dunks, big jumps, sprints) leave two fading afterimages, like a highlight reel
-  if (lite || replay || attract || rec.length < 8 || !(state === 'play' || state === 'scored')) return;
+  return;   // off: the trailing frames read as a laggy shadow, not speed
+  // eslint-disable-next-line no-unreachable
   const n = rec.length, a = rec[n - 1], b = rec[n - 4], prev = ctx.globalAlpha;
   if (!a || !b) return;
   players.forEach((p, i) => {
@@ -9081,19 +9231,23 @@ function drawGhosts() {
   ctx.globalAlpha = prev;
 }
 function drawTracer() {
-  // the ball's flight path, drawn in gold as the replay plays
-  const r = replay, end = Math.min(rec.length - 1, Math.floor(r.pos));
-  let st = r.i0; for (let i = r.i0; i <= end; i++) if (rec[i].ball.holder) st = i + 1;   // only the last flight, from the release
+  // the ball's flight path in gold as the replay plays: just the shot or the lob, never the ball rattling around after a dunk
+  const r = replay, end = Math.min(rec.length - 1, Math.floor(r.pos)); if (end < r.i0) return;
+  const segs = []; let s0 = -1;
+  for (let i = r.i0; i <= end; i++) { const b = rec[i].ball; if (b.holder) { if (s0 >= 0) segs.push([s0, i - 1]); s0 = -1; } else if (s0 < 0) s0 = i; }
+  if (s0 >= 0) segs.push([s0, end]);
+  let seg = null; for (let k = segs.length - 1; k >= 0; k--) { const b = rec[segs[k][0]].ball; if (!b.dunk && !(b.slamUntil > (rec[segs[k][0]].time || 0))) { seg = segs[k]; break; } }
+  if (!seg) return;
+  const rimY = Math.min(...hoops.map(h => h.rimY)), pts = []; let above = false;
+  for (let i = seg[0]; i <= seg[1]; i++) { const b = rec[i].ball; if (b.y < rimY - 10) above = true; if (above && b.y > rimY + 34 && b.vy > 0) break; pts.push(b); }
+  if (pts.length < 4) return;
   ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  for (const [w, col] of [[9, 'rgba(255,200,61,.22)'], [3, 'rgba(255,224,130,.95)']]) {
-    ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); let on = false;
-    for (let i = st; i <= end; i++) {
-      const b = rec[i].ball;
-      if (b.holder) { on = false; continue; }
-      if (!on) { ctx.moveTo(b.x, b.y); on = true; } else ctx.lineTo(b.x, b.y);
-    }
-    ctx.stroke();
-  }
+  const path = () => { ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); for (let i = 1; i < pts.length - 1; i++) { const mx = (pts[i].x + pts[i + 1].x) / 2, my = (pts[i].y + pts[i + 1].y) / 2; ctx.quadraticCurveTo(pts[i].x, pts[i].y, mx, my); } const L = pts[pts.length - 1]; ctx.lineTo(L.x, L.y); };
+  const g = ctx.createLinearGradient(pts[0].x, pts[0].y, pts[pts.length - 1].x, pts[pts.length - 1].y); g.addColorStop(0, 'rgba(255,200,61,0)'); g.addColorStop(0.25, 'rgba(255,200,61,.55)'); g.addColorStop(1, 'rgba(255,236,160,1)');
+  ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = 'rgba(255,190,60,.16)'; ctx.lineWidth = 14; path(); ctx.stroke();
+  ctx.globalCompositeOperation = 'source-over'; ctx.strokeStyle = g; ctx.lineWidth = 3.5; ctx.setLineDash([]); path(); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1.2; ctx.setLineDash([2, 9]); path(); ctx.stroke(); ctx.setLineDash([]);
+  const L = pts[pts.length - 1], gl = ctx.createRadialGradient(L.x, L.y, 0, L.x, L.y, 18); gl.addColorStop(0, 'rgba(255,240,180,.9)'); gl.addColorStop(1, 'rgba(255,200,61,0)'); ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(L.x, L.y, 18, 0, 7); ctx.fill();
   ctx.restore();
 }
 function drawReplayUI() {
@@ -9167,7 +9321,7 @@ function draw() {
   ctx.setTransform(scale * z, 0, 0, scale * z, OXP + scale * (W / 2 - ccx * z + sx), scale * (H / 2 - ccy * z + sy));
   if (OXP > 0) { ctx.save(); drawWideSides(ccx); ctx.restore(); }
   const restore = state === 'replay' && replay && rec.length ? applySnap(replayFrame()) : null;
-  ctx.save(); ctx.translate((ccx - W / 2) * 0.28, 0); drawBackground(); ctx.restore(); try { drawAmbient(); } catch (e) {} drawLights(); drawFloor(); drawFloorFx(); if (splats.length) drawSplats(); if (tutorial() && !restore) drawTutorialWorld(); if (!restore && !attract) drawLandingSpots();
+  ctx.save(); ctx.translate((ccx - W / 2) * 0.28, 0); drawBackground(); ctx.restore(); try { drawAmbient(); } catch (e) {} drawLights(); drawFloor(); drawFloorFx(); if (splats.length) drawSplats(); if (peels.length) drawPeels(); if (tutorial() && !restore) drawTutorialWorld(); if (!restore && !attract) drawLandingSpots();
   if (restore) drawReplaySpot();   // no afterimage ghosts trailing the scorer: clean motion only
   if (court.gloss && !lite) {
     // mirror the players and ball in a glossy floor
@@ -9322,7 +9476,7 @@ function frame(now) {
   { const sk = !(tutorial() && !attract && !paused && $('panel').hidden && state !== 'replay' && tut && !TUT[tut.step].final), bk = sk || !tut || tut.step === 0; if ($('bSkip').hidden !== sk) $('bSkip').hidden = sk; if ($('bBack').hidden !== bk) $('bBack').hidden = bk; if (tutorial() && isTouch) { const ph = tutCast() !== 'team'; if ($('pL').hidden !== ph) $('pL').hidden = ph; } }
   pollPads();
   if (netGuest()) { last = now; netGuestFrame(now); draw(); if (pregame) drawPregame(); if (havocCard) drawHavoc(0); syncHypeBtn(); drawHypeScreen(0.016); netPingTick(now); drawPing(); requestAnimationFrame(frame); return; }
-  el = Math.min(0.05, (now - last) / 1000) * (state === 'replay' ? 1 : rules().turbo ? 1.2 : rules().slow ? 0.8 : 1); last = now;
+  el = Math.min(0.05, (now - last) / 1000) * (state === 'replay' ? 1 : (rules().turbo ? 1.0 : rules().slow ? 0.65 : GAME_SPEED)); last = now;
   frameExtras(el);
   // auto quality: if it's been chugging for a few seconds in play, drop to FX Lite (once per session)
   if (!paused && !document.hidden && state === 'play' && el > 0 && el < 0.2) {   // dynamic resolution: drop pixels when frames run slow, win them back when smooth
@@ -9426,7 +9580,7 @@ const solo = () => teamSize === 1 && !attract && (mode === 1 || mode === 2);   /
 let pstats = { shots: 0, greens: 0, makes: 0, dunks: 0 };
 let autoPlay = false, autoGames = 0, autoOnce = false;
 function startGame(m, target = 21, tour = false) {
-  pregame = null;
+  pregame = null; if (tour !== 'auto') matchCoins0 = coinsOf();
   if (tour !== 'online' && net) netClose();
   autoPlay = tour === 'auto'; autoOnce = false; document.body.classList.toggle('auto', autoPlay);
   if (tour !== 'daily') daily = null; if (tour !== 'contest') contest = null; contestOpen = false; reel = null;
@@ -9546,7 +9700,7 @@ const PGUIDE = { ROCKET: ['Rocket', 'Your team jumps way higher.', 1], GLUE: ['G
   DOUBLE: ['Double', 'Your next basket gets +2.', 1], SNIPER: ['Sniper', 'A bigger green window on your shots.', 1], HEAVY: ['Heavy', 'The other team can barely get off the ground.', 0], SPEED: ['Speed', 'Your hops go way farther.', 1],
   BOOM: ['Boom', 'Blasts the other team across the court.', 0], JETPACK: ['Jetpack', 'Press jump again in the air for a second jump.', 1], LIGHTNING: ['Lightning', 'Zaps the other team flat on the floor.', 0],
   TORNADO: ['Tornado', 'A gust blows everything toward your hoop.', 1], SHIELD: ['Shield', 'Blocks the next nasty power-up the other team grabs.', 1], GHOST: ['Ghost', 'Nobody can steal the ball from you.', 1],
-  BANANA: ['Banana', 'The other team slips and slides around.', 0], BIGRIM: ['Big Rim', 'The hoop you shoot at gets wider.', 1], CLOUD: ['Hoop Shield', 'A steel lid locks over your own hoop. Nothing goes in, not even dunks, until it wears off.', 1],
+  BANANA: ['Banana', 'Peels drop all over the court. The other team slips on them, falls flat and drops the ball.', 0], BIGRIM: ['Big Rim', 'The hoop you shoot at gets wider.', 1], CLOUD: ['Hoop Shield', 'A steel lid locks over your own hoop. Nothing goes in, not even dunks, until it wears off.', 1],
   SWAP: ['Swap', 'The ball jumps straight into your hands.', 0], SPRING: ['Spring', 'Your team bounces off the floor when they land.', 1] };
 function powerPNG(id, c, px = 72) {
   const cv2 = document.createElement('canvas'); cv2.width = cv2.height = px; const o = ctx; ctx = cv2.getContext('2d');
@@ -10028,6 +10182,16 @@ function introCall() {
   const intro = tourney ? `${TOURNEY[Math.min(TLAST(), tourney.round)].label}. ` : daily ? 'Daily challenge! ' : '';
   say(`${intro}Welcome to ${niceName(court.name)}! Tonight! The ${niceName(teams[0].name)}! Versus the ${niceName(teams[1].name)}! Let's get it on!`, true);
 }
+const fpsM = { el: null, n: 0, t0: 0, raf: 0 };
+function fpsSync() {   // the optional FPS counter (Settings → Show FPS)
+  if (!SV.fps) { if (fpsM.el) fpsM.el.remove(); fpsM.el = null; cancelAnimationFrame(fpsM.raf); return; }
+  if (!fpsM.el) { fpsM.el = document.createElement('div'); fpsM.el.id = 'fpsBox'; fpsM.el.setAttribute('aria-hidden', 'true'); fpsM.el.dataset.keep = ''; document.body.appendChild(fpsM.el); fpsM.t0 = performance.now(); fpsM.n = 0; }
+  cancelAnimationFrame(fpsM.raf);
+  const tick = now => { fpsM.n++; const dt = now - fpsM.t0; if (dt >= 500) { const f = Math.round(fpsM.n * 1000 / dt); fpsM.el.textContent = f + ' FPS'; fpsM.el.style.color = f >= 55 ? '#5dff7a' : f >= 40 ? '#ffd34d' : '#ff6a5e'; fpsM.n = 0; fpsM.t0 = now; } if (fpsM.el) fpsM.raf = requestAnimationFrame(tick); };
+  fpsM.raf = requestAnimationFrame(tick);
+}
+addCSS('<style>html body #fpsBox{position:fixed;left:8px;bottom:8px;z-index:2147483100;pointer-events:none;padding:3px 8px;border-radius:6px;background:rgba(12,8,19,.72);font:700 12px/1.2 ui-monospace,Menlo,monospace;letter-spacing:.02em}</style>');
+setTimeout(() => { try { fpsSync(); } catch (e) {} }, 0);
 function syncReplays() { const b = $('pReplays'); if (b) b.setAttribute('aria-checked', String(SV.replays !== false)); document.querySelectorAll('[data-sw="replays"]').forEach(x => x.setAttribute('aria-checked', String(SV.replays !== false))); }
 $('pReplays').addEventListener('click', () => { SV.replays = SV.replays === false; persist(); syncReplays(); });
 setTimeout(syncReplays, 0);
@@ -10088,9 +10252,9 @@ addEventListener('keydown', e => {   // while the level-up screen is up, keys go
   if (['Enter', 'Space', 'Escape', 'NumpadEnter'].includes(e.code)) { const b = el.querySelector('.ucont'); if (b) b.click(); }
 }, true);
 function showUnlocks(L) {
-  const it = unlocksAt(L); if (!it.length) return false; let el = $('unlockFx'); if (!el) { el = document.createElement('div'); el.id = 'unlockFx'; el.setAttribute('role', 'status'); el.dataset.keep = ''; document.body.appendChild(el); }
+  const it = unlocksAt(L); let el = $('unlockFx'); if (!el) { el = document.createElement('div'); el.id = 'unlockFx'; el.setAttribute('role', 'status'); el.dataset.keep = ''; document.body.appendChild(el); }
   const [rn, rc] = RARITY(L);
-  el.innerHTML = `<div class="uh">Level ${L} unlocked</div><div class="ur">${it.map(([n, k, st, ic], i) => `<div class="ui" style="--rc:${rc};animation-delay:${0.15 + i * 0.12}s"><div class="pv" style="${st}">${ic}</div><b>${String(n).replace(/[<>&]/g, '')}</b><small>${k} · ${rn}</small></div>`).join('')}</div>`;
+  el.innerHTML = `<div class="ulv"><span>Level</span><b>${L}</b></div><div class="uh">${it.length ? 'New gear unlocked' : 'Level up!'}</div><div class="ucoin">${COIN_SVG}<b>+${levelCoins(L).toLocaleString()}</b> coins</div><div class="ur">${it.map(([n, k, st, ic], i) => `<div class="ui" style="--rc:${rc};animation-delay:${0.15 + i * 0.12}s"><div class="pv" style="${st}">${ic}</div><b>${String(n).replace(/[<>&]/g, '')}</b><small>${k} · ${rn}</small></div>`).join('')}</div>`;
   el.insertAdjacentHTML('beforeend', '<button type="button" class="btn red ucont">Continue</button><div class="uhint">Enter or tap to continue</div>');
   el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', `Level ${L} unlocked`);
   const back = document.activeElement;
@@ -10130,7 +10294,7 @@ function homeX() {   // the home screen, rebuilt: a top bar, a big Play now tile
   const ball = '<svg class="hx-ball" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/><path d="M4 50h92M50 4v92M17 17c20 16 20 50 0 66M83 17c-20 16-20 50 0 66"/></svg>';
   const ic = { tour: '<path d="M7 4h10v4a5 5 0 0 1-10 0zM5 5H3v2a3 3 0 0 0 3 3M19 5h2v2a3 3 0 0 1-3 3M12 13v4M8 20h8"/>', multi: '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5M15 15c3 0 6 1.5 6 4"/>', prac: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>' };
   const x = document.createElement('div'); x.id = 'hx'; x.dataset.keep = '';
-  x.innerHTML = `<header class="hx-top"><div class="hx-logo">Hoop <span>Havoc</span></div>
+  x.innerHTML = `<header class="hx-top"><div class="hx-logo">Hoop <span>Havoc</span></div><span class="hx-ver"></span>
     <nav class="hx-nav" aria-label="Home"><button type="button" class="on" data-x="play">Play</button><button type="button" data-x="locker">Locker</button><button type="button" data-x="shop">Shop</button><button type="button" data-x="career">Career</button><button type="button" data-x="lb">Leaderboard</button><button type="button" data-x="settings">Settings</button></nav>
     <div class="hx-me"></div></header>
     <div class="hx-main"><section class="hx-left">
@@ -10139,16 +10303,17 @@ function homeX() {   // the home screen, rebuilt: a top bar, a big Play now tile
         <button type="button" class="hx-tile" data-x="tour"><svg viewBox="0 0 24 24" style="stroke:#ffc53d" aria-hidden="true">${ic.tour}</svg><b>Tournament</b><small id="hxTour"></small></button>
         <button type="button" class="hx-tile" data-x="multi"><svg viewBox="0 0 24 24" style="stroke:#7fd4ff" aria-hidden="true">${ic.multi}</svg><b>Multiplayer</b><small>Same device or online</small></button>
         <button type="button" class="hx-tile" data-x="prac"><svg viewBox="0 0 24 24" style="stroke:#5dff7a" aria-hidden="true">${ic.prac}</svg><b>Practice</b><small>Work on your greens</small></button>
+        <button type="button" class="hx-tile" data-x="modes"><svg viewBox="0 0 24 24" style="stroke:#ff8fcf" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg><b>More modes</b><small>Party modes and contests</small></button>
       </div>
-      <div class="hx-row"><span class="hx-setup"></span><button type="button" data-x="modes">More modes</button><button type="button" data-x="court">Court</button><button type="button" data-x="rules">Rules</button><button type="button" data-x="how">How to play</button><button type="button" data-x="trophies">Trophies</button><span class="hx-ver"></span></div>
     </section>
     <aside class="hx-right">
       <div class="hx-card"><div class="hx-ch"><b id="hxLvl">Level 1</b><small id="hxXp"></small></div><div class="hx-bar"><i id="hxBarI"></i></div></div>
+      <div class="hx-card hx-next"><div class="hx-ch"><b>Next match</b></div><div class="hx-row"><span class="hx-setup"></span><button type="button" data-x="court">Court</button><button type="button" data-x="rules">Rules</button></div></div>
       <div class="hx-card hx-lbc"><div class="hx-ch"><b>Leaderboard</b><button type="button" class="hx-link" data-x="lb">See all</button></div><ol class="hx-lb" id="hxLb"><li class="hx-lbm">Loading…</li></ol></div>
     </aside></div>`;
   menu.appendChild(x);
   { const me = x.querySelector('.hx-me'); const cp = $('coinPill'), ac = $('bAcct'); if (cp) me.appendChild(cp); if (ac) me.appendChild(ac); }
-  { const st = $('bSetup'), v = $('bVer'), sl = x.querySelector('.hx-setup'), vs = x.querySelector('.hx-ver'); if (st) x.querySelector('.hx-hero').after(st); if (v) vs.appendChild(v); if (sl) sl.remove(); }
+  { const st = $('bSetup'), v = $('bVer'), sl = x.querySelector('.hx-setup'), vs = x.querySelector('.hx-ver'); if (st && sl) sl.replaceWith(st); else if (st) x.querySelector('.hx-hero').after(st); if (v) vs.appendChild(v); }
   const PAGES = ['locker', 'shop', 'career', 'lb', 'settings'];
   const setNav = k => x.querySelectorAll('.hx-nav [data-x]').forEach(b => { const on = b.dataset.x === k; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false'); });
   const go = k => { tone(700, 0.04, 'triangle', 0.025); const click = id => { const b = $(id); if (b) b.click(); };
@@ -10198,7 +10363,7 @@ html body #menu .menu-in,html body #menu .slab,html body #menu .howto,html body 
 @keyframes hxSpin{to{transform:rotate(360deg)}}
 #hx #bSetup{position:absolute;left:calc(var(--u)*22);top:calc(var(--u)*14);margin:0;background:rgba(0,0,0,.25);border-color:rgba(255,255,255,.35);color:#fff;z-index:1}
 .hx-left{position:relative}
-.hx-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:calc(var(--u)*10)}
+.hx-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:calc(var(--u)*10)}
 .hx-tile{display:flex;flex-direction:column;align-items:flex-start;gap:calc(var(--u)*4);padding:calc(var(--u)*12) calc(var(--u)*14);border-radius:calc(var(--u)*12);border:1px solid rgba(255,240,207,.14);background:rgba(37,29,51,.92);color:var(--cream,#fff0cf);cursor:pointer;text-align:left;transition:transform .1s,border-color .1s}
 .hx-tile:hover{transform:translateY(calc(var(--u)*-2));border-color:rgba(255,240,207,.4)}
 .hx-tile svg{width:calc(var(--u)*24);height:calc(var(--u)*24);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -10208,6 +10373,8 @@ html body #menu .menu-in,html body #menu .slab,html body #menu .howto,html body 
 .hx-row button{border:1px solid rgba(255,240,207,.16);background:rgba(37,29,51,.85);color:rgba(255,240,207,.85);font:600 calc(var(--u)*12)/1 var(--text);padding:calc(var(--u)*7) calc(var(--u)*11);border-radius:99px;cursor:pointer}
 .hx-row button:hover{color:#fff;border-color:rgba(255,240,207,.4)}
 .hx-ver .verbtn{position:static!important;margin:0!important}
+.hx-ver{display:flex;align-items:center}.hx-ver .verbtn{font-size:calc(var(--u)*11)!important;padding:calc(var(--u)*4) calc(var(--u)*9)!important;opacity:.85}
+.hx-next .hx-row #bSetup{position:static!important;margin:0!important;transform:none!important}
 .hx-right{display:flex;flex-direction:column;gap:calc(var(--u)*12);min-width:0}
 .hx-card{border-radius:calc(var(--u)*12);border:1px solid rgba(255,240,207,.14);background:rgba(29,23,41,.92);padding:calc(var(--u)*14) calc(var(--u)*16);display:flex;flex-direction:column;gap:calc(var(--u)*9)}
 .hx-ch{display:flex;justify-content:space-between;align-items:baseline;gap:calc(var(--u)*8)}
@@ -10266,9 +10433,13 @@ html body .cc-team{border-width:calc(var(--u,1px)*2)!important;box-shadow:0 calc
 function lockerDot() { const b = $('bLocker'); if (!b) return; const on = SV.garSeenL !== undefined && lvlInfo().L > SV.garSeenL && unlocksBetween(SV.garSeenL, lvlInfo().L); b.classList.toggle('newdot', !!on); }
 function unlocksBetween(a, b) { for (let l = a + 1; l <= b; l++) if (unlocksAt(l).length) return true; return false; }
 setTimeout(() => { try { if (SV.garSeenL === undefined) { SV.garSeenL = lvlInfo().L; persist(); } lockerDot(); } catch (e) {} }, 300);
+const levelCoins = L => Math.round((80 + 15 * L) / 5) * 5;   // level 10: 230, level 30: 530
+var matchCoins0 = null;
+function coinCount(el, from, to, fmt, dur = 1100) { if (!el) return; const t0 = performance.now(); const f = now => { const k = Math.min(1, (now - t0) / dur), e = 1 - (1 - k) ** 3; el.innerHTML = fmt(Math.round(from + (to - from) * e)); if (k < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); }
 function gainXP(n) {
   if (autoPlay) return; n = Math.round(n * 1.125);   // 1.5x the old rate
-  const b = lvlInfo().L; grandL(); SV.xp += n; SV.coins = coinsOf() + Math.max(1, Math.round(n * 0.6)); const a = lvlInfo().L; if (a > b) SV.coins += 100 * (a - b); persist();   // each level up: +100 coins try { lockerDot(); syncCoins(); } catch (e) {}
+  const b = lvlInfo().L; grandL(); SV.xp += n; SV.coins = coinsOf() + Math.max(1, Math.round(n * 0.6 * 1.2)); const a = lvlInfo().L; for (let L = b + 1; L <= a; L++) SV.coins += levelCoins(L); persist();   // coins for playing (1.2x), and a level-up bonus that grows with the level
+  try { lockerDot(); syncCoins(); } catch (e) {}
   if (a >= 10) unlock('lvl10'); if (a >= 25) unlock('lvl25'); if (a >= 50) unlock('lvl50');
   if (a > b) { const mid = !attract && $('over').hidden && $('menu').hidden && (state === 'play' || state === 'intro' || state === 'scored');
     if (mid) { toast(`Level ${a}!`, 'New gear unlocked. See it after the game.'); pendUnlock = Math.max(pendUnlock || 0, a); } else if (!$('over').hidden || !showUnlocks(a)) toast(`Level ${a}!`, 'Unlocked: ' + rewardsAt(a).join(', ') + '.'); if (a >= 5) unlock('lvl5'); }
@@ -11028,9 +11199,9 @@ function ballRoll() {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const ballSvg = '<svg viewBox="0 0 100 100"><defs><radialGradient id="rbG" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#ffb070"/><stop offset=".45" stop-color="#ef7a2c"/><stop offset="1" stop-color="#a8460f"/></radialGradient></defs><circle cx="50" cy="50" r="47" fill="url(#rbG)" stroke="#1b1226" stroke-width="4"/><g fill="none" stroke="#1b1226" stroke-width="3.2" stroke-linecap="round"><path d="M3 50h94M50 3v94"/><path d="M17 15c16 13 16 57 0 70M83 15c-16 13-16 57 0 70"/></g></svg>';
   const cov = document.createElement('div'); cov.id = 'hhRoll'; cov.setAttribute('aria-hidden', 'true');
-  cov.innerHTML = `<div class="rc"><div class="rl">Hoop <span>Havoc</span></div><i class="re"></i></div>${[0, 1, 2].map(k => `<div class="rt" style="opacity:${0.28 - k * 0.08}">${ballSvg}</div>`).join('')}<div class="rs"></div><div class="rb"><div class="rsp">${ballSvg}<i class="rsh"></i></div></div>`;
+  cov.innerHTML = `<div class="rc"><div class="rl">Hoop <span>Havoc</span></div><i class="re"></i></div><i class="rstreak"></i><div class="rs"></div><div class="rb"><div class="rsp">${ballSvg}<i class="rsh"></i></div></div>`;
   document.body.appendChild(cov);
-  const rc = cov.querySelector('.rc'), rb = cov.querySelector('.rb'), rsp = cov.querySelector('.rsp'), rsh = cov.querySelector('.rs'), re = cov.querySelector('.re'), rts = [...cov.querySelectorAll('.rt')];
+  const rc = cov.querySelector('.rc'), rb = cov.querySelector('.rb'), rsp = cov.querySelector('.rsp'), rsh = cov.querySelector('.rs'), re = cov.querySelector('.re'), rts = [], streak = cov.querySelector('.rstreak'); let lastCx = null;
   if (reduce) { cov.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300 }).onfinish = () => { cov.remove(); rollBusy = false; }; return; }
   const D = 900, hold = 160, t0 = performance.now(), hist = []; let lastHit = -1;
   const puff = (x, y, B) => { for (let k = 0; k < 6; k++) { const d = document.createElement('i'); d.className = 'rd'; const sz = B * (0.06 + Math.random() * 0.06); d.style.cssText = `left:${x}px;top:${y}px;width:${sz}px;height:${sz}px`; cov.appendChild(d); d.animate([{ transform: 'translate(-50%,-50%) scale(.4)', opacity: 0.7 }, { transform: `translate(${-50 - (60 + Math.random() * 120)}%, ${-50 - Math.random() * 160}%) scale(1.6)`, opacity: 0 }], { duration: 520, easing: 'cubic-bezier(.2,.7,.3,1)' }).onfinish = () => d.remove(); } };
@@ -11042,6 +11213,10 @@ function ballRoll() {
     rb.style.width = rb.style.height = B + 'px'; rb.style.transform = `translate(${cx - B / 2}px, ${groundY - B - bounce}px)`;
     rsp.style.transform = `scale(${1 + near * 0.12}, ${1 - near * 0.14}) rotate(${rot}deg)`; rsp.style.transformOrigin = '50% 100%';
     hist.unshift([cx, bounce, rot]); if (hist.length > 12) hist.pop();
+    const vel = lastCx === null ? 0 : Math.max(0, cx - lastCx); lastCx = cx; const sl = Math.min(B * 1.6, vel * 9);
+    streak.style.cssText = `left:${cx - sl}px;top:${groundY - B * 0.5 - bounce - B * 0.22}px;width:${sl}px;height:${B * 0.44}px;opacity:${Math.min(0.55, vel / 40)}`;
+    rsp.style.transform = `scale(${1 + near * 0.12 + Math.min(0.08, vel / 600)}, ${1 - near * 0.14 - Math.min(0.06, vel / 800)}) rotate(${rot}deg)`;
+    rc.querySelector('.rl').style.opacity = String(clamp(1 - (cx - vw * 0.3) / (vw * 0.3), 0, 1));
     rts.forEach((el, k) => { const h = hist[Math.min(hist.length - 1, 3 + k * 3)]; el.style.width = el.style.height = B + 'px'; el.style.transform = `translate(${h[0] - B / 2}px, ${groundY - B - h[1]}px) rotate(${h[2]}deg)`; });
     rsh.style.width = B * 0.85 + 'px'; rsh.style.top = groundY - 8 + 'px'; rsh.style.transform = `translateX(${cx - B * 0.425}px) scale(${1 - bounce / (B * 0.4)})`; rsh.style.opacity = String(0.9 - bounce / B);
     const edge = Math.max(0, cx); rc.style.clipPath = `inset(0 0 0 ${edge}px)`; re.style.left = edge + 'px';
@@ -11050,6 +11225,7 @@ function ballRoll() {
   requestAnimationFrame(step);
   setTimeout(() => { if (document.contains(cov)) { cov.remove(); rollBusy = false; } }, 3000);   // never leave the cover up
 }
+addCSS('<style>html body #hhRoll .rstreak{position:absolute;border-radius:999px;background:linear-gradient(90deg,rgba(255,138,61,0),rgba(255,170,100,.55));filter:blur(6px)}</style>');
 addCSS('<style>#hhRoll{position:fixed;inset:0;z-index:2147483000;pointer-events:none;overflow:hidden}#hhRoll .rc{position:absolute;inset:0;background:radial-gradient(120% 90% at 50% 55%,#2a1d3d,#120b1b 70%)}#hhRoll .rc::after{content:"";position:absolute;left:0;right:0;top:62%;height:3px;background:rgba(255,240,207,.1)}#hhRoll .rl{position:absolute;left:50%;top:34%;transform:translate(-50%,-50%);font:clamp(28px,7vw,84px)/1 var(--hype,serif);color:#fff0cf;text-shadow:0 4px 0 #1b1226;white-space:nowrap;letter-spacing:.01em}#hhRoll .rl span{color:#ff4b3e;text-shadow:0 4px 0 #6e1410}#hhRoll .re{position:absolute;top:0;bottom:0;width:60px;margin-left:-60px;background:linear-gradient(90deg,rgba(255,138,61,0),rgba(255,138,61,.35));pointer-events:none}#hhRoll .rb,#hhRoll .rt{position:absolute;left:0;top:0;will-change:transform}#hhRoll .rsp{width:100%;height:100%;position:relative;filter:drop-shadow(0 8px 12px rgba(0,0,0,.45))}#hhRoll svg{width:100%;height:100%;display:block}#hhRoll .rt{filter:blur(2px)}#hhRoll .rs{position:absolute;left:0;height:16px;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.5),rgba(0,0,0,0))}#hhRoll .rd{position:absolute;border-radius:50%;background:#d8c6a8;transform:translate(-50%,-50%)}</style>');
 { const _tm2 = toMenu; toMenu = function () { const r = _tm2.apply(this, arguments); try { ballRoll(); } catch (e) {} return r; }; }
 { const _af = afterGame; afterGame = function (w) {
@@ -11093,7 +11269,7 @@ const TOUR = [
   { el: '.hx-hero', t: 'Play now', d: 'One tap starts a quick match against the CPU, using your match setup.' },
   { el: '#bSetup', t: 'Match setup', d: 'Choose 1v1 or 2v2, and how good the CPU is: Rookie, Pro, Legend, or Auto, which gets tougher as you win.' },
   { el: '.hx-tiles', t: 'Tournament, Multiplayer, Practice', d: 'Climb a six-round cup, play a friend on this device or online with a 4-letter code, or practise your greens.' },
-  { el: '.hx-row', t: 'More to play with', d: 'More modes (party modes, contests, the Gauntlet), Court to pick your courts, Rules for house rules like big heads, and How to play.' },
+  { el: '.hx-next', t: 'Next match', d: 'Team size and CPU level, Court to pick your courts, and Rules for house rules like big heads. How to play lives in Settings.' },
   { el: '.hx-nav [data-x="locker"]', t: 'Locker', d: 'Everything you own: shot meters, colours, jerseys, sneakers, headbands, trails and score effects.' },
   { el: '.gtabs', open: 'locker', t: 'Wear your gear', d: 'Pick a category, then tap anything to wear it. Hover to try it on first. Want more? Tap Get more in the Shop.' },
   { el: '.hx-nav [data-x="shop"]', t: 'Shop', d: 'Spend your coins on new gear, sorted by rarity and price.' },
@@ -11256,9 +11432,9 @@ function openCourts() {
   setTimeout(next, 60);
 }
 const RULE_GROUPS = [['Scoring', ['by2', 'quick', 'mercy', 'golden']], ['Speed and gravity', ['turbo', 'slow', 'lowg', 'highg']], ['Players and court', ['big', 'plain', 'samecourt']], ['Power-ups', ['nopow', 'frenzy']], ['Havoc rounds', ['allhavoc', 'nohavoc']]];
-const RULES = [['big', 'Big Heads', 'Everyone plays as a bobblehead.'], ['lowg', 'Low Gravity', 'Floaty jumps on every court.'], ['turbo', 'Turbo', 'The whole game runs 20% faster.'],
+const RULES = [['big', 'Big Heads', 'Everyone plays as a bobblehead.'], ['lowg', 'Low Gravity', 'Floaty jumps on every court.'], ['turbo', 'Turbo', 'The old full speed: 25% faster than normal.'],
   ['by2', 'Win By 2', 'You must lead by two to win. Shown on the scoreboard all game.'], ['nopow', 'No Power-Ups', 'Just basketball.'], ['frenzy', 'Power-Up Frenzy', 'Power-ups show up about three times as often.'],
-  ['slow', 'Slow Motion', 'The whole game runs 20% slower.'], ['highg', 'Heavy Gravity', 'Short, snappy jumps.'], ['allhavoc', 'Havoc Every Point', 'A Havoc round on every point.'], ['nohavoc', 'No Havoc Rounds', 'Never get a Havoc round.'],
+  ['slow', 'Slow Motion', 'Even slower than normal: the whole game runs at 65%.'], ['highg', 'Heavy Gravity', 'Short, snappy jumps.'], ['allhavoc', 'Havoc Every Point', 'A Havoc round on every point.'], ['nohavoc', 'No Havoc Rounds', 'Never get a Havoc round.'],
   ['quick', 'Quick Game', 'First to 11 instead of 21. Perfect for a short break.'], ['mercy', 'Mercy Rule', 'Go up by 14 and the game is yours.'], ['samecourt', 'One Court', 'The whole game stays on the first court.'],
   ['plain', 'Plain Points', 'Normal ball, normal players, normal hoops every point.'], ['golden', 'Golden Every Point', 'Every point uses the golden ball, so every basket gets +2.']];
 const RULE_ICON = {"big": "<circle cx=\"12\" cy=\"9\" r=\"7\"/><path d=\"M10 16h4v6h-4z\"/>", "lowg": "<path d=\"M12 2a6 6 0 0 1 6 6c0 5-6 9-6 9s-6-4-6-9a6 6 0 0 1 6-6z\" opacity=\".35\"/><circle cx=\"12\" cy=\"8\" r=\"3\"/><path d=\"M11 18h2v4h-2z\"/>", "turbo": "<path d=\"M13 2 4 14h7l-1 8 9-12h-7z\"/>", "by2": "<path d=\"M5 18V6h2v12zm4 0v-2c4-3 6-5 6-7a2 2 0 0 0-4 0H9a4 4 0 0 1 8 0c0 3-2 5-5 7h5v2z\"/>", "nopow": "<circle cx=\"12\" cy=\"12\" r=\"9\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\"/><path d=\"M5.6 4.2l14.2 14.2-1.4 1.4L4.2 5.6z\"/>", "frenzy": "<path d=\"M12 2l2.4 5.6 6 .6-4.5 4 1.3 6-5.2-3.1-5.2 3.1 1.3-6-4.5-4 6-.6z\"/>", "slow": "<circle cx=\"12\" cy=\"13\" r=\"8\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\"/><path d=\"M11 8h2v6h-2zM9 2h6v2H9z\"/>", "highg": "<path d=\"M11 3h2v12l4-4 1.4 1.4L12 18.8l-6.4-6.4L7 11l4 4z\"/><path d=\"M4 20h16v2H4z\"/>", "allhavoc": "<path d=\"M12 2 2 20h20zm-1 6h2v6h-2zm0 8h2v2h-2z\"/>", "nohavoc": "<path d=\"M12 2 2 20h20z\" opacity=\".35\"/><path d=\"M4.2 3.4l16.4 16.4-1.4 1.4L2.8 4.8z\"/>", "quick": "<circle cx=\"12\" cy=\"13\" r=\"8\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\"/><path d=\"M12 13V8h-2v7h5v-2z\"/><path d=\"M9 2h6v2H9z\"/>", "mercy": "<path d=\"M12 21s-8-5-8-11a5 5 0 0 1 8-4 5 5 0 0 1 8 4c0 6-8 11-8 11z\"/>", "samecourt": "<path d=\"M3 5h18v14H3zm2 2v10h6V7zm8 0v10h6V7z\"/>", "plain": "<circle cx=\"12\" cy=\"12\" r=\"9\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\"/><path d=\"M3 12h18\" stroke=\"currentColor\" stroke-width=\"2\"/>", "golden": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 6l1.5 3.6 3.9.3-3 2.5.9 3.8L12 14.2l-3.3 2 .9-3.8-3-2.5 3.9-.3z\" fill=\"rgba(0,0,0,.35)\"/>"};
@@ -11466,6 +11642,7 @@ function openLocker0(tab) {
   } if (lockerTab === 'settings') {
     body = `<div class="h3">Help</div><div class="seg2" style="margin-bottom:12px"><button type="button" class="pick" id="lkTour">Take the site tour<small>A quick spotlight walk-through of the menu</small></button><button type="button" class="pick" id="lkTut">Play the tutorial<small>Learn every move</small></button><button type="button" class="pick" id="lkTrReset">Reset trophies<small>Start your trophy hunt over</small></button><button type="button" class="pick" id="lkPow">Power-up guide<small>What every power-up does</small></button></div>` + acctHTML() + '<div class="credit"><b>Hoop Havoc</b><span>A Morningfall Corp game</span><small>Beta v' + GAME_VERSION + '</small></div>' + `<div class="rlist" style="margin-bottom:12px"><button class="tog" type="button" role="switch" data-sw="replays" aria-checked="${SV.replays !== false}"><span>Instant replays<small>On: big plays and blocks get a slow-motion replay. Off: no replays during games (highlights still save).</small></span><i></i></button>
       <button class="tog" type="button" role="switch" data-sw="study" aria-checked="${!!SV.study}"><span>Study mix<small>A calmer crowd, softer sound effects and mellow music. Great with Auto Mode.</small></span><i></i></button>
+      <button class="tog" type="button" role="switch" data-sw="fps" aria-checked="${!!SV.fps}"><span>Show FPS<small>A small frames-per-second counter in the corner.</small></span><i></i></button>
       ${isTouch ? `<button class="tog" type="button" role="switch" data-sw="noVib" aria-checked="${!!SV.noVib}"><span>No vibration<small>Turn off the buzz on blocks and dunks.</small></span><i></i></button>` : ''}</div>
       ${isTouch ? `<div class="h3">Button size</div><div class="seg2">${['Small', 'Medium', 'Large'].map(n => `<button type="button" class="pick" data-bs="${n[0].toLowerCase()}" aria-pressed="${String((SV.btn || 'm') === n[0].toLowerCase())}">${n}</button>`).join('')}</div>` : ''}` + [['music', 'Music'], ['crowd', 'Crowd'], ['sfx', 'Sound Effects'], ['shake', 'Screen Shake']].map(([k, l]) => `<div class="vrow"><label for="v_${k}">${l}</label><input type="range" id="v_${k}" data-v="${k}" min="0" max="100" step="5" value="${Math.round(vol(k) * 100)}"><span>${Math.round(vol(k) * 100)}%</span></div>`).join('');
   } if (lockerTab === 'trophies') {
@@ -11490,7 +11667,7 @@ function openLocker0(tab) {
   P.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { SV.team.name = b.dataset.n; if (SV.rollTeams !== false && !SV.useMine) { SV.useMine = true; toast('Your team it is', 'You now always play as your team. Only the other team changes.'); } persist(); applyTeam(); openLocker(); });
   P.querySelectorAll('[data-sc]').forEach(b => b.onclick = () => { SV.team.c = +b.dataset.sc; if (SV.rollTeams !== false && !SV.useMine) { SV.useMine = true; toast('Your colours it is', 'You now always wear your jersey. Only the other team changes.'); } persist(); applyTeam(); openLocker(); });
   P.querySelectorAll('[data-v]').forEach(r => { r.addEventListener('keydown', e => e.stopPropagation()); r.addEventListener('input', () => { SV.vol = SV.vol || {}; SV.vol[r.dataset.v] = +r.value; persist(); applyVol(); r.nextElementSibling.textContent = r.value + '%'; }); r.addEventListener('change', () => { if (r.dataset.v === 'sfx') tone(660, 0.12, 'triangle', 0.06);  }); });
-  P.querySelectorAll('[data-sw]').forEach(b => b.onclick = () => { const k = b.dataset.sw; const on = k === 'rollTeams' || k === 'replays'; SV[k] = on ? SV[k] === false : !SV[k]; persist(); if (k === 'study') applyVol(); b.setAttribute('aria-checked', String(on ? SV[k] !== false : !!SV[k])); });
+  P.querySelectorAll('[data-sw]').forEach(b => b.onclick = () => { const k = b.dataset.sw; const on = k === 'rollTeams' || k === 'replays'; SV[k] = on ? SV[k] === false : !SV[k]; persist(); if (k === 'study') applyVol(); if (k === 'fps') fpsSync(); b.setAttribute('aria-checked', String(on ? SV[k] !== false : !!SV[k])); });
   P.querySelectorAll('[data-tr]').forEach(b => b.onclick = () => { SV.style = { ...(SV.style || {}), trail: b.dataset.tr }; persist(); openLocker('style'); });
   P.querySelectorAll('[data-hb]').forEach(b => b.onclick = () => { SV.style = { ...(SV.style || {}), band: +b.dataset.hb }; persist(); openLocker('style'); });
   const inp = $('nameIn');
@@ -11717,7 +11894,9 @@ function afterGame(w) {
     if (net && net.ready && hasCustomTeam()) { const b = Math.round(xp * 0.5); xp += b; parts.push(['Your own team', b]); }
     const sum = parts.reduce((a, p) => a + p[1], 0); if (xp - sum > 0) parts.push(['Bonus', xp - sum]);
     parts.forEach(p => p[1] = Math.round(p[1] * 1.125));
-    const x0 = SV.xp, c0 = coinsOf(); gainXP(xp); xpReveal(x0, SV.xp, parts); { const cg = coinsOf() - c0, el = $('coinGain'); if (el) { el.hidden = !(cg > 0); el.innerHTML = `${COIN_SVG}+${cg} coins`; } }
+    const x0 = SV.xp, c0 = coinsOf(); gainXP(xp); xpReveal(x0, SV.xp, parts); { const base = matchCoins0 != null ? Math.min(matchCoins0, c0) : c0, now = coinsOf(), cg = now - base, el = $('coinGain'); matchCoins0 = null;   // everything this match paid out, counted up, and the coin pill counts up to the same total
+      if (el) { el.hidden = !(cg > 0); el.innerHTML = `${COIN_SVG}+0 coins`; setTimeout(() => coinCount(el, 0, cg, v => `${COIN_SVG}+${v.toLocaleString()} coins`), 500); }
+      const pill = $('coinPill'); if (pill && cg > 0) setTimeout(() => coinCount(pill, base, now, v => `${COIN_SVG}<b>${v.toLocaleString()}</b>`), 500); else syncCoins(); }
   }
   say(tourney && tourney.round >= TOURNEY.length && w === 0 ? `The ${niceName(teams[0].name)} are champions!` : `And that's the ballgame! The ${niceName(teams[w].name)} win it, ${teams[w].score} to ${teams[1 - w].score}!`, true);
 }
@@ -11965,8 +12144,9 @@ function drawTrailRibbon() {   // a soft tapered streak behind the ball, like a 
   ctx.globalCompositeOperation = gc; ctx.restore();
 }
 { const db0 = drawBall; drawBall = function () { drawTrailRibbon(); return db0.apply(this, arguments); }; }
-const GAME_VERSION = 172;
+const GAME_VERSION = 173;
 const UPDATES = [
+  [173, 'Ragdolls, banana peels, a smashable shield', ['Get dunked on and you ragdoll: you fall the way you were facing, tumble, bounce and skid. Facing the wall, you still splat into it.', 'Normal game speed is now what Slow Motion used to be. Turbo is the old full speed, and Slow Motion is slower still.', 'Banana now drops peels all over the court. The other team slips on them, falls flat and coughs up the ball.', 'The Hoop Shield is a glowing force dome now. Dunk into it and it gets knocked clean off, but you are left seeing stars.', 'More stuns: a hard ball to the head is a BONK, and two players sprinting into each other go CLONK.', 'Lobs work again.', 'Coins: the coin count now ticks up after every match so it always matches what you earned, games pay 20% more coins, and level-ups pay more the higher you go.', 'A new level-up card with your level badge and the coins you got. The XP-to-next-level line after games is gone.', 'The shop has a live preview: watch a player shoot with the meter, trail or score effect you picked. Shop tiles got a fresh look too.', 'Splats: the jungle boulder (and every other squash) now leaves a proper splat on the floor.', 'A new beach wave: a big breaking wave with a foamy lip and spray.', 'Replays trace just the shot or lob in gold, so dunks no longer leave a yellow scribble.', 'The roll back to the home page is smoother, with a motion streak.', 'The home page has no bottom bar any more. More modes is a tile, Court and Rules sit in a Next match card, What\'s new is by the logo, and How to play is in Settings.', 'Settings has a Show FPS switch.', 'Every game now keeps at least 5 highlights, more in longer games.', 'A cleaner Havoc round card, and no more +1 a basket in Havoc rounds.', 'The loading screen now shows before the players appear. No more press any key to start now, and no more Pass and Oop text.', 'Running players no longer leave shadow copies behind them.']],
   [172, 'Online rooms for 4, wall splats', ['Online play now has rooms for up to 4 people. The host shares a code, everyone joins, and the host picks 2v2, 1v1 or a tournament and the points, then starts when ready.', 'In the room, pick your team and your team\'s kit colour and name. In 2v2 with two people on a team, each of you controls your own player.', 'Online tournaments: 2 to 4 players, each with their own team, play 1 on 1 through semis and a final. Whoever is not playing watches live.', 'Get dunked on and you fly into the stand behind the rim and splat. The faster the dunk, the harder you fly, the bigger the splat. Then you slide down and peel off.']],
   [171, 'Sharper statuses, bigger green finishers', ['Power-up and Ultimate plates now name what you have, like Freeze or Lightning, with a countdown in the corner.', 'On a green, the losing team senses it coming: the lights close in, they tremble and an exclamation mark pops over their heads.', 'Then it lands with a hit-stop, a camera punch-in and a spotlight on the losers.']],
   [170, 'Cleaner pages, real ragdolls', ['Locker only shows gear you own, with a Get more in the Shop button. Career is a new page with your team, Ultimate, skills, stats and trophies. Settings is just settings.',
@@ -12171,7 +12351,7 @@ const UPDATES = [
   [47, 'Polish Drop', ['Custom title cards for every court, better blocks, behind-the-back passes, real power-up icons and ice blocks.']],
   [46, 'New Look', ['A full UI revamp, court celebrations, and baskets that always count.']],
 ];
-const UPD_DATES = {172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
+const UPD_DATES = {173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
 const updDate = v => { if (UPD_DATES[v]) return UPD_DATES[v]; if (v < 63) return ''; for (let x = v + 1; x <= GAME_VERSION; x++) if (UPD_DATES[x]) return UPD_DATES[x]; return ''; };
 const updFmt = iso => { if (!iso) return 'Before Nov 18, 2026'; const dt = new Date(iso + 'T12:00:00'), same = dt.toDateString() === new Date().toDateString(); return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + (same ? ' · Today' : ''); };
 function updCard([v, t, items], latest) {
@@ -12207,7 +12387,7 @@ function applyVol() { if (sfxBus) sfxBus.gain.value = vol('sfx') * (SV.study ? 0
 function xpReveal(x0, x1, parts) {
   const bar = $('xpBar'), L0 = $('xpL0'), L1 = $('xpL1'), up = $('xpUp'), g = $('xpGain'), pr = $('xpParts');
   up.hidden = true; pr.innerHTML = parts.map(([n, v], i) => `<span style="animation-delay:${0.15 + i * 0.12}s">${n} <b>+${v}</b></span>`).join('');
-  const show = xp => { const I = lvlInfo(xp); L0.textContent = I.L; L1.textContent = I.max ? 'Max' : I.L + 1; bar.style.width = (I.max ? 100 : I.cur / I.need * 100) + '%'; $('xpLvl').textContent = I.max ? 'Max level!' : `${I.need - I.cur} XP to level ${I.L + 1}`; return I; };
+  const show = xp => { const I = lvlInfo(xp); L0.textContent = I.L; L1.textContent = I.max ? 'Max' : I.L + 1; bar.style.width = (I.max ? 100 : I.cur / I.need * 100) + '%'; $('xpLvl').textContent = I.max ? 'Max level!' : ''; return I; };
   bar.style.transition = 'none'; let lastL = show(x0).L; const T0 = performance.now(), D = 1600 + Math.min(1400, (x1 - x0) * 2);
   const step = now => {
     if ($('over').hidden) return;
@@ -12384,9 +12564,9 @@ function drawReelCard(dt) {
 }
 function saveHighlight() {
   if (attract || practice() || !replay || reel) return;
-  const T = replay.title || '', wow = /GAME WINNER/.test(T) ? 10 : /POSTER/.test(T) ? 8 : /GLASS/.test(T) ? 7 : /OOP/.test(T) ? 6 : replay.sub && /Green/.test(replay.sub) ? 5 : /BLOCK|REJECT|SWAT|OUTTA|HOUSE/.test(T) ? 5 : 4;
+  const T = replay.title || '', wow = replay.plain ? 2 + (ball.green ? 1 : 0) : /GAME WINNER/.test(T) ? 10 : /POSTER/.test(T) ? 8 : /GLASS/.test(T) ? 7 : /OOP/.test(T) ? 6 : replay.sub && /Green/.test(replay.sub) ? 5 : /BLOCK|REJECT|SWAT|OUTTA|HOUSE/.test(T) ? 5 : 4;
   highlights.push({ frames: rec.slice(replay.i0, replay.i1 + 1), key: replay.key - replay.i0, pr: { ...replay, silent: false }, court, ballT, body, hoopT, wind, hoops, wow: wow + Math.random() * 0.5, n: highlights.length });
-  if (highlights.length > 5) { highlights.sort((a, b) => b.wow - a.wow); highlights.length = 5; }
+  const cap = Math.max(5, Math.round(WIN * 0.35)); if (highlights.length > cap) { highlights.sort((a, b) => b.wow - a.wow); highlights.length = cap; }
 }
 function playClip(i) {
   const h = highlights[i]; reelCard = { t: 0, rank: highlights.length - i, title: h.pr.title || 'Big play', c: h.pr.color || MUSTARD, last: i === highlights.length - 1 };
