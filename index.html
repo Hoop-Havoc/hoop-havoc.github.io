@@ -3199,10 +3199,10 @@ function drawShape(k, x, y, s, r) {
 function ballTrail(el) {
   const from0 = ball.shot ? ball.shotTeam : ball.thrower ? ball.thrower.team : 0; const k = ball._tk = ball._pv || (ball.thrower && ball.thrower.cos ? ball.thrower.cos.trail : myStyle('trail', from0)); if (!k || k === 'none' || state === 'replay') { ball._rib = null; return; }
   if (ball._rib) { ball._rib = ball._rib.filter(q => time - q.t < 0.6); if (!ball._rib.length) ball._rib = null; }   // old points age out on their own, so the ribbon fades instead of vanishing
-  if (ball.holder) return;
-  if (!ball._pv) { const from = ball.shot ? ball.shotTeam : ball.thrower ? ball.thrower.team : -1; if (from < 0 || !myTeam(from)) return; }
-  const sp = Math.hypot(ball.vx, ball.vy); if (sp < 120) return;   // slow: stop adding points and let the ribbon fade out
-  { const R = ball._rib || (ball._rib = []), lp = R[R.length - 1], dd = lp ? Math.hypot(ball.x - lp.x, ball.y - lp.y) : 99; if (dd > 160) R.length = 0; if (dd > 1.5) R.push({ x: ball.x, y: ball.y, t: time }); }   // a jump (reset, teleport) starts a fresh ribbon; tiny steps are skipped so the edges stay steady
+  if (ball.holder) { ball._ribBrk = true; return; }   // any frame without a point breaks the ribbon, so the next throw starts its own instead of streaking back to where the ball was caught
+  if (!ball._pv) { const from = ball.shot ? ball.shotTeam : ball.thrower ? ball.thrower.team : -1; if (from < 0 || !myTeam(from)) { ball._ribBrk = true; return; } }
+  const sp = Math.hypot(ball.vx, ball.vy); if (sp < 120) { ball._ribBrk = true; return; }   // slow: stop adding points and let the ribbon fade out
+  { const R = ball._rib || (ball._rib = []), lp = R[R.length - 1], dd = lp ? Math.hypot(ball.x - lp.x, ball.y - lp.y) : 99; if (dd > 1.5) { R.push({ x: ball.x, y: ball.y, t: time, brk: !lp || ball._ribBrk || dd > 120 }); ball._ribBrk = false; } }   // a jump (reset, teleport) starts a fresh piece too; tiny steps are skipped so the edges stay steady
   ball._td = (ball._td || 0) + sp * el; if (ball._td < 16) return; ball._td %= 16;   // a particle every 16 px: an even, steady trail
   const x = ball.x, y = ball.y;
   const hue = (time * 1100) % 360;
@@ -12275,9 +12275,8 @@ function ribPath(A, B, cap) {   // a closed outline through the left edge A and 
   for (let i = n - 2; i > 0; i--) ctx.quadraticCurveTo(B[i][0], B[i][1], (B[i][0] + B[i - 1][0]) / 2, (B[i][1] + B[i - 1][1]) / 2);
   ctx.lineTo(B[0][0], B[0][1]); ctx.closePath();
 }
-drawTrailRibbon = function () {
-  const r = ball._rib; if (!r || r.length < 2 || state === 'replay') return; const k = ball._pv || ball._tk || (SV.style || {}).trail; if (!k || k === 'none') return;
-  const L = RIB_LIFE[k] || 0.3, pts = r.filter(q => time - q.t < L); if (pts.length < 2) return;
+// ---- v189 trails: each throw gets its own ribbon piece, and the body blends normally so bright courts don't wash it out
+function drawRibPiece(pts, k, L) {
   const n = pts.length, head = pts[n - 1], tail = pts[0], hAge = clamp((time - head.t) / L, 0, 1), live = 1 - ease(hAge);   // live: 1 while the ball is flying, easing to 0 once it stops adding points
   if (live <= 0.01) return;
   const wMax = ball.r * (k === 'comet' ? 2.1 : k === 'bubbles' || k === 'snow' || k === 'frost' ? 1.1 : 1.7), jag = k === 'lightning' || k === 'plasma', flick = k === 'fire' || k === 'dragon';
@@ -12288,19 +12287,26 @@ drawTrailRibbon = function () {
     const w = wMax * Math.pow(f, 0.85) * (flick ? 0.85 + Math.sin(time * 40 + seed * 0.37) * 0.15 : 1), j = jag ? (hash(seed * 0.73 + Math.floor(time * 24)) - 0.5) * 12 * f : 0;
     L2.push([p.x + nx * (w + j), p.y + ny * (w + j)]); R2.push([p.x - nx * (w - j), p.y - ny * (w - j)]); }
   const col = TRAIL_RIB[k] || '#ffffff', wHead = wMax * (1 - (time - head.t) / L), cap = wHead > 0.5 ? { x: head.x, y: head.y, w: wHead, a: Math.atan2(ny, nx) } : null;
-  ctx.save(); const gc = ctx.globalCompositeOperation, dark = k === 'shadow' || k === 'bats' || k === 'smoke'; ctx.globalCompositeOperation = dark ? 'source-over' : 'lighter'; ctx.globalAlpha = live; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.save(); const gc = ctx.globalCompositeOperation, dark = k === 'shadow' || k === 'bats' || k === 'smoke'; ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = live;   // the coloured body blends normally, so it shows on bright courts too (additive washed it out to white) ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   let fill = ctx.createLinearGradient(tail.x, tail.y, head.x, head.y);
   if (k === 'rainbow' || k === 'pixels') { for (let s = 0; s <= 6; s++) fill.addColorStop(s / 6, `hsla(${(s * 60 + time * 300) % 360},95%,62%,${0.5 * Math.pow(s / 6, 1.4) + 0.02})`); }
   else if (k === 'fire' || k === 'dragon' || k === 'ember') { fill.addColorStop(0, 'rgba(255,40,10,0)'); fill.addColorStop(0.45, k === 'dragon' ? 'rgba(95,208,104,.4)' : 'rgba(255,90,20,.4)'); fill.addColorStop(1, 'rgba(255,230,120,.75)'); }
   else { fill.addColorStop(0, col + '00'); fill.addColorStop(0.35, col + (dark ? '40' : '30')); fill.addColorStop(1, col + (dark ? 'b0' : '8c')); }
   ctx.fillStyle = fill; ribPath(L2, R2, cap); ctx.fill();
-  if (!dark) {   // the hot core, fading in from the middle of the ribbon
+  if (!dark) {   // the hot core and glow add light: they shine on dark courts and stay subtle on bright ones
+    ctx.globalCompositeOperation = 'lighter';
     const s0 = Math.floor(n * 0.4); if (n - s0 >= 2) { const cg = ctx.createLinearGradient(pts[s0].x, pts[s0].y, head.x, head.y); cg.addColorStop(0, 'rgba(255,255,255,0)'); cg.addColorStop(1, 'rgba(255,255,255,.6)');
       ctx.strokeStyle = cg; ctx.lineWidth = Math.max(1.2, wMax * 0.28); ctx.beginPath(); ctx.moveTo(pts[s0].x, pts[s0].y);
       for (let i = s0 + 1; i < n - 1; i++) ctx.quadraticCurveTo(pts[i].x, pts[i].y, (pts[i].x + pts[i + 1].x) / 2, (pts[i].y + pts[i + 1].y) / 2); ctx.lineTo(head.x, head.y); ctx.stroke(); }
     const gw = wMax * 2.4 * (0.6 + 0.4 * live), gr = ctx.createRadialGradient(head.x, head.y, 0, head.x, head.y, gw); gr.addColorStop(0, (k === 'rainbow' || k === 'pixels' ? '#ffffff' : col) + '5c'); gr.addColorStop(1, col + '00'); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(head.x, head.y, gw, 0, 7); ctx.fill(); }
   if (k === 'galaxy' || k === 'stars' || k === 'legend' || k === 'comet') { ctx.fillStyle = '#ffffff'; for (let i = 0; i < n; i++) { const p = pts[i], seed = Math.round(p.t * 1000); if (seed % 3) continue; const tw = Math.abs(Math.sin(time * 18 + seed)), age = (time - p.t) / L; if (tw > 0.6) { ctx.globalAlpha = live * (1 - age); drawShape('star', p.x + (hash(seed * 3.1) - 0.5) * wMax * 2, p.y + (hash(seed * 5.7) - 0.5) * wMax * 2, 2 + tw * 2, time * 4 + seed); } } }
   ctx.globalCompositeOperation = gc; ctx.restore();
+}
+drawTrailRibbon = function () {
+  const r = ball._rib; if (!r || r.length < 2 || state === 'replay') return; const k = ball._pv || ball._tk || (SV.style || {}).trail; if (!k || k === 'none') return;
+  const L = RIB_LIFE[k] || 0.3; let seg = [];
+  for (const q of r) { if (q.brk && seg.length) { if (seg.length > 1) drawRibPiece(seg, k, L); seg = []; } if (time - q.t < L) seg.push(q); else seg = []; }
+  if (seg.length > 1) drawRibPiece(seg, k, L);
 };
 // ---- tournament (was Bracket in v175): eight teams, quarters, semis and a final. The other games are played out by the odds, so anyone can make the final
 function brkLive() { return !!(SV.brk && SV.brk.T && !SV.brk.out && SV.brk.champ == null); }
@@ -12589,8 +12595,9 @@ function guestNameAsk() {
   if ([...document.querySelectorAll('[aria-modal="true"]')].some(el => el.offsetParent && !el.closest('#panel'))) return;
   clearInterval(t); guestNameAsk();
 }, 1500); }
-const GAME_VERSION = 186;
+const GAME_VERSION = 189;
 const UPDATES = [
+  [189, 'Trails fixed', ['Ball trails show up properly on bright courts like Candy Land, Snow Day, Beach Court and Cloud Kingdom, instead of washing out to white', 'A trail no longer streaks back across the court from where the ball was caught: every throw starts its own trail']],
   [186, 'Online list on hover', ['On a computer, hover over the online count at the top of the home screen to see who\'s online. Click it to keep the list open. On phones, tap it like before.']],
   [184, 'Leaderboard for everyone', ['You no longer need an account to be on the Leaderboard. Play a game and you show up on it. Sign in to keep your spot on every device.', 'Playing as a guest? You\'re asked to pick a username when you open the game, so you show by name on the Leaderboard and in Who\'s online.']],
   [183, 'See who\'s online', ['Tap the online count at the top of the home screen to see who is playing right now, by username. Players who aren\'t signed in show as Guest.', 'The home top bar fits again: the sign-in button and your username no longer run off the right edge, on phones or with a long username.']],
@@ -12806,7 +12813,7 @@ const UPDATES = [
   [47, 'Polish Drop', ['Custom title cards for every court, better blocks, behind-the-back passes, real power-up icons and ice blocks.']],
   [46, 'New Look', ['A full UI revamp, court celebrations, and baskets that always count.']],
 ];
-const UPD_DATES = {186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
+const UPD_DATES = {189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
 const updDate = v => { if (UPD_DATES[v]) return UPD_DATES[v]; if (v < 63) return ''; for (let x = v + 1; x <= GAME_VERSION; x++) if (UPD_DATES[x]) return UPD_DATES[x]; return ''; };
 const updFmt = iso => { if (!iso) return 'Before Nov 18, 2026'; const dt = new Date(iso + 'T12:00:00'), same = dt.toDateString() === new Date().toDateString(); return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + (same ? ' · Today' : ''); };
 function updCard([v, t, items], latest) {
