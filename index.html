@@ -12426,7 +12426,7 @@ addCSS(`<style>#emoBar{position:absolute;z-index:7;right:calc(var(--u,1px)*12);t
 html body.pnl #emoBar{display:none!important}</style>`);
 // ---- v179 online now: a live "N online" pill in the home top bar. Every open copy of the game joins one Supabase Realtime presence channel, and the pill counts who is in it
 // ---- v183: each copy also shares its username (or Guest when not signed in), and tapping the pill lists who is online
-let onlineN = 0;
+let onlineN = 0, onlineBus = null;
 function onlineName() { return typeof acct !== 'undefined' && acct && acct.id ? (String(SV.username || acct.user || 'Player').replace(/[<>]/g, '').trim().slice(0, 20) || 'Player') : ''; }
 function onlineNow() {
   const WS = SB_URL.replace(/^http/, 'ws') + '/realtime/v1/websocket?apikey=' + encodeURIComponent(SB_KEY) + '&vsn=1.0.0', TOPIC = 'realtime:hh-online';
@@ -12467,6 +12467,8 @@ function onlineNow() {
     pop.innerHTML = `<div class="hx-who-h"><b>Online now</b><small>${onlineN.toLocaleString()}</small></div><ul>${rows.join('') || '<li class="g"><b>Just you</b></li>'}</ul>${myName === 'Guest' ? '<p>Sign in from Settings to show your username here.</p>' : ''}`; };
   const show = () => { const p = pill(); if (!p) return; onlineN = Object.keys(state).length; p.querySelector('b').textContent = onlineN.toLocaleString(); p.setAttribute('aria-label', `${onlineN.toLocaleString()} online right now. Tap to see who`); p.hidden = !onlineN; const pop = $('hxWho'); if (pop && !pop.hidden) list(); };
   const send = (topic, event, payload) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ topic, event, payload, ref: String(++ref), join_ref: '1' })); };
+  onlineBus = { me, ok: () => joined, keys: () => Object.keys(state), say: (event, payload) => { if (!joined) return false; send(TOPIC, 'broadcast', { type: 'broadcast', event, payload }); return true; } };   // v190 lobby chat rides on this channel
+  const busIn = (ev, p) => { try { if (typeof lobbyChat !== 'undefined' && lobbyChat) lobbyChat.in(ev, p); } catch (e) {} };
   const track = () => { if (!joined) return; sent = onlineName(); send(TOPIC, 'presence', { type: 'presence', event: 'track', payload: { at: Date.now(), name: sent || null, guest: !sent } }); };
   const connect = () => {
     try { ws = new WebSocket(WS); } catch (e) { return; }
@@ -12475,7 +12477,8 @@ function onlineNow() {
       clearInterval(beat); beat = setInterval(() => send('phoenix', 'heartbeat', {}), 25000); };
     ws.onmessage = m => { let d; try { d = JSON.parse(m.data); } catch (e) { return; }
       if (d.topic !== TOPIC) return;
-      if (d.event === 'phx_reply' && d.ref === joinRef && d.payload && d.payload.status === 'ok') { joined = true; track(); }
+      if (d.event === 'phx_reply' && d.ref === joinRef && d.payload && d.payload.status === 'ok') { joined = true; track(); busIn('joined', {}); }
+      else if (d.event === 'broadcast' && d.payload && typeof d.payload.event === 'string') busIn(d.payload.event, d.payload.payload || {});
       else if (d.event === 'presence_state') { state = {}; for (const [k, v] of Object.entries(d.payload || {})) if (v && v.metas && v.metas.length) state[k] = v.metas.slice(); show(); }
       else if (d.event === 'presence_diff') { const { joins = {}, leaves = {} } = d.payload || {};
         for (const [k, v] of Object.entries(leaves)) { const gone = new Set((v.metas || []).map(x => x.phx_ref)); state[k] = (state[k] || []).filter(x => !gone.has(x.phx_ref)); if (!state[k].length) delete state[k]; }
@@ -12595,8 +12598,147 @@ function guestNameAsk() {
   if ([...document.querySelectorAll('[aria-modal="true"]')].some(el => el.offsetParent && !el.closest('#panel'))) return;
   clearInterval(t); guestNameAsk();
 }, 1500); }
-const GAME_VERSION = 189;
+// ---- v190 lobby chat: a Chat tab next to the Leaderboard on the home screen. Messages ride on the hh-online Realtime channel as broadcasts, so everyone with the game open sees them live.
+// Nothing is stored on a server: when you open the game, someone already online sends you the last few messages. Safety: 120 characters, a send cooldown, a word filter, links removed, and a Mute on every name.
+let lobbyChat = null;
+{
+  const MAX = 120, KEEP = 60, HIST = 25, HIST_AGE = 60 * 60 * 1000;
+  const LS = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch (e) { return d; } };
+  const LSset = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  let gid = LS('hh-gid', ''); if (!/^[a-z0-9]{8,24}$/.test(gid)) { gid = (Math.random().toString(36).slice(2) + Date.now().toString(36)).slice(0, 16); LSset('hh-gid', gid); }
+  const guestName = 'Guest ' + String(1000 + (parseInt(gid.slice(0, 6), 36) % 9000));
+  const myId = () => (typeof acct !== 'undefined' && acct && acct.id) ? 'u:' + String(acct.id).slice(0, 40) : 'g:' + gid;
+  // ---- word filter: leetspeak and stretched letters are folded before matching, and whole words are starred out
+  const LEET = { '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't', '8': 'b', '@': 'a', '$': 's', '!': 'i', '|': 'i', '+': 't' };
+  const PRE = ['fuck', 'fuk', 'fck', 'phuck', 'motherfu', 'shit', 'bulshit', 'bitch', 'biatch', 'btch', 'cunt', 'niga', 'fag', 'slut', 'whore', 'wank', 'twat', 'retard', 'dildo', 'porn', 'pusy', 'bastard', 'ashole', 'jackas', 'dumbas', 'dickhead', 'rapist', 'penis', 'vagina', 'boob', 'nude', 'sexy'];
+  const EXACT = ['ass', 'asses', 'arse', 'as', 'dick', 'dicks', 'dik', 'sht', 'kys', 'rape', 'raped', 'tits', 'titties', 'cock', 'cocks', 'cum', 'hoe', 'hoes', 'sex', 'wtf', 'stfu', 'fu', 'nazi', 'kkk'];
+  const fold = w => w.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[0-9@$!|+]/g, c => LEET[c] || c).replace(/[^a-z]/g, '');
+  const squash = w => w.replace(/(.)\1+/g, '$1');
+  const badWord = w => { const r = fold(w); if (!r) return false; const c = squash(r);
+    if (r.startsWith('nigg') || EXACT.includes(r) && r !== 'as') return true;
+    if (EXACT.includes(c) && c !== 'as') return true; if (c === 'as' && /^a+s{2,}$/.test(r)) return true;   // "ass" and "asss", but not "as"
+    return PRE.some(p => c.startsWith(p)); };
+  const filter = t => {
+    t = t.replace(/(https?:\/\/|www\.)\S+/gi, '[link]').replace(/\b[\w-]+(\.[\w-]+)*\.(com|net|org|gg|io|xyz|ly|me|tv|co|app|link|ru|site|online|store|shop|live)\b(\/\S*)?/gi, '[link]');
+    const ws = t.split(/(\s+)/), words = ws.map((w, i) => i % 2 ? null : w);
+    const star = i => { ws[i] = ws[i].replace(/[^\s]/g, '*'); };
+    words.forEach((w, i) => { if (w && w !== '[link]' && badWord(w)) star(i); });
+    for (let i = 0; i < ws.length; i += 2) {   // spaced out letters: "f u c k"
+      let j = i, s = ''; while (j < ws.length && ws[j] && fold(ws[j]).length === 1) { s += fold(ws[j]); j += 2; }
+      if (j - i >= 4 && (badWord(s) || PRE.some(p => squash(s).includes(p)))) for (let k = i; k < j; k += 2) star(k);
+      if (j > i) i = j - 2; }
+    return ws.join('');
+  };
+  const clean = (t, n) => String(t == null ? '' : t).normalize('NFC').replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁯﻿]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
+  const tidy = t => { t = clean(t, MAX); const L = t.replace(/[^A-Za-z]/g, ''); if (L.length > 8 && L.replace(/[^A-Z]/g, '').length / L.length > 0.7) t = t.toLowerCase(); t = t.replace(/(.)\1{5,}/g, '$1$1$1$1$1'); return filter(t); };
+  const tidyName = n => { n = clean(n, 20).replace(/[<>]/g, ''); return !n || badWord(n.replace(/\s+/g, '')) ? '' : n; };
+  const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const hue = s => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % 360; };
+  // ---- state
+  let log = [], seen = new Set(), muted = LS('hh-chat-mute', []), unread = 0, gotHist = false, histWait = {}, rate = {}, sentAt = [], lastText = '', note = '', noteT = 0, ask = '';
+  if (!Array.isArray(muted)) muted = [];
+  const fromNet = (m, old) => {   // check and tidy a message from someone else; returns null to drop it
+    if (!m || typeof m !== 'object') return null;
+    const id = clean(m.id, 24), u = clean(m.u, 42), t = tidy(m.t), at = +m.at || Date.now();
+    if (!id || !u || !t || seen.has(id)) return null;
+    if (!old) { const now = Date.now(), r = (rate[u] = (rate[u] || []).filter(x => now - x < 20000)); if (r.length >= 6 || (r.length && now - r[r.length - 1] < 900)) return null; r.push(now); }
+    return { id, u, n: tidyName(m.n) || (m.g ? 'Guest' : 'Player'), g: !!m.g, t, at: old ? Math.min(at, Date.now()) : Date.now() };
+  };
+  const add = m => { seen.add(m.id); log.push(m); log.sort((a, b) => a.at - b.at); if (log.length > KEEP) log = log.slice(-KEEP); };
+  // ---- the card: Leaderboard and Chat tabs
+  let card = null, pane, ul, inp, btn, foot, tabs;
+  const tab = () => LS('hh-hx-tab', 'chat') === 'lb' ? 'lb' : 'chat';
+  const build = () => {
+    card = document.querySelector('#hx .hx-lbc'); if (!card || card.dataset.chat) return !!card; card.dataset.chat = '1';
+    const ch = card.querySelector('.hx-ch'), title = ch.querySelector('b'), see = ch.querySelector('.hx-link'), lb = card.querySelector('#hxLb');
+    tabs = document.createElement('div'); tabs.className = 'hx-tabs'; tabs.setAttribute('role', 'tablist');
+    tabs.innerHTML = '<button type="button" role="tab" data-tab="chat" id="hxTabChat">Chat<i class="hx-dot" hidden></i></button><button type="button" role="tab" data-tab="lb" id="hxTabLb">Leaderboard</button>';
+    title.replaceWith(tabs); lb.setAttribute('role', 'tabpanel');
+    pane = document.createElement('div'); pane.className = 'hx-chat'; pane.setAttribute('role', 'tabpanel');
+    pane.innerHTML = `<ul class="hx-msgs" aria-live="polite" data-keep></ul><form class="hx-say" autocomplete="off"><input type="text" maxlength="${MAX}" enterkeyhint="send" aria-label="Message everyone online" placeholder="Say something to everyone online"><button type="submit">Send</button></form><div class="hx-cfoot"></div>`;
+    lb.after(pane); ul = pane.querySelector('ul'); inp = pane.querySelector('input'); btn = pane.querySelector('button[type=submit]'); foot = pane.querySelector('.hx-cfoot');
+    const set = k => { LSset('hh-hx-tab', k); for (const b of tabs.children) { const on = b.dataset.tab === k; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); }
+      lb.hidden = k !== 'lb'; if (see) see.hidden = k !== 'lb'; pane.hidden = k !== 'chat'; if (k === 'chat') { unread = 0; render(); } dot(); };
+    tabs.addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (!b) return; e.stopPropagation(); set(b.dataset.tab); try { tone(700, 0.04, 'triangle', 0.025); } catch (er) {} });
+    for (const ev of ['keydown', 'keyup', 'keypress']) inp.addEventListener(ev, e => { e.stopPropagation(); if (ev === 'keydown' && e.key === 'Escape') inp.blur(); });
+    for (const ev of ['pointerdown', 'touchstart']) { pane.addEventListener(ev, e => e.stopPropagation(), { passive: true }); tabs.addEventListener(ev, e => e.stopPropagation(), { passive: true }); }
+    pane.querySelector('form').addEventListener('submit', e => { e.preventDefault(); e.stopPropagation(); say(); });
+    pane.addEventListener('click', e => { e.stopPropagation();
+      const nm = e.target.closest('[data-u]'), mu = e.target.closest('[data-mute]'), un = e.target.closest('[data-unmute]');
+      if (mu) { const u = mu.dataset.mute; if (!muted.includes(u)) muted = [...muted, u].slice(-200); LSset('hh-chat-mute', muted); ask = ''; flash('Muted. You won\'t see their messages.'); render(); }
+      else if (un) { muted = []; LSset('hh-chat-mute', muted); flash('Everyone is unmuted.'); render(); }
+      else if (nm) { ask = ask === nm.dataset.id ? '' : nm.dataset.id; render(); }
+      else if (ask) { ask = ''; render(); } });
+    set(tab()); return true;
+  };
+  const dot = () => { const d = tabs && tabs.querySelector('.hx-dot'); if (d) d.hidden = !unread || tab() === 'chat'; };
+  const flash = t => { note = t; clearTimeout(noteT); noteT = setTimeout(() => { note = ''; foot && paint(); }, 3500); paint(); };
+  const paint = () => { if (!foot) return; const ok = onlineBus && onlineBus.ok();
+    inp.disabled = btn.disabled = !ok; inp.placeholder = ok ? 'Say something to everyone online' : 'Chat is connecting…';
+    foot.innerHTML = note ? esc(note) : `Be nice. Chat as <b data-keep>${esc(myName())}</b>${muted.length ? ' · <button type="button" class="hx-link" data-unmute>Unmute all</button>' : ''}`; };
+  const myName = () => (typeof onlineName === 'function' && onlineName()) || guestName;
+  const render = () => { if (!ul) return; const me = myId(), atEnd = ul.scrollHeight - ul.scrollTop - ul.clientHeight < 30;
+    const rows = log.filter(m => !muted.includes(m.u)).map(m => { const mine = m.u === me, tm = new Date(m.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      return `<li class="${mine ? 'me' : ''}${m.g ? ' g' : ''}" title="${esc(tm)}"><button type="button" class="hx-nm"${mine ? ' disabled' : ` data-u="${esc(m.u)}" data-id="${esc(m.id)}"`} style="color:hsl(${hue(m.u)},85%,70%)">${esc(m.n)}</button><span>${esc(m.t)}</span>${ask === m.id && !mine ? `<button type="button" class="hx-mute" data-mute="${esc(m.u)}">Mute ${esc(m.n)}</button>` : ''}</li>`; });
+    ul.innerHTML = rows.join('') || '<li class="hx-c0">No messages yet. Say hi to everyone online!</li>';
+    if (atEnd || !ul.dataset.r) ul.scrollTop = ul.scrollHeight; ul.dataset.r = '1'; paint(); };
+  const say = () => { const raw = inp.value; if (!raw.trim()) return; if (!onlineBus || !onlineBus.ok()) { flash('Chat is offline right now. Try again in a moment.'); return; }
+    const now = Date.now(); sentAt = sentAt.filter(x => now - x < 30000);
+    const last = sentAt[sentAt.length - 1] || 0, wait = Math.max(last + 2000 - now, sentAt.length >= 5 ? sentAt[0] + 30000 - now : 0);
+    if (wait > 0) { flash(`Slow down a bit. You can send again in ${Math.ceil(wait / 1000)}s.`); return; }
+    const t = tidy(raw); if (!t) return;
+    if (t.toLowerCase() === lastText && now - last < 30000) { flash('You just said that.'); return; }
+    const nm = (typeof onlineName === 'function' && onlineName()) || '', m = { id: (Math.random().toString(36).slice(2, 10) + now.toString(36)).slice(0, 20), u: myId(), n: nm || guestName, g: !nm, t, at: now };
+    if (!onlineBus.say('chat', m)) { flash('Chat is offline right now. Try again in a moment.'); return; }
+    sentAt.push(now); lastText = t.toLowerCase(); add(m); inp.value = ''; ul && (ul.dataset.r = ''); render(); try { tone(980, 0.05, 'triangle', 0.03); } catch (e) {} };
+  lobbyChat = {
+    in(ev, p) {
+      if (ev === 'joined') { paint(); if (!gotHist && onlineBus) onlineBus.say('chat-hi', { k: onlineBus.me }); return; }
+      if (ev === 'chat') { const m = fromNet(p, false); if (!m) return; add(m); if (!muted.includes(m.u) && !(card && tab() === 'chat' && !$('menu').hidden)) unread++; render(); dot(); if (!muted.includes(m.u) && tab() === 'chat' && !$('menu').hidden && !document.body.classList.contains('ingame')) try { tone(1180, 0.035, 'triangle', 0.018); } catch (e) {} return; }
+      if (ev === 'chat-hi') { const k = clean(p.k, 40); if (!k || !onlineBus || k === onlineBus.me) return; const recent = log.filter(m => Date.now() - m.at < HIST_AGE);
+        if (!recent.length) return; clearTimeout(histWait[k]); histWait[k] = setTimeout(() => { delete histWait[k]; onlineBus.say('chat-hist', { to: k, m: recent.slice(-HIST) }); }, 150 + Math.random() * 900); return; }   // whoever answers first, the rest stand down
+      if (ev === 'chat-hist') { const to = clean(p.to, 40); clearTimeout(histWait[to]); delete histWait[to];
+        if (!onlineBus || to !== onlineBus.me || gotHist || !Array.isArray(p.m)) return; gotHist = true;
+        for (const x of p.m.slice(-HIST)) { const m = fromNet(x, true); if (m && Date.now() - m.at < HIST_AGE) add(m); } render(); }
+    },
+    filter: tidy, badWord, open: () => { if (build()) { LSset('hh-hx-tab', 'chat'); const b = $('hxTabChat'); b && b.click(); } }
+  };
+  const boot = setInterval(() => { if (build()) { clearInterval(boot); render(); } }, 400);
+  setInterval(() => { if (foot) paint(); }, 2000);
+}
+addCSS(`<style id="hhChat">
+html body .hx-right{min-height:0;overflow:hidden}
+html body .hx-lbc{flex:1 1 0;min-height:0;overflow:hidden}
+.hx-tabs{display:flex;gap:calc(var(--u)*4);padding:calc(var(--u)*3);border-radius:999px;background:rgba(10,6,16,.45)}
+.hx-tabs button{position:relative;border:0;background:none;color:#bdb0cf;font:400 calc(var(--u)*15)/1 var(--display);padding:calc(var(--u)*6) calc(var(--u)*12);border-radius:999px;cursor:pointer}
+.hx-tabs button.on{background:rgba(255,240,207,.12);color:var(--cream,#fff0cf)}
+.hx-tabs button:not(.on):hover{color:#fff}
+.hx-dot{position:absolute;top:calc(var(--u)*3);right:calc(var(--u)*3);width:calc(var(--u)*7);height:calc(var(--u)*7);border-radius:50%;background:#e8483b}
+.hx-dot[hidden],.hx-chat[hidden],.hx-lbc [hidden]{display:none!important}
+.hx-ch{align-items:center}
+.hx-chat{flex:1;min-height:0;display:flex;flex-direction:column;gap:calc(var(--u)*8)}
+.hx-msgs{list-style:none;margin:0;padding:0 calc(var(--u)*2) 0 0;flex:1;min-height:calc(var(--u)*60);overflow-y:auto;display:flex;flex-direction:column;gap:calc(var(--u)*3);scrollbar-width:thin;scrollbar-color:rgba(255,240,207,.2) transparent}
+.hx-msgs li{font:500 calc(var(--u)*12.5)/1.35 var(--text);color:var(--cream,#fff0cf);padding:calc(var(--u)*4) calc(var(--u)*8);border-radius:calc(var(--u)*7);overflow-wrap:anywhere}
+.hx-msgs li:first-child{margin-top:auto}
+.hx-msgs li.me{background:rgba(232,72,59,.12)}
+.hx-msgs .hx-nm{border:0;background:none;padding:0;margin-right:calc(var(--u)*6);font:700 calc(var(--u)*12.5)/1.35 var(--text);cursor:pointer}
+.hx-msgs .hx-nm:disabled{cursor:default;opacity:1}
+.hx-msgs .hx-nm:not(:disabled):hover{text-decoration:underline}
+.hx-msgs .hx-mute{display:block;margin-top:calc(var(--u)*4);border:1px solid rgba(232,72,59,.6);background:rgba(232,72,59,.15);color:#fff;font:700 calc(var(--u)*11)/1 var(--text);padding:calc(var(--u)*5) calc(var(--u)*9);border-radius:999px;cursor:pointer}
+.hx-msgs li.hx-c0{color:#bdb0cf;text-align:center;padding:calc(var(--u)*16) 0}
+.hx-say{display:flex;gap:calc(var(--u)*6);margin:0}
+.hx-say input{flex:1;min-width:0;font:500 calc(var(--u)*13)/1 var(--text);color:#fff;background:rgba(10,6,16,.55);border:1px solid rgba(255,240,207,.18);border-radius:calc(var(--u)*9);padding:calc(var(--u)*9) calc(var(--u)*10);outline:none}
+.hx-say input:focus{border-color:rgba(255,190,46,.7)}
+.hx-say input::placeholder{color:#8f84a3}
+.hx-say button{border:0;border-radius:calc(var(--u)*9);background:#e8483b;color:#fff;font:700 calc(var(--u)*12.5)/1 var(--text);padding:0 calc(var(--u)*14);cursor:pointer}
+.hx-say :disabled{opacity:.5;cursor:default}
+.hx-cfoot{font:500 calc(var(--u)*10.5)/1.2 var(--text);color:#8f84a3;min-height:calc(var(--u)*13)}
+.hx-cfoot b{color:#bdb0cf}
+.hx-cfoot .hx-link{font-size:calc(var(--u)*10.5)}
+</style>`);
+const GAME_VERSION = 190;
 const UPDATES = [
+  [190, 'Lobby chat', ['New Chat tab on the home screen, next to the Leaderboard: talk live with everyone who has Hoop Havoc open. When you open the game you see the last few messages from people already online.', 'Messages are up to 120 characters, with a short cooldown between them. Swear words are starred out and links are removed.', 'Tap a name in chat to mute that player. Unmute everyone from the line under the chat box.']],
   [189, 'Trails fixed', ['Ball trails show up properly on bright courts like Candy Land, Snow Day, Beach Court and Cloud Kingdom, instead of washing out to white', 'A trail no longer streaks back across the court from where the ball was caught: every throw starts its own trail']],
   [186, 'Online list on hover', ['On a computer, hover over the online count at the top of the home screen to see who\'s online. Click it to keep the list open. On phones, tap it like before.']],
   [184, 'Leaderboard for everyone', ['You no longer need an account to be on the Leaderboard. Play a game and you show up on it. Sign in to keep your spot on every device.', 'Playing as a guest? You\'re asked to pick a username when you open the game, so you show by name on the Leaderboard and in Who\'s online.']],
@@ -12813,7 +12955,7 @@ const UPDATES = [
   [47, 'Polish Drop', ['Custom title cards for every court, better blocks, behind-the-back passes, real power-up icons and ice blocks.']],
   [46, 'New Look', ['A full UI revamp, court celebrations, and baskets that always count.']],
 ];
-const UPD_DATES = {189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
+const UPD_DATES = {190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
 const updDate = v => { if (UPD_DATES[v]) return UPD_DATES[v]; if (v < 63) return ''; for (let x = v + 1; x <= GAME_VERSION; x++) if (UPD_DATES[x]) return UPD_DATES[x]; return ''; };
 const updFmt = iso => { if (!iso) return 'Before Nov 18, 2026'; const dt = new Date(iso + 'T12:00:00'), same = dt.toDateString() === new Date().toDateString(); return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + (same ? ' · Today' : ''); };
 function updCard([v, t, items], latest) {
