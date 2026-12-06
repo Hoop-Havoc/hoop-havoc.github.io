@@ -7010,9 +7010,9 @@ function statusList(i) {
   const T = teams[i], out = [], key = i && mode === 2 && !(net && net.ready) ? '→' : 'R';
   if (isMatchPoint(i) && state !== 'over' && !practice()) out.push({ k: 'mp', label: niceName(T.name), main: 'Match point', c: '#ffd34d', icon: 'BALL', crest: true });
   if (T.hypeReady && !hypeAuto(i)) out.push({ k: 'hr', label: ultName(i) + ' ready', main: isTouch ? 'Tap the button' : `Press ${key}`, c: '#ffd34d', icon: 'FIRE', pulse: Math.sin(time * 8) > 0 });
-  else if (time < (T.hypeUntil || 0)) out.push({ k: 'ht', label: ultName(i), main: `${Math.ceil(T.hypeUntil - time)}s left`, c: '#ffd34d', icon: 'LIGHTNING', frac: clamp((T.hypeUntil - time) / ultOf(i)[6], 0, 1) });
-  if (T.frozen > 0) out.push({ k: 'fz', label: 'Frozen', main: `${T.frozen.toFixed(1)}s`, c: '#7fd4ff', icon: 'FREEZE', frac: clamp(T.frozen / 2.6, 0, 1) });
-  else if (T.power) out.push({ k: 'pw' + T.power.id, label: 'Power-up', main: `${Math.ceil(T.power.t)}s`, c: T.power.c, icon: T.power.id, frac: clamp(T.power.t / (T.power.max || 9), 0, 1) });
+  else if (time < (T.hypeUntil || 0)) out.push({ k: 'ht', label: 'Ultimate on', main: niceName(ultOf(i)[1]), sec: Math.ceil(T.hypeUntil - time), c: '#ffd34d', icon: 'LIGHTNING', frac: clamp((T.hypeUntil - time) / ultOf(i)[6], 0, 1) });
+  if (T.frozen > 0) out.push({ k: 'fz', label: 'Frozen', main: 'Can\'t move', sec: Math.ceil(T.frozen), c: '#7fd4ff', icon: 'FREEZE', frac: clamp(T.frozen / 2.6, 0, 1) });
+  else if (T.power) out.push({ k: 'pw' + T.power.id, label: 'Power-up', main: (PGUIDE[T.power.id] || [niceName(T.power.id)])[0], sec: Math.ceil(T.power.t), c: T.power.c, icon: T.power.id, frac: clamp(T.power.t / (T.power.max || 9), 0, 1) });
   else if (T.onFire) out.push({ k: 'of', label: 'Status', main: 'On fire', c: '#ff4f6d', icon: 'FIRE' });
   return out;
 }
@@ -7049,10 +7049,11 @@ function drawStatusCards(i, L, yy) {
     else powerIcon(S.icon, sx, sy, R / 19);
     if (S.pulse || crest) { ctx.globalAlpha = k * (0.15 + 0.15 * Math.sin(now * 3)); ctx.strokeStyle = S.c; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sx, sy, R + 7 + Math.sin(now * 6) * 2, 0, 7); ctx.stroke(); ctx.globalAlpha = k; }
     // words
-    const tx = L ? x + R + 8 : x + 12, wmax = CW - R - 22;
+    const tx = L ? x + R + 8 : x + 12, wmax = CW - R - 22 - (S.sec != null ? 18 : 0);
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; noCase = S.k === 'hr' || S.k === 'ht' || crest;
     ctx.font = `800 10px ${TEXT}`; ctx.fillStyle = S.c; ctx.fillText(S.label, tx, y + (crest ? 15 : 13), wmax); noCase = false;
     ctx.font = `${crest ? 18 : 15}px ${DISPLAY}`; ctx.fillStyle = INKD; const my = y + (crest ? 34 : S.frac != null ? 27 : 28); ctx.fillText(S.main, tx + 1, my + 1.5, wmax); ctx.fillStyle = crest ? '#ffd34d' : CREAM; ctx.fillText(S.main, tx, my, wmax);
+    if (S.sec != null) { ctx.textAlign = 'right'; ctx.font = `800 11px ${TEXT}`; ctx.fillStyle = S.c; ctx.fillText(S.sec + 's', L ? x + CW - 9 : x + CW - R - 12, y + 14); ctx.textAlign = 'left'; }
     if (S.frac != null) { const n = 10, gw = (CW - R - 26) / n, bx = L ? x + R + 8 : x + 10, byy = y + CH - 8; for (let q = 0; q < n; q++) { const on = (L ? q : n - 1 - q) < Math.ceil(S.frac * n); ctx.fillStyle = on ? S.c : 'rgba(255,240,207,.1)'; ctx.fillRect(bx + q * gw, byy, gw - 2, 3); } }
     ctx.restore(); yy += CH + 10;
   }
@@ -8713,6 +8714,31 @@ const DOOM2_KIND = { arena: 'cry', ice: 'iceblock', moon: 'abduct', castle: 'dea
 Object.assign(DOOM_KIND, DOOM2_KIND);
 const DOOM_ALT = { arena: ['weight'], ice: ['snowman'], moon: ['skyrocket'], haunted: ['derez'], snow: ['iceblock'], water: ['bubblegum'], beach: ['chomp'], egypt: ['dragunder'], pirate: ['chomp'],
   sky: ['pigeons'], heavy: ['skyrocket'], candy: ['weight'], roof: ['fall'], bounce: ['bubblegum'], rain: ['washaway'], neon: ['fried'], rome: ['cry'], disco: ['derez'], cave: ['dragunder'], street: ['cry'], ranch: ['cannonblast'], lava: ['fried'] };
+// shared polish for every loser fate: a beat of dread before it lands, a hit-stop and camera punch on impact, a spotlight on the losers
+const DOOM_AT = { zombie: 0.55, lava: 0.85, freeze: 0.35, wave: 0.75, coconut: 0.7, sink: 0.4, cannon: 0.65, float: 0.3, anvil: 0.6, goo: 0.4, launch: 0.35, tumble: 0.8, zap: 0.45, arrows: 0.7, avalanche: 0.6, shark: 0.9, cloud: 0.7, dragonfire: 0.75, stalactite: 0.6, gameover: 0.5, discoball: 0.6, hydrant: 0.55, tshirt: 0.55, pigeons: 0.8 };
+function doomAt(d) { const K = DOOM2[d.kind]; return K ? K.at : DOOM_AT[d.kind] || 0.5; }
+{ const _sd = stepDoom; stepDoom = function (el) {
+    const d = doom; const was = d && d.hit; _sd(el); if (!d || doom !== d) return;
+    const at = doomAt(d); d.dread = d.hit ? 0 : clamp(1 - (at - d.t) / 0.45, 0, 1);
+    if (!was && d.hit) {
+      hitstop = Math.max(hitstop, 0.1); slowT = Math.max(slowT, 0.4); flashA = Math.max(flashA, 0.3); shake = Math.max(shake, 9); d.hitT = d.t;
+      camFocus({ Hd: { x: clamp(d.cx, 200, W - 200), y: GROUND - 90 } }, 0.8, 1.18);
+      d.losers.forEach(p => { p.squash = Math.max(p.squash || 0, 0.34); });
+    } }; }
+{ const _dd = drawDoom; drawDoom = function () {
+    const d = doom; if (d && !attract && !RM) { const th = d.hit ? d.t - (d.hitT || doomAt(d)) : -1;
+      const a = d.hit ? (th < 1.2 ? 0.34 : Math.max(0, 0.34 * (1 - (th - 1.2) / 0.6))) : 0.34 * (d.dread || 0);
+      if (a > 0.01) { const r = d.hit ? 150 + Math.min(1, th * 3) * 60 : 330 - 180 * (d.dread || 0), cx = d.cx, cy = GROUND - 70;
+        const g = ctx.createRadialGradient(cx, cy, r * 0.55, cx, cy, r * 2.6); g.addColorStop(0, 'rgba(8,4,18,0)'); g.addColorStop(1, `rgba(8,4,18,${a})`);
+        ctx.save(); ctx.fillStyle = g; ctx.fillRect(-80, -80, W + 160, H + 160); ctx.restore(); }
+      if (!d.hit && d.dread > 0) { ctx.save(); noCase = true; ctx.textAlign = 'center';   // "!" pops over each loser as they sense it coming
+        try { d.losers.forEach((p, i) => { const k = ease(Math.min(1, d.dread * 2.2)), x = p.x + Math.sin(time * 40 + i) * 1.5, y = p.y - 150 - k * 8;
+          ctx.globalAlpha = k; ctx.font = `${Math.round(30 * (0.6 + 0.4 * k))}px ${HYPE}`; twill('!', x, y, 30, '#ffe14d', INK, 1); }); }
+        finally { noCase = false; ctx.textAlign = 'left'; ctx.globalAlpha = 1; ctx.restore(); } } }
+    _dd(); }; }
+{ const _dp = drawPlayer; drawPlayer = function (p) {   // losers tremble while it's coming
+    const d = doom; if (d && !d.hit && d.dread > 0 && !RM && d.losers.includes(p)) { const j = d.dread * 2.2; ctx.save(); ctx.translate(Math.sin(time * 47 + p.x) * j, Math.cos(time * 39) * j * 0.4); try { _dp(p); } finally { ctx.restore(); } return; }
+    _dp(p); }; }
 const THROW_CELEB = new Set(['SNOWBALL', 'LOLLIPOP', 'RAGE QUIT']);
 const TAUNTS = {
   laugh:  { win: 'tlaugh', lose: 'facepalm', all: true, say: ['HAHAHAHA!', 'HA HA HA!', 'LOL!', "I can't breathe!"], loseSay: ['Not funny...', 'Stop laughing!'] },
@@ -11624,8 +11650,9 @@ function drawTrailRibbon() {   // a soft tapered streak behind the ball, like a 
   ctx.globalCompositeOperation = gc; ctx.restore();
 }
 { const db0 = drawBall; drawBall = function () { drawTrailRibbon(); return db0.apply(this, arguments); }; }
-const GAME_VERSION = 170;
+const GAME_VERSION = 171;
 const UPDATES = [
+  [171, 'Sharper statuses, bigger green finishers', ['Power-up and Ultimate plates now name what you have, like Freeze or Lightning, with a countdown in the corner.', 'On a green, the losing team senses it coming: the lights close in, they tremble and a ! pops over their heads.', 'Then it lands with a hit-stop, a camera punch-in and a spotlight on the losers.']],
   [170, 'Cleaner pages, real ragdolls', ['Locker only shows gear you own, with a Get more in the Shop button. Career is a new page with your team, Ultimate, skills, stats and trophies. Settings is just settings.',
     'Every page starts at the top of the screen and fills it. The logo\'s Havoc is red now.',
     'Getting dunked on: you freeze stiff and upright for a beat, then topple over like a plank and slam the floor.',
@@ -11828,7 +11855,7 @@ const UPDATES = [
   [47, 'Polish Drop', ['Custom title cards for every court, better blocks, behind-the-back passes, real power-up icons and ice blocks.']],
   [46, 'New Look', ['A full UI revamp, court celebrations, and baskets that always count.']],
 ];
-const UPD_DATES = {170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
+const UPD_DATES = {171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
 const updDate = v => { if (UPD_DATES[v]) return UPD_DATES[v]; if (v < 63) return ''; for (let x = v + 1; x <= GAME_VERSION; x++) if (UPD_DATES[x]) return UPD_DATES[x]; return ''; };
 const updFmt = iso => { if (!iso) return 'Before Nov 18, 2026'; const dt = new Date(iso + 'T12:00:00'), same = dt.toDateString() === new Date().toDateString(); return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + (same ? ' · Today' : ''); };
 function updCard([v, t, items], latest) {
