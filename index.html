@@ -1199,7 +1199,7 @@ const HAVOC = {
   stilts: { name: 'Wembys', desc: 'Everyone is seven foot plus.', c: '#ffd34d' } };
 let pregame = null;
 let pendingHavoc = null, havocHold = false;
-let havocNext = 5, havocCard = null, lastHavoc = -9, lastHavocKind = null, stipQ = null;
+let havocNext = 7, havocCard = null, lastHavoc = -9, lastHavocKind = null, stipQ = null;
 let hoops = [], players = [], ball = {}, orb = null, powerT = 6, wind = 0;
 let state = 'intro', stateT = 0, timeScale = 1, attract = true, paused = false, mode = 1, diff = 'pro', teamSize = 2;
 let goalCount = 0;
@@ -1347,7 +1347,7 @@ function startRound(fresh = true) {
   wind = 0;   // the wind turns around every point, so nobody keeps the good side
   pendingHavoc = null; havocHold = false;
   if (fresh && !attract && !practice() && !daily && goalCount > 1 && !rules().calm && !rules().nohavoc && (rules().allhavoc || round >= havocNext && !isMatchPoint(0) && !isMatchPoint(1))) {   // now and then: a Havoc Round
-    chaos = pick(['quake', 'mega', 'super', 'giant', 'tiny', 'moon', 'bowl', 'stilts'], lastHavocKind); lastHavoc = round; lastHavocKind = chaos; havocNext = round + 5 + Math.floor(Math.random() * 3);
+    chaos = pick(['quake', 'mega', 'super', 'giant', 'tiny', 'moon', 'bowl', 'stilts'], lastHavocKind); lastHavoc = round; lastHavocKind = chaos; havocNext = round + 8 + Math.floor(Math.random() * 5);
     if (chaos === 'giant') ballT = BALLS[7];
     if (chaos === 'tiny') hoopT = HOOP_TYPES[2];
     if (chaos === 'moon') court = { ...court, g: Math.round(court.g * 0.5) };
@@ -1386,7 +1386,7 @@ function newMatch(isAttract) {
   if (SV.pname && !attract && !(net && net.ready) && !tutorial()) teams[0].roster[0].pname = SV.pname;
   if (SV.pname2 && !attract && !(net && net.ready) && !tutorial() && teams[0].roster[1] && !teams[0].roster[1].starPerk) teams[0].roster[1].pname = SV.pname2;
   mvpT = {}; halfDone = false; highlights = []; shots = []; teams.forEach(t => { t.hype = 0; t.hypeUntil = 0; t.hypeReady = false; if (!ultNet()) t.ultId = null; });
-  round = 0; havocNext = 4 + Math.floor(Math.random() * 3); startRound();
+  round = 0; havocNext = 6 + Math.floor(Math.random() * 3); startRound();
 }
 
 /* ---------- Audio ---------- */
@@ -1897,16 +1897,16 @@ const TUT = [
   { cast: 'solo', key: 'shot',     need: 1, title: "Shoot", text: "Hold W. A bar fills up. Let go to shoot.", big: "Hold W, then let go" },
   { cast: 'solo', key: 'green',    need: 1, title: "Hit the green", text: "Let go when the bar is on the green line. Green shots always go in!", big: "Let go on the green line" },
   { cast: 'solo', key: 'dunk',     need: 1, title: "Dunk it", text: "Hop to the hoop on the right with the ball. Get close to the rim and you dunk.", big: "Hop to the right hoop", zone: 'dunk' },
-  { cast: 'solo', key: 'selfoop',  need: 1, title: "Throw it to yourself", text: "Stand in the yellow zone. Tap E to throw the ball up high. Tap W when the circle gets small to catch and dunk it.", big: "Tap E, then tap W", zone: 'self' },
+  { cast: 'solo', key: 'selfoop',  need: 1, title: "Throw it to yourself", text: "Stand in the yellow zone. Tap E to throw the ball up high. Tap W when the circle gets small to catch and dunk it. Lob only works on the half of the court with your hoop.", big: "Tap E, then tap W", zone: 'self' },
   { cast: 'solo', key: 'glass',    need: 1, title: "Bounce it off the board", text: "Stand in the blue zone. Hold W and let go really fast. The ball bounces off the board. Jump and catch it.", big: "Quick tap on W", zone: 'glass' },
   { cast: 'solo', key: 'putback',  need: 1, title: "Catch the miss", text: "The ball will bounce off the rim. Jump and catch it before it hits the floor.", big: "Jump and catch it", zone: 'dunk' },
   { cast: 'solo', key: 'fake',     need: 1, title: "Pump fake", text: "Tap W two times fast with the ball. You trick the other player into jumping.", big: "Tap W two times fast" },
   { cast: 'solo', key: 'overfill', need: 1, title: "Don't hold too long", text: "If the bar gets to the top, it shoots by itself and misses. Try it once: hold W until it shoots.", big: "Hold W until it shoots" },
-  { cast: 'solo', key: 'hype',     need: 1, title: "Your Ultimate", text: isTouch ? "Big plays fill your Ultimate meter, the little bar next to your team's name. When it's full, the gold Ultimate button lights up above Lob. Tap it to set off your team's special move. You start with Green Zone, a much bigger green window, and unlock more Ultimates in the Locker as you level up." : "Big plays fill your Ultimate meter, the little bar next to your team's name. When it's full, press R to set off your team's special move. You start with Green Zone, a much bigger green window, and unlock more Ultimates in the Locker as you level up.", big: isTouch ? "Tap the Ultimate button" : "Press R for your Ultimate" },
-  { cast: 'solo', key: 'power',    need: 2, title: "Power-ups", text: isTouch ? "Power-ups fall from the sky as little glowing balls. Hop into one to grab it. Its icon and a timer show up by your team name. Some help you, like the jetpack, rocket and shield. Others mess with the other team, like freeze, lightning and banana. See them all in the Power-up guide. Grab 2." : "Power-ups fall from the sky as little glowing balls. Hop into one to grab it. Its icon and a timer show up in the corner by your team name. Some help you, like the jetpack, rocket and shield. Others mess with the other team, like freeze, lightning and banana. See them all in the Power-up guide (Locker, Settings). Grab 2.", big: "Hop into the power-up" },
+  { cast: 'solo', key: 'hype',     need: 1, title: "Your Ultimate", text: isTouch ? "Big plays fill your Ultimate meter, the little bar next to your team's name. When it's full, the gold Ultimate button lights up above Lob. Tap it to set off your team's special move. You start with Green Zone, a much bigger green window, and unlock more Ultimates under Career as you level up." : "Big plays fill your Ultimate meter, the little bar next to your team's name. When it's full, press R to set off your team's special move. You start with Green Zone, a much bigger green window, and unlock more Ultimates under Career as you level up.", big: isTouch ? "Tap the Ultimate button" : "Press R for your Ultimate" },
+  { cast: 'solo', key: 'power',    need: 2, title: "Power-ups", text: isTouch ? "Power-ups fall from the sky as little glowing balls. Hop into one to grab it. Its icon and a timer show up by your team name. Some help you, like the jetpack, rocket and shield. Others mess with the other team, like freeze, lightning and banana. See them all in the Power-up guide. Grab 2." : "Power-ups fall from the sky as little glowing balls. Hop into one to grab it. Its icon and a timer show up in the corner by your team name. Some help you, like the jetpack, rocket and shield. Others mess with the other team, like freeze, lightning and banana. See them all in the Power-up guide (in Settings). Grab 2.", big: "Hop into the power-up" },
   { cast: 'team', key: 'pass',     need: 1, title: "Pass", text: "You have a teammate now! Tap Q to pass them the ball.", big: "Tap Q to pass" },
   { cast: 'team', key: 'cns',      need: 1, title: "Catch and shoot", text: "Pass with Q. Then hold W right away to shoot. It's easier to hit a green this way.", big: "Tap Q, then hold W" },
-  { cast: 'team', key: 'alleyoop', need: 1, title: "Alley-oop", text: "Wait until your teammate is near the hoop. Tap E to throw it up to them. Tap W when the circle gets small.", big: "Tap E, then tap W" },
+  { cast: 'team', key: 'alleyoop', need: 1, title: "Alley-oop", text: "Wait until your teammate is near the hoop. Tap E to throw it up to them. Tap W when the circle gets small. Lob does nothing from your own half.", big: "Tap E, then tap W" },
   { cast: 'team', key: 'givego',   need: 1, title: "Give and go", text: "Pass with Q. Then tap E to throw it right back to your teammate. Score for an extra point.", big: "Tap Q, then tap E" },
   { cast: 'block', key: 'snatch',  need: 1, title: "Snatch it", text: "The other player has the ball. Hop into them and touch the ball with your hand to take it.", big: "Touch the ball to snatch it" },
   { cast: 'block', key: 'stuff',   need: 1, title: "Block a dunk", text: "Someone is going to dunk on the left hoop. Stand under it. When they jump, jump too and get your hand above the ball.", big: "Jump when they jump", zone: 'block' },
@@ -2144,6 +2144,7 @@ function lobFor(ti) {
   const h = ball.holder, t = teams[ti];
   if (state !== 'play' || !h || h.team !== ti || h.oop > 0 || h.dive > 0 || time < (h.passCD || 0)) return;
   if (h.dunkAnim) { dunkDish(h); return; }
+  if (hoops[ti] && Math.abs(hoops[ti].cx - h.x) > W / 2) return;   // wrong half of the court: the lob button does nothing
   const mate = lobTarget(h) || (canSelfLob(h) ? h : null);
   if (!mate) {   // no lob on: it's a pass instead
     if (players.some(q => q.team === ti && q !== h && !(q.down > 0) && !q.iceShatter)) { passBall(h); return; }
@@ -4069,8 +4070,8 @@ function posterVictim(v, dunker) {
   // ragdoll: you get thrown the way the dunk was travelling, harder the faster it came in, then bounce once off the floor
   const sp = Math.abs(dunker.vx || 0), dir = (sp > 40 ? Math.sign(dunker.vx) : 0) || dunker.facing || Math.sign(v.x - dunker.x) || 1;
   if (ball.holder === v) knockLoose(null);
-  v.down = 2.6; v.downCD = 3.4; v.posterT = 2.6; v.w = v.w * 0.3 + dir * (11 + Math.min(6, sp / 120)); v.vx = dir * clamp(280 + sp * 0.6, 280, 640); v.vy = Math.min(v.vy, -250 - Math.min(140, sp * 0.2)); v.grounded = false; v.y = Math.min(v.y, GROUND - 1); v.ragBounce = 1; v.ragT = 1.1;
-  setTimeout(() => { if (!(v.down > 0)) return; shake = Math.max(shake, 12); tone(70, 0.3, 'sine', 0.12, 0.5); for (let i = 0; i < 22; i++) particles.push({ x: v.x + dir * rand(10, 80), y: GROUND - 4, vx: rand(-260, 260), vy: rand(-160, -30), c: pick(['#d8cbb5', '#b9a98f', '#efe4cf']), life: rand(0.5, 0.9), max: 1, g: 500, s: rand(3, 7), puff: true }); }, 260);
+  // stunned stiff and upright for a beat, then timber: they tip forward like a plank and slam flat
+  v.down = 3.0; v.downCD = 3.8; v.posterT = 3.0; v.timber = 0.42; v.timberDir = dir; v.fell = false; v.facing = dir; v.w = 0; v.vx = dir * 40; if (!v.grounded) v.vy = Math.max(v.vy, 160); v.ragBounce = 0; v.ragT = 0; v.squash = -0.12;
   if (teams[v.team].frozen > 0) {
     v.iceShatter = true;
     for (let i = 0; i < 26; i++) spark(v.x + Math.sin(v.a) * v.L * rand(0, 1), v.y - Math.cos(v.a) * v.L * rand(0, 1), pick(['#e8f6ff', '#bfe6ff', '#9fd8ff', '#ffffff']), rand(-380, 380), rand(-460, 60), true);
@@ -4141,9 +4142,14 @@ function stepPlayers(dt) {
         // flat on the floor, then spring back up with a hop
         p.down -= dt;
         const side = Math.sign(p.a) || -p.facing;
-        if (p.posterT > 0) { p.posterT -= dt; p.vx *= Math.max(0, 1 - dt * 6); p.w += (60 * (side * flatMax(p) - p.a) - 10 * p.w) * dt; }   // flattened: all the way down
+        if (p.posterT > 0 && p.timber > 0) { p.timber -= dt; p.vx *= Math.max(0, 1 - dt * 10); p.a += (0 - p.a) * Math.min(1, dt * 16); p.w = 0; }   // stunned: stiff as a board, upright
+        else if (p.posterT > 0 && p.timberDir && !p.fell) {   // timber! tipping over, faster and faster
+          const d = p.timberDir; p.vx = 0; p.w += d * (17 * Math.sin(Math.min(1.45, Math.abs(p.a))) + 3.5) * dt; if (Math.abs(p.w) < 0.7) p.w = d * 0.7;
+          if (Math.abs(p.a) >= flatMax(p) - 0.03) { p.fell = true; p.a = d * flatMax(p); p.w = 0; p.squash = 0.3; shake = Math.max(shake, 12); tone(70, 0.3, 'sine', 0.12, 0.5); hiss(0.12, 0.05);
+            const hx = p.x + d * p.L * 0.9; for (let i = 0; i < 22; i++) particles.push({ x: hx + rand(-30, 30), y: GROUND - 4, vx: rand(-200, 200) + d * 80, vy: rand(-170, -30), c: pick(['#d8cbb5', '#b9a98f', '#efe4cf']), life: rand(0.5, 0.9), max: 1, g: 500, s: rand(3, 7), puff: true }); } }
+        else if (p.posterT > 0) { p.posterT -= dt; p.vx *= Math.max(0, 1 - dt * 6); p.w += (60 * (side * flatMax(p) - p.a) - 10 * p.w) * dt; }   // flattened: all the way down
         else p.w += (40 * (side * standMax(p) - p.a) - 8 * p.w) * dt;
-        if (p.down <= 0) { const wasPoster = p.posterT !== undefined && p.posterT <= 0.05 && p.posterT > -1; p.posterT = 0; p.w = 0; p.vx = 0; p.rising = wasPoster ? 0.9 : 0.6; p.squash = 0.2; tone(330, 0.1, 'triangle', 0.03, 1.4); }   // get up calmly, no launch
+        if (p.down <= 0) { const wasPoster = p.posterT !== undefined && p.posterT <= 0.05 && p.posterT > -1; p.posterT = 0; p.timber = 0; p.timberDir = 0; p.fell = false; p.w = 0; p.vx = 0; p.rising = wasPoster ? 0.9 : 0.6; p.squash = 0.2; tone(330, 0.1, 'triangle', 0.03, 1.4); }   // get up calmly, no launch
       } else if (p.rising > 0) {
         // ease back upright over ~0.6s instead of springing
         p.rising -= dt; p.w = 0; p.vx = clamp(p.vx * 0.8, -60, 60); p.a += (lt - p.a) * Math.min(1, dt * 5.5);
@@ -4211,6 +4217,7 @@ function stepPlayers(dt) {
         }
       } else { p.y = GROUND; p.vy = 0; }
     }
+    if (p.timber > 0 && p.posterT > 0 && !p.grounded) { p.a += (0 - p.a) * Math.min(1, dt * 14); p.w = 0; }   // stiff in the air too, until they land
     const MAXA = p.down > 0 ? (p.posterT > 0 ? flatMax(p) : standMax(p)) : p.rising > 0 ? Math.max(1.2, Math.abs(p.a)) : 1.2;
     if (p.a > MAXA) { p.a = MAXA; if (p.w > 0) p.w *= -0.25; }
     if (p.a < -MAXA) { p.a = -MAXA; if (p.w < 0) p.w *= -0.25; }
@@ -5333,7 +5340,7 @@ function drawPregame() {
     ctx.fillStyle = CREAM; ctx.font = `700 12px ${TEXT}`; ctx.fillText(msgs[mi] + '.'.repeat(1 + Math.floor(t * 3) % 3), lx + 20, 510);
     ctx.fillStyle = 'rgba(255,240,207,.15)'; rr(lx + 20, 520, 170, 7, 3.5); ctx.fill(); ctx.fillStyle = MUSTARD; rr(lx + 20, 520, Math.max(7, 170 * pr), 7, 3.5); ctx.fill();
     ctx.textAlign = 'right'; ctx.font = `800 12px ${TEXT}`; ctx.fillText(Math.round(pr * 100) + '%', W - 18, 524);
-    ctx.textAlign = 'center'; ctx.font = `500 11px ${TEXT}`; ctx.fillStyle = 'rgba(255,240,207,.6)'; ctx.fillText(isTouch ? 'Tap to start now' : 'Press any key to start now', W / 2, 486);
+    ctx.textAlign = 'left'; ctx.font = `500 10px ${TEXT}`; ctx.fillStyle = 'rgba(255,240,207,.55)'; ctx.fillText(isTouch ? 'Tap to start now' : 'Press any key to start now', lx + 20, 538);
     ctx.restore(); } }
   ctx.restore();
 }
@@ -7017,12 +7024,12 @@ function drawStatusCards(i, L, yy) {
   for (const S of list) {
     const id = i + S.k; if (statSeen[id] === undefined || statSeen[id] > now) statSeen[id] = now;
     const age = now - statSeen[id], k = ease(clamp(age / 0.3, 0, 1)), crest = !!S.crest;
-    const CW = crest ? 172 : 150, CH = crest ? 46 : (S.frac != null ? 46 : 40), R = crest ? 21 : 18, pad = R + 6;
+    const CW = crest ? 160 : 136, CH = crest ? 42 : (S.frac != null ? 40 : 34), R = crest ? 18 : 15, pad = R + 6;
     const x = (L ? 24 + pad : W - 24 - pad - CW) + (1 - k) * (L ? -90 : 90), y = yy;
     const bump = age < 0.45 ? 1 + Math.sin(clamp(age / 0.45, 0, 1) * Math.PI) * 0.06 : 1;
     ctx.save(); ctx.globalAlpha = k; ctx.translate(x + CW / 2, y + CH / 2); ctx.scale(bump, bump); ctx.translate(-(x + CW / 2), -(y + CH / 2));
     const hex = /^#[0-9a-f]{6}$/i.test(S.c || '');
-    const rimA = crest ? '#ffe9a0' : '#6d5d84', rimB = crest ? '#a8741a' : '#2a2038';
+    const rimA = crest ? '#ffe9a0' : '#4e4262', rimB = crest ? '#a8741a' : '#241b31';
     ctx.fillStyle = 'rgba(0,0,0,.38)'; cham(x - 3, y + 2, CW + 6, CH + 6, 9); ctx.fill();                     // drop shadow
     ctx.fillStyle = INKD; cham(x - 4, y - 4, CW + 8, CH + 8, 10); ctx.fill();                                // ink outline
     const rg = ctx.createLinearGradient(0, y - 3, 0, y + CH + 3); rg.addColorStop(0, rimA); rg.addColorStop(1, rimB); ctx.fillStyle = rg; cham(x - 2, y - 2, CW + 4, CH + 4, 9); ctx.fill();
@@ -7031,23 +7038,23 @@ function drawStatusCards(i, L, yy) {
     ctx.save(); cham(x + 2, y + 2, CW - 4, CH - 4, 6); ctx.clip(); const tg = ctx.createRadialGradient(L ? x : x + CW, y + CH / 2, 2, L ? x : x + CW, y + CH / 2, CW * 0.8); tg.addColorStop(0, hex ? S.c + '55' : 'rgba(255,255,255,.12)'); tg.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = tg; ctx.fillRect(x, y, CW, CH);
     if (crest) { const sh = ((now * 0.6) % 1.6) * (CW + 80) - 40; ctx.globalAlpha *= 0.22; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(x + sh, y); ctx.lineTo(x + sh + 22, y); ctx.lineTo(x + sh + 4, y + CH); ctx.lineTo(x + sh - 18, y + CH); ctx.fill(); }
     ctx.restore();
-    for (const [sx, sy] of [[x + 3, y + 3], [x + CW - 3, y + 3], [x + 3, y + CH - 3], [x + CW - 3, y + CH - 3]]) { ctx.fillStyle = INKD; ctx.beginPath(); ctx.arc(sx, sy, 3.2, 0, 7); ctx.fill(); ctx.fillStyle = crest ? '#fff3c4' : '#b7a6cf'; ctx.beginPath(); ctx.arc(sx - 0.5, sy - 0.5, 1.8, 0, 7); ctx.fill(); }
+    if (crest) for (const [sx, sy] of [[x + 3, y + 3], [x + CW - 3, y + 3], [x + 3, y + CH - 3], [x + CW - 3, y + CH - 3]]) { ctx.fillStyle = INKD; ctx.beginPath(); ctx.arc(sx, sy, 3.2, 0, 7); ctx.fill(); ctx.fillStyle = crest ? '#fff3c4' : '#b7a6cf'; ctx.beginPath(); ctx.arc(sx - 0.5, sy - 0.5, 1.8, 0, 7); ctx.fill(); }
     // icon socket jutting off the outer edge
     const sx = L ? x - 2 : x + CW + 2, sy = y + CH / 2;
     ctx.fillStyle = INKD; ctx.beginPath(); ctx.arc(sx, sy, R + 4, 0, 7); ctx.fill();
     const sg = ctx.createLinearGradient(0, sy - R, 0, sy + R); sg.addColorStop(0, rimA); sg.addColorStop(1, rimB); ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(sx, sy, R + 2, 0, 7); ctx.fill();
     const ig = ctx.createRadialGradient(sx, sy - 4, 2, sx, sy, R - 2); ig.addColorStop(0, hex ? shadeHex(S.c, -0.2) : '#2a1d3d'); ig.addColorStop(1, '#120b1b'); ctx.fillStyle = ig; ctx.beginPath(); ctx.arc(sx, sy, R - 2, 0, 7); ctx.fill();
-    ctx.save(); ctx.beginPath(); ctx.arc(sx, sy, R - 2, 0, 7); ctx.clip(); ctx.translate(sx, sy); ctx.rotate(now * 1.2); ctx.fillStyle = S.c; ctx.globalAlpha *= 0.22; for (let r = 0; r < 6; r++) { ctx.rotate(Math.PI / 3); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(R, -4); ctx.lineTo(R, 4); ctx.fill(); } ctx.restore();
+    
     if (S.icon === 'BALL') { ctx.fillStyle = '#e8732f'; ctx.beginPath(); ctx.arc(sx, sy, R * 0.55, 0, 7); ctx.fill(); ctx.strokeStyle = INKD; ctx.lineWidth = 1.6; ctx.stroke(); ctx.beginPath(); ctx.moveTo(sx - R * 0.55, sy); ctx.lineTo(sx + R * 0.55, sy); ctx.moveTo(sx, sy - R * 0.55); ctx.lineTo(sx, sy + R * 0.55); ctx.stroke(); }
     else powerIcon(S.icon, sx, sy, R / 19);
-    if (S.pulse || crest) { ctx.globalAlpha = k * (0.25 + 0.25 * Math.sin(now * 6)); ctx.strokeStyle = S.c; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sx, sy, R + 7 + Math.sin(now * 6) * 2, 0, 7); ctx.stroke(); ctx.globalAlpha = k; }
+    if (S.pulse || crest) { ctx.globalAlpha = k * (0.15 + 0.15 * Math.sin(now * 3)); ctx.strokeStyle = S.c; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sx, sy, R + 7 + Math.sin(now * 6) * 2, 0, 7); ctx.stroke(); ctx.globalAlpha = k; }
     // words
     const tx = L ? x + R + 8 : x + 12, wmax = CW - R - 22;
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; noCase = S.k === 'hr' || S.k === 'ht' || crest;
-    ctx.font = `800 10px ${TEXT}`; ctx.fillStyle = S.c; ctx.fillText(S.label, tx, y + (crest ? 16 : 14), wmax); noCase = false;
-    ctx.font = `${crest ? 20 : 16}px ${DISPLAY}`; ctx.fillStyle = INKD; const my = y + (crest ? 37 : S.frac != null ? 30 : 32); ctx.fillText(S.main, tx + 1, my + 1.5, wmax); ctx.fillStyle = crest ? '#ffd34d' : CREAM; ctx.fillText(S.main, tx, my, wmax);
-    if (S.frac != null) { const n = 10, gw = (CW - R - 26) / n, bx = L ? x + R + 8 : x + 10, byy = y + CH - 10; for (let q = 0; q < n; q++) { const on = (L ? q : n - 1 - q) < Math.ceil(S.frac * n); ctx.fillStyle = on ? S.c : 'rgba(255,240,207,.1)'; ctx.fillRect(bx + q * gw, byy, gw - 2, 4); } }
-    ctx.restore(); yy += CH + 14;
+    ctx.font = `800 10px ${TEXT}`; ctx.fillStyle = S.c; ctx.fillText(S.label, tx, y + (crest ? 15 : 13), wmax); noCase = false;
+    ctx.font = `${crest ? 18 : 15}px ${DISPLAY}`; ctx.fillStyle = INKD; const my = y + (crest ? 34 : S.frac != null ? 27 : 28); ctx.fillText(S.main, tx + 1, my + 1.5, wmax); ctx.fillStyle = crest ? '#ffd34d' : CREAM; ctx.fillText(S.main, tx, my, wmax);
+    if (S.frac != null) { const n = 10, gw = (CW - R - 26) / n, bx = L ? x + R + 8 : x + 10, byy = y + CH - 8; for (let q = 0; q < n; q++) { const on = (L ? q : n - 1 - q) < Math.ceil(S.frac * n); ctx.fillStyle = on ? S.c : 'rgba(255,240,207,.1)'; ctx.fillRect(bx + q * gw, byy, gw - 2, 3); } }
+    ctx.restore(); yy += CH + 10;
   }
   return yy;
 }
@@ -8114,14 +8121,14 @@ const GFX = {
       ['#ff4f6d', '#ff8a3d', '#ffd34d', '#5dff7a', '#2f7de1', '#9b7bff'].forEach((c, i) => { ctx.strokeStyle = c; ctx.globalAlpha = 0.85 * k; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(P.cx + dir * 90, P.cy, 90 - i * 6, dir > 0 ? Math.PI : Math.PI * 2 - e * Math.PI, dir > 0 ? Math.PI + e * Math.PI : 0); ctx.stroke(); }); ctx.globalAlpha = 1;
       for (let i = 0; i < 4; i++) { const u = t - i * 0.1; if (u < 0) continue; const x = P.cx + (i - 1.5) * 30, y = P.cy - 20 - u * 60, a = Math.max(0, 1 - u / 1.4); ctx.fillStyle = `rgba(255,255,255,${a})`; for (const [dx, dy, r] of [[0, 0, 10], [9, 3, 7], [-9, 3, 7]]) { ctx.beginPath(); ctx.arc(x + dx, y + dy, r * (0.6 + u * 0.5), 0, 7); ctx.fill(); } }
     } },
-  castle: { dur: 1.8,   // a little dragon swoops past breathing green fire over the rim
-    sfx() { hiss(0.9, 0.12); tone(160, 0.8, 'sawtooth', 0.04, 0.6); },
+  castle: { dur: 1.4,   // green dragon-fire bursts up out of the rim (the one dragon is saved for the team that got greened on)
+    sfx() { hiss(0.7, 0.1); tone(160, 0.6, 'sawtooth', 0.035, 0.6); },
     draw(g, t, P) {
-      const u = clamp(t / 1.5, 0, 1), dir = -P.out, x = P.cx - dir * 220 + dir * 440 * u, y = P.cy - 100 + Math.sin(u * Math.PI) * -30, wing = Math.sin(t * 14) * 12;
-      if (u > 0.2 && u < 0.75) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 9; i++) { const k = i / 8, fx = x + dir * (24 + k * 60), fy = y + 10 + k * 70; glowAt(fx, fy, 10 + k * 18, k < 0.4 ? '230,255,200' : '93,255,122', 0.55 * (1 - k * 0.4)); } ctx.restore(); }
-      ctx.save(); ctx.translate(x, y); ctx.scale(dir, 1); ctx.fillStyle = '#3a8a4a';
-      ctx.beginPath(); ctx.ellipse(0, 0, 22, 8, 0.15, 0, 7); ctx.fill(); ctx.beginPath(); ctx.moveTo(18, -2); ctx.lineTo(34, 2); ctx.lineTo(18, 6); ctx.closePath(); ctx.fill(); ctx.beginPath(); ctx.moveTo(-20, 0); ctx.quadraticCurveTo(-36, -8, -44, 4); ctx.lineTo(-34, 2); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#2a6a3a'; ctx.beginPath(); ctx.moveTo(-4, -4); ctx.lineTo(-14, -24 - wing); ctx.lineTo(8, -16 - wing * 0.6); ctx.closePath(); ctx.fill(); ctx.fillStyle = '#ffd34d'; ctx.beginPath(); ctx.arc(24, -1, 1.6, 0, 7); ctx.fill(); ctx.restore();
+      const u = clamp(t / 1.2, 0, 1), k = 1 - u; if (k <= 0) return;
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 12; i++) { const a = -Math.PI / 2 + (i / 11 - 0.5) * 1.3, r = 30 + u * 90 * (0.6 + (i % 3) * 0.2), fx = P.cx + Math.cos(a) * r, fy = P.cy - 6 + Math.sin(a) * r;
+        glowAt(fx, fy, 12 + u * 16, i % 2 ? '93,255,122' : '230,255,200', 0.5 * k); }
+      glowAt(P.cx, P.cy - 10, 40 + u * 30, '93,255,122', 0.35 * k); ctx.restore();
     } },
   disco: { dur: 2.0,   // a mirror ball drops over the rim, spinning, throwing beams
     sfx() { [0, 1, 2, 3].forEach(i => setTimeout(() => { tone(98, 0.15, 'sine', 0.1, 0.6); hiss(0.06, 0.05); }, i * 250)); tone(1568, 0.6, 'triangle', 0.02); },
@@ -8704,7 +8711,7 @@ function drawDoomWord(d) {
 const DOOM2_KIND = { arena: 'cry', ice: 'iceblock', moon: 'abduct', castle: 'deaddragon', haunted: 'dragunder', snow: 'snowman', water: 'chomp', beach: 'washaway', jungle: 'boulder', egypt: 'mummy',
   pirate: 'cannonblast', sky: 'fall', heavy: 'weight', candy: 'bubblegum', roof: 'pigeons', bounce: 'skyrocket', rain: 'fried', neon: 'derez', rome: 'thumbsdown', disco: 'ballcrush', cave: 'cavein', street: 'hydrant', ranch: 'lasso' };
 Object.assign(DOOM_KIND, DOOM2_KIND);
-const DOOM_ALT = { arena: ['weight'], ice: ['snowman'], moon: ['skyrocket'], castle: ['cannonblast', 'thumbsdown'], haunted: ['derez'], snow: ['iceblock'], water: ['bubblegum'], beach: ['chomp'], egypt: ['dragunder'], pirate: ['chomp'],
+const DOOM_ALT = { arena: ['weight'], ice: ['snowman'], moon: ['skyrocket'], haunted: ['derez'], snow: ['iceblock'], water: ['bubblegum'], beach: ['chomp'], egypt: ['dragunder'], pirate: ['chomp'],
   sky: ['pigeons'], heavy: ['skyrocket'], candy: ['weight'], roof: ['fall'], bounce: ['bubblegum'], rain: ['washaway'], neon: ['fried'], rome: ['cry'], disco: ['derez'], cave: ['dragunder'], street: ['cry'], ranch: ['cannonblast'], lava: ['fried'] };
 const THROW_CELEB = new Set(['SNOWBALL', 'LOLLIPOP', 'RAGE QUIT']);
 const TAUNTS = {
@@ -9673,7 +9680,7 @@ async function lbPush() {
 }
 function openLeaderboard() {
   openPanel('Leaderboard', `<div class="lbtabs" role="tablist">${LB_COLS.map(([k, n]) => `<button type="button" class="gtab" role="tab" data-lb="${k}" aria-selected="${k === lbTab}">${n}</button>`).join('')}</div><div class="lblist" aria-live="polite"><p class="lbmsg">Loading…</p></div>
-    <p class="lbfoot" data-keep>${acct && acct.id ? `You're on the board as <b>${cupEsc(SV.username || SV.pname || 'Player')}</b>. It updates a few seconds after each game.` : 'Sign in under Locker → Settings to get on the board.'}</p>`, [['Done', closePanel, 'red']]);
+    <p class="lbfoot" data-keep>${acct && acct.id ? `You're on the board as <b>${cupEsc(SV.username || SV.pname || 'Player')}</b>. It updates a few seconds after each game.` : 'Sign in from Settings to get on the board.'}</p>`, [['Done', closePanel, 'red']]);
   document.querySelectorAll('#panel [data-lb]').forEach(b => b.addEventListener('click', () => { lbTab = b.dataset.lb; document.querySelectorAll('#panel [data-lb]').forEach(x => x.setAttribute('aria-selected', String(x === b))); lbLoad(); }));
   if (acct && acct.id) lbPush(); lbLoad();
 }
@@ -10046,7 +10053,7 @@ function homeX() {   // the home screen, rebuilt: a top bar, a big Play now tile
   const ic = { tour: '<path d="M7 4h10v4a5 5 0 0 1-10 0zM5 5H3v2a3 3 0 0 0 3 3M19 5h2v2a3 3 0 0 1-3 3M12 13v4M8 20h8"/>', multi: '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5M15 15c3 0 6 1.5 6 4"/>', prac: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>' };
   const x = document.createElement('div'); x.id = 'hx'; x.dataset.keep = '';
   x.innerHTML = `<header class="hx-top"><div class="hx-logo">Hoop <span>Havoc</span></div>
-    <nav class="hx-nav" aria-label="Home"><button type="button" class="on" data-x="play">Play</button><button type="button" data-x="locker">Locker</button><button type="button" data-x="shop">Shop</button><button type="button" data-x="lb">Leaderboard</button><button type="button" data-x="settings">Settings</button></nav>
+    <nav class="hx-nav" aria-label="Home"><button type="button" class="on" data-x="play">Play</button><button type="button" data-x="locker">Locker</button><button type="button" data-x="shop">Shop</button><button type="button" data-x="career">Career</button><button type="button" data-x="lb">Leaderboard</button><button type="button" data-x="settings">Settings</button></nav>
     <div class="hx-me"></div></header>
     <div class="hx-main"><section class="hx-left">
       <button type="button" class="hx-hero" data-x="play">${ball}<small>Quick match</small><b>Play now</b><span class="hx-sub" id="hxSub"></span></button>
@@ -10058,19 +10065,20 @@ function homeX() {   // the home screen, rebuilt: a top bar, a big Play now tile
       <div class="hx-row"><span class="hx-setup"></span><button type="button" data-x="modes">More modes</button><button type="button" data-x="court">Court</button><button type="button" data-x="rules">Rules</button><button type="button" data-x="how">How to play</button><button type="button" data-x="trophies">Trophies</button><span class="hx-ver"></span></div>
     </section>
     <aside class="hx-right">
-      <div class="hx-card"><div class="hx-ch"><b id="hxLvl">Level 1</b><small id="hxXp"></small></div><div class="hx-bar"><i id="hxBarI"></i></div><small class="hx-next">Next level: +100 coins</small></div>
+      <div class="hx-card"><div class="hx-ch"><b id="hxLvl">Level 1</b><small id="hxXp"></small></div><div class="hx-bar"><i id="hxBarI"></i></div></div>
       <div class="hx-card hx-lbc"><div class="hx-ch"><b>Leaderboard</b><button type="button" class="hx-link" data-x="lb">See all</button></div><ol class="hx-lb" id="hxLb"><li class="hx-lbm">Loading…</li></ol></div>
     </aside></div>`;
   menu.appendChild(x);
   { const me = x.querySelector('.hx-me'); const cp = $('coinPill'), ac = $('bAcct'); if (cp) me.appendChild(cp); if (ac) me.appendChild(ac); }
   { const st = $('bSetup'), v = $('bVer'), sl = x.querySelector('.hx-setup'), vs = x.querySelector('.hx-ver'); if (st) x.querySelector('.hx-hero').after(st); if (v) vs.appendChild(v); if (sl) sl.remove(); }
-  const PAGES = ['locker', 'shop', 'lb', 'settings'];
+  const PAGES = ['locker', 'shop', 'career', 'lb', 'settings'];
   const setNav = k => x.querySelectorAll('.hx-nav [data-x]').forEach(b => { const on = b.dataset.x === k; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false'); });
   const go = k => { tone(700, 0.04, 'triangle', 0.025); const click = id => { const b = $(id); if (b) b.click(); };
     if (PAGES.includes(k)) {   // the top bar's sections open as full pages under the bar, not popups
       document.body.classList.add('hxpage'); hxPageKey = k; setNav(k);
-      if (k === 'locker') openLocker(); else if (k === 'shop') openShop(); else if (k === 'lb') openLeaderboard(); else openLocker('settings');
+      $('panel').dataset.page = k; if (k === 'locker') openLocker('team'); else if (k === 'shop') openShop(); else if (k === 'lb') openLeaderboard(); else if (k === 'career') openLocker('career'); else openLocker('settings');
       $('panel').dataset.page = k; return; }
+    if (k === 'trophies') { go('career'); openLocker('trophies'); return; }
     if (k === 'play' && document.body.classList.contains('hxpage')) { try { ballRoll(); } catch (e) {} setTimeout(() => closePanel(true), 120); return; }
     if (k === 'play') click('b1p'); else if (k === 'multi') click('b2p'); else if (k === 'prac') startGame(3); else if (k === 'locker') openLocker(); else if (k === 'shop') openShop(); else if (k === 'lb') openLeaderboard();
     else if (k === 'settings') openLocker('settings'); else if (k === 'trophies') openLocker('trophies'); else if (k === 'modes') click('bModes'); else if (k === 'court') click('bCourt'); else if (k === 'rules') click('bRules'); else if (k === 'how') click('bTut');
@@ -10093,7 +10101,7 @@ html body #menu .menu-in,html body #menu .slab,html body #menu .howto,html body 
 #hx button{font-family:inherit}
 .hx-top{display:flex;align-items:center;gap:calc(var(--u)*18);height:calc(var(--u)*50);padding:0 calc(var(--u)*22);background:rgba(10,6,16,.6);border-bottom:1px solid rgba(255,240,207,.12)}
 .hx-logo{font:400 calc(var(--u)*26)/1 var(--hype);color:#fff;text-shadow:0 calc(var(--u)*2) 0 #b3243b;white-space:nowrap}
-.hx-logo span{color:#ffbe2e;text-shadow:0 calc(var(--u)*2) 0 #1d55a6}
+.hx-logo span{color:#ff4b3e;text-shadow:0 calc(var(--u)*2) 0 #6e1410}
 .hx-nav{display:flex;gap:calc(var(--u)*4);flex:1}
 .hx-nav button{border:0;background:transparent;color:rgba(255,240,207,.72);font:400 calc(var(--u)*14)/1 var(--display);padding:calc(var(--u)*8) calc(var(--u)*12);border-radius:calc(var(--u)*8);cursor:pointer}
 .hx-nav button:hover{color:#fff;background:rgba(255,240,207,.08)}
@@ -10148,6 +10156,7 @@ html body #menu .menu-in,html body #menu .slab,html body #menu .howto,html body 
 .hx-nav button[data-x="shop"].on{background:#3ecf6a;color:#062412;box-shadow:0 calc(var(--u)*3) 0 #1d7a3a}
 .hx-nav button[data-x="lb"].on{background:#2f7de1;color:#fff;box-shadow:0 calc(var(--u)*3) 0 #1d55a6}
 .hx-nav button[data-x="settings"].on{background:#8e5ad8;color:#fff;box-shadow:0 calc(var(--u)*3) 0 #5a3394}
+.hx-nav button[data-x="career"].on{background:#ff8a3d;color:#2a1000;box-shadow:0 calc(var(--u)*3) 0 #a8501a}
 /* section pages: the panel fills the space under the top bar instead of floating as a popup */
 body.hxpage #panel{top:calc(var(--u)*50);background:rgba(15,10,23,.97)!important;animation:none!important;align-items:stretch;justify-content:stretch}
 body.hxpage #panel .sheet{width:100%!important;max-width:none!important;height:100%;max-height:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;padding:calc(var(--u)*14) calc(var(--u)*22) calc(var(--u)*12)!important;align-items:stretch;text-align:left}
@@ -10158,7 +10167,7 @@ body.hxpage #panelBtns{display:none}
 body.hxpage #panel .shopgrid,body.hxpage #panel .lblist{max-height:none}
 /* loading page */
 #boot .bt-logo{font:400 46px/1 var(--hype);color:#fff;text-shadow:0 3px 0 #b3243b;margin-bottom:6px}
-#boot .bt-logo span{color:#ffbe2e;text-shadow:0 3px 0 #1d55a6}
+#boot .bt-logo span{color:#ff4b3e;text-shadow:0 3px 0 #6e1410}
 #boot .bt-floor{width:220px;height:4px;margin-top:-14px;border-radius:9px;background:linear-gradient(90deg,transparent,rgba(255,240,207,.35),transparent)}
 #boot .bt-bar{width:220px;height:6px;box-shadow:0 0 14px rgba(255,190,46,.35)}
 #boot .bt-msg{position:relative;height:14px;width:220px;text-align:center}
@@ -10246,6 +10255,15 @@ html body #panel p,html body #panel li{line-height:1.4}
 html body .hx-coins,html body [id*="Coin"],html body #hxXp,html body .lbrow,html body #panel .price,html body #panel .stsum{font-variant-numeric:tabular-nums}
 html body small,html body .sub,html body .tag{letter-spacing:.01em}
 html body.hxpage #bSetup,html body.hxpage .hx-setup{visibility:hidden!important}
+html body.hxpage #panel .sheet{justify-content:flex-start!important;padding-top:calc(var(--u)*12)!important;gap:calc(var(--u)*8)}
+html body.hxpage #panelTitle{margin:0 0 calc(var(--u)*4)!important;line-height:1}
+html body.hxpage #panelBody{flex:1 1 auto!important;max-height:none!important;padding-bottom:calc(var(--u)*10)}
+html body.hxpage #panel .doors,html body.hxpage #panel .lvl{display:none!important}
+html body.hxpage #panel .shopv .btn{font-size:calc(var(--u)*17)!important;padding:.55em 1em!important}
+html body.hxpage #panel .shopbody{align-items:start}
+html body .pgsw{display:inline-flex;gap:4px;padding:4px;margin-bottom:calc(var(--u)*12);border-radius:999px;background:rgba(255,255,255,.06)}
+html body .pgsw button{border:0;border-radius:999px;padding:calc(var(--u)*7) calc(var(--u)*16);background:transparent;color:#b8aecb;font:700 calc(var(--u)*13)/1 var(--text);cursor:pointer}
+html body .pgsw button[aria-selected="true"]{background:#ff8a3d;color:#2a1000}
 html body.hxpage #panel{background:#140d1f!important;backdrop-filter:none!important}html body.hxpage #panel>.card,html body.hxpage #panel .pcard{background:transparent}
 </style>`);
 addCSS(`<style>
@@ -10339,7 +10357,7 @@ function netClose(quiet) {
   setTimeout(() => { try { n.conn && n.conn.close(); } catch (e) {} try { n.peer && n.peer.destroy(); } catch (e) {} try { n.bc && n.bc.close(); } catch (e) {} }, 150);
   clearTimeout(n.timer);
 }
-function netLost() {
+function netLost() { { const nb = $('netAway'); if (nb) nb.hidden = true; netAwayPaused = false; }
   if (!net) return;
   const was = net.ready; netClose(true);
   if (was) { const sc = teams.map(t => ({ n: niceName(t.name), s: t.score, c: t.color })); toMenu();
@@ -10490,12 +10508,22 @@ let netLast = null, netFull = null;
 // host: what the guest pressed
 setInterval(() => { if (!net || !net.ready || !net.rxAt) return; const q = performance.now() - net.rxAt; if (q > 6000 && !net.dropAt && !net.host && net.peer) { netDrop(); return; } if (q > 20000) netLost(); else if (q > 3500 && !net.lagShown) { net.lagShown = true; toast('Reconnecting…', 'Waiting to hear from your friend.'); } }, 1000);   // quiet for 3s: hang on; 12s: they're gone
 addEventListener('pagehide', () => { try { net && net.conn && net.conn.send({ t: 'bye' }); } catch (e) {} });
+let netAwayPaused = false;
+function netAwayMsg(on) {   // the other player left the app (or came back): everyone waits together
+  let b = $('netAway'); if (!b) { b = document.createElement('div'); b.id = 'netAway'; b.setAttribute('role', 'status'); b.dataset.keep = ''; b.innerHTML = '<i aria-hidden="true"></i><span><b>Paused</b><small>Your friend left the app. The game carries on when they\'re back.</small></span>'; $('wrap').appendChild(b); }
+  b.hidden = !on;
+  if (net && net.host) { if (on) { if (!paused) { paused = true; netAwayPaused = true; } } else if (netAwayPaused) { netAwayPaused = false; if ($('pause').hidden && !htOpen) paused = false; } }
+  if (!on && net && net.ready) toast('Back on', 'Your friend is back in the game.');
+}
+document.addEventListener('visibilitychange', () => { try { if (net && net.ready && net.conn) net.conn.send({ t: 'away', on: document.hidden }); } catch (e) {} });
+addCSS('<style>#netAway{position:absolute;z-index:30;left:50%;top:calc(var(--u,1px)*96);transform:translateX(-50%);display:flex;align-items:center;gap:calc(var(--u,1px)*12);padding:calc(var(--u,1px)*12) calc(var(--u,1px)*18);border-radius:calc(var(--u,1px)*14);background:rgba(20,13,31,.94);border:2px solid #ffbe2e;box-shadow:0 10px 30px rgba(0,0,0,.5);color:#fff0cf;pointer-events:none}#netAway[hidden]{display:none}#netAway i{width:calc(var(--u,1px)*26);height:calc(var(--u,1px)*26);border-radius:50%;background:#ffbe2e;position:relative;flex:none;animation:nAw 1.4s ease-in-out infinite}#netAway i::before,#netAway i::after{content:"";position:absolute;top:28%;width:14%;height:44%;background:#1b1226;border-radius:2px}#netAway i::before{left:32%}#netAway i::after{right:32%}#netAway span{display:flex;flex-direction:column;gap:2px}#netAway b{font:calc(var(--u,1px)*18)/1 var(--display)}#netAway small{font:600 calc(var(--u,1px)*12)/1.3 var(--text);color:#cfc4df}@keyframes nAw{50%{transform:scale(.88)}}@media (prefers-reduced-motion:reduce){#netAway i{animation:none}}</style>');
 function netRecv(m) {
   if (net) { net.rxAt = performance.now(); if (net.lagShown) { net.lagShown = false; toast('Back online', 'Your friend is back.'); } }
   if (!m || !net) return;
   if (m.t === 'ping') { net.conn.send({ t: 'pong', c: m.c }); return; }
   if (m.t === 'hello') { if (net.host && m.me && !m.re) { net.guest = m.me; netApplyTeams(); } if (m.re) { net.dropAt = 0; netLast = null; netHoopKey = ''; } return; }
   if (m.t === 'pong') { const r = performance.now() - m.c; netPing = netPing ? netPing * 0.7 + r * 0.3 : r; return; }
+  if (m.t === 'away') { try { netAwayMsg(!!m.on); } catch (e) {} return; }
   if (net.host) {
     if (m.t === 'st') netIn.steer = clamp(+m.s || 0, -1, 1);
     if (m.t === 'in') { const was = netIn.press; netIn.press = !!m.p; if (m.p && !was && !paused) { if (state === 'replay') endReplay(); else { teams[1].latch = true; if (state === 'play') contestPress(1); } } }
@@ -10658,24 +10686,31 @@ let rollBusy = false;
 function ballRoll() {
   if (rollBusy) return; rollBusy = true;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const ballSvg = '<svg viewBox="0 0 100 100"><defs><radialGradient id="rbG" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#ffb070"/><stop offset=".45" stop-color="#ef7a2c"/><stop offset="1" stop-color="#a8460f"/></radialGradient></defs><circle cx="50" cy="50" r="47" fill="url(#rbG)" stroke="#1b1226" stroke-width="4"/><g fill="none" stroke="#1b1226" stroke-width="3.2" stroke-linecap="round"><path d="M3 50h94M50 3v94"/><path d="M17 15c16 13 16 57 0 70M83 15c-16 13-16 57 0 70"/></g></svg>';
   const cov = document.createElement('div'); cov.id = 'hhRoll'; cov.setAttribute('aria-hidden', 'true');
-  cov.innerHTML = '<div class="rc"></div><div class="rb"><svg viewBox="0 0 100 100"><defs><radialGradient id="rbG" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#ffb070"/><stop offset=".45" stop-color="#ef7a2c"/><stop offset="1" stop-color="#a8460f"/></radialGradient></defs><circle cx="50" cy="50" r="47" fill="url(#rbG)" stroke="#1b1226" stroke-width="4"/><g fill="none" stroke="#1b1226" stroke-width="3.2" stroke-linecap="round"><path d="M3 50h94M50 3v94"/><path d="M17 15c16 13 16 57 0 70M83 15c-16 13-16 57 0 70"/></g><ellipse cx="34" cy="26" rx="13" ry="7" fill="#fff" opacity=".28" transform="rotate(-30 34 26)"/></svg></div><div class="rs"></div>';
+  cov.innerHTML = `<div class="rc"><div class="rl">Hoop <span>Havoc</span></div><i class="re"></i></div>${[0, 1, 2].map(k => `<div class="rt" style="opacity:${0.28 - k * 0.08}">${ballSvg}</div>`).join('')}<div class="rs"></div><div class="rb"><div class="rsp">${ballSvg}<i class="rsh"></i></div></div>`;
   document.body.appendChild(cov);
-  const rc = cov.querySelector('.rc'), rb = cov.querySelector('.rb'), rsh = cov.querySelector('.rs');
+  const rc = cov.querySelector('.rc'), rb = cov.querySelector('.rb'), rsp = cov.querySelector('.rsp'), rsh = cov.querySelector('.rs'), re = cov.querySelector('.re'), rts = [...cov.querySelectorAll('.rt')];
   if (reduce) { cov.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300 }).onfinish = () => { cov.remove(); rollBusy = false; }; return; }
-  const D = 820, hold = 140, t0 = performance.now();
+  const D = 900, hold = 160, t0 = performance.now(), hist = []; let lastHit = -1;
+  const puff = (x, y, B) => { for (let k = 0; k < 6; k++) { const d = document.createElement('i'); d.className = 'rd'; const sz = B * (0.06 + Math.random() * 0.06); d.style.cssText = `left:${x}px;top:${y}px;width:${sz}px;height:${sz}px`; cov.appendChild(d); d.animate([{ transform: 'translate(-50%,-50%) scale(.4)', opacity: 0.7 }, { transform: `translate(${-50 - (60 + Math.random() * 120)}%, ${-50 - Math.random() * 160}%) scale(1.6)`, opacity: 0 }], { duration: 520, easing: 'cubic-bezier(.2,.7,.3,1)' }).onfinish = () => d.remove(); } };
   const step = now => {
-    const vw = innerWidth, B = Math.min(innerHeight * 0.42, vw * 0.36), u = clamp((now - t0 - hold) / D, 0, 1), e = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
-    const cx = -B / 2 + e * (vw + B), rot = (cx + B / 2) / (B / 2) * 57.3, bounce = Math.abs(Math.sin(e * Math.PI * 3)) * B * 0.05 * (1 - e);
-    rb.style.width = rb.style.height = B + 'px'; rb.style.transform = `translate(${cx - B / 2}px, ${-bounce}px) rotate(${rot}deg)`;
-    rsh.style.width = B * 0.8 + 'px'; rsh.style.transform = `translateX(${cx - B * 0.4}px) scaleX(${1 - bounce / B})`;
-    rc.style.clipPath = `inset(0 0 0 ${Math.max(0, cx)}px)`;
-    if (u < 1) requestAnimationFrame(step); else { cov.remove(); rollBusy = false; }
+    const vw = innerWidth, vh = innerHeight, B = Math.min(vh * 0.4, vw * 0.34), u = clamp((now - t0 - hold) / D, 0, 1), e = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+    const cx = -B / 2 + e * (vw + B), rot = (cx + B / 2) / (B / 2) * 57.3, ph = Math.sin(e * Math.PI * 3), amp = B * 0.09 * (1 - e), bounce = Math.abs(ph) * amp;
+    const near = Math.abs(ph) < 0.18 && amp > 2 ? (0.18 - Math.abs(ph)) / 0.18 * (1 - e) : 0, groundY = vh * 0.62;
+    const hitIx = Math.round(e * 3); if (u > 0 && near > 0.6 && hitIx !== lastHit && hitIx > 0 && hitIx < 3) { lastHit = hitIx; puff(cx, groundY, B); try { tone(150 + hitIx * 30, 0.06, 'triangle', 0.035); } catch (er) {} }
+    rb.style.width = rb.style.height = B + 'px'; rb.style.transform = `translate(${cx - B / 2}px, ${groundY - B - bounce}px)`;
+    rsp.style.transform = `scale(${1 + near * 0.12}, ${1 - near * 0.14}) rotate(${rot}deg)`; rsp.style.transformOrigin = '50% 100%';
+    hist.unshift([cx, bounce, rot]); if (hist.length > 12) hist.pop();
+    rts.forEach((el, k) => { const h = hist[Math.min(hist.length - 1, 3 + k * 3)]; el.style.width = el.style.height = B + 'px'; el.style.transform = `translate(${h[0] - B / 2}px, ${groundY - B - h[1]}px) rotate(${h[2]}deg)`; });
+    rsh.style.width = B * 0.85 + 'px'; rsh.style.top = groundY - 8 + 'px'; rsh.style.transform = `translateX(${cx - B * 0.425}px) scale(${1 - bounce / (B * 0.4)})`; rsh.style.opacity = String(0.9 - bounce / B);
+    const edge = Math.max(0, cx); rc.style.clipPath = `inset(0 0 0 ${edge}px)`; re.style.left = edge + 'px';
+    if (u < 1) requestAnimationFrame(step); else cov.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160 }).onfinish = () => { cov.remove(); rollBusy = false; };
   };
   requestAnimationFrame(step);
-  try { [196, 247, 294].forEach((f, k) => setTimeout(() => tone(f, 0.08, 'triangle', 0.03), hold + k * 230)); } catch (e) {}
+  setTimeout(() => { if (document.contains(cov)) { cov.remove(); rollBusy = false; } }, 3000);   // never leave the cover up
 }
-addCSS('<style>#hhRoll{position:fixed;inset:0;z-index:2147483000;pointer-events:none}#hhRoll .rc{position:absolute;inset:0;background:radial-gradient(120% 90% at 50% 60%,#2a1d3d,#120b1b 70%);}#hhRoll .rc::after{content:"";position:absolute;left:0;right:0;top:62%;height:3px;background:rgba(255,240,207,.08)}#hhRoll .rb{position:absolute;left:0;top:calc(62% - var(--b,0px));will-change:transform;filter:drop-shadow(0 10px 14px rgba(0,0,0,.45))}#hhRoll .rb{top:auto;bottom:38%}#hhRoll .rb svg{width:100%;height:100%;display:block}#hhRoll .rs{position:absolute;left:0;bottom:calc(38% - 10px);height:18px;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.45),rgba(0,0,0,0))}</style>');
+addCSS('<style>#hhRoll{position:fixed;inset:0;z-index:2147483000;pointer-events:none;overflow:hidden}#hhRoll .rc{position:absolute;inset:0;background:radial-gradient(120% 90% at 50% 55%,#2a1d3d,#120b1b 70%)}#hhRoll .rc::after{content:"";position:absolute;left:0;right:0;top:62%;height:3px;background:rgba(255,240,207,.1)}#hhRoll .rl{position:absolute;left:50%;top:34%;transform:translate(-50%,-50%);font:clamp(28px,7vw,84px)/1 var(--hype,serif);color:#fff0cf;text-shadow:0 4px 0 #1b1226;white-space:nowrap;letter-spacing:.01em}#hhRoll .rl span{color:#ff4b3e;text-shadow:0 4px 0 #6e1410}#hhRoll .re{position:absolute;top:0;bottom:0;width:60px;margin-left:-60px;background:linear-gradient(90deg,rgba(255,138,61,0),rgba(255,138,61,.35));pointer-events:none}#hhRoll .rb,#hhRoll .rt{position:absolute;left:0;top:0;will-change:transform}#hhRoll .rsp{width:100%;height:100%;position:relative;filter:drop-shadow(0 8px 12px rgba(0,0,0,.45))}#hhRoll svg{width:100%;height:100%;display:block}#hhRoll .rt{filter:blur(2px)}#hhRoll .rs{position:absolute;left:0;height:16px;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.5),rgba(0,0,0,0))}#hhRoll .rd{position:absolute;border-radius:50%;background:#d8c6a8;transform:translate(-50%,-50%)}</style>');
 { const _tm2 = toMenu; toMenu = function () { const r = _tm2.apply(this, arguments); try { ballRoll(); } catch (e) {} return r; }; }
 { const _af = afterGame; afterGame = function (w) {
     const r = _af.apply(this, arguments);
@@ -10714,22 +10749,20 @@ function openWelcome() {
   $('wSkip').onclick = () => { closePanel(true); openTour(); };
 }
 const TOUR = [
-  { el: '.mark', t: 'Welcome to Hoop Havoc', d: 'Quick tour, about a minute. Use the arrow keys, or tap Next.' },
-  { el: '#b1p', t: 'Singleplayer', d: 'You against the CPU. Random teams by default, or play as your own team (set it up in the Locker).' },
-  { el: '#b2p', t: 'Multiplayer', d: 'Play a friend on this device, or online on their own device with a 4-letter code.' },
-  { el: '#bFoe', t: 'Rival colour', d: 'Pick the colour the other team wears. Random is the default.' },
-  { el: '.seg[aria-label="Team size"]', t: 'Teams', d: '1v1 or 2v2. Two players per side means alley-oops and give-and-gos.' },
-  { el: '.seg[aria-label="CPU difficulty"]', t: 'How good is the CPU?', d: 'Rookie, Pro or Legend. Auto adjusts to how you are doing.' },
-  { el: '#bModes', t: 'Modes', d: 'Everything else lives in here. Let\'s look inside.' },
-  { el: () => { const h = [...document.querySelectorAll('#panelBody .h3')].find(x => /party/i.test(x.textContent)); return h && h.nextElementSibling; }, open: 'modes', t: 'Party modes', d: 'Power Party rains power-ups, Havoc Mode makes every point a Havoc round, and the Gauntlet keeps going until you lose.' },
-  { el: () => [...document.querySelectorAll('#panelBody .mpick')].find(b => /tournament/i.test(b.textContent)), open: 'modes', t: 'Tournament', d: 'Six rounds, each with a twist and a rival with its own style. The final is best of 3. Win to climb from Bronze to Diamond.' },
-  { el: '#bCourt', t: 'Court', d: 'There are 24 courts. Play one, a few, or a new one every point.' },
-  { el: '#bRules', t: 'Rules', d: 'House rules like big heads, low gravity, turbo or win by 2.' },
-  { el: '#bLocker', t: 'Locker', d: 'Your team, your look, your trophies, your stats and your settings.' },
-  { el: '.gtabs', open: 'locker', t: 'Team & style', d: 'Pick a tab, then hover or tap anything to try it on. Locked gear shows the level it unlocks at.' },
-  { el: '.gkits', open: 'locker', t: 'Saved kits', d: 'Save up to 3 looks, each with its own team name and player name, and swap in one tap.' },
-  { el: '#lvlStrip', t: 'Levels', d: 'Every game earns XP. Level up to unlock jerseys, sneakers, trails and more, all the way to level 100.' },
-  { el: '#bVer', t: 'Updates', d: 'See everything that\'s new in each update.' },
+  { el: '.hx-logo', t: 'Welcome to Hoop Havoc', d: 'Quick tour, about a minute. Use the arrow keys, or tap Next.' },
+  { el: '.hx-hero', t: 'Play now', d: 'One tap starts a quick match against the CPU, using your match setup.' },
+  { el: '#bSetup', t: 'Match setup', d: 'Choose 1v1 or 2v2, and how good the CPU is: Rookie, Pro, Legend, or Auto, which gets tougher as you win.' },
+  { el: '.hx-tiles', t: 'Tournament, Multiplayer, Practice', d: 'Climb a six-round cup, play a friend on this device or online with a 4-letter code, or practise your greens.' },
+  { el: '.hx-row', t: 'More to play with', d: 'More modes (party modes, contests, the Gauntlet), Court to pick your courts, Rules for house rules like big heads, and How to play.' },
+  { el: '.hx-nav [data-x="locker"]', t: 'Locker', d: 'Everything you own: shot meters, colours, jerseys, sneakers, headbands, trails and score effects.' },
+  { el: '.gtabs', open: 'locker', t: 'Wear your gear', d: 'Pick a category, then tap anything to wear it. Hover to try it on first. Want more? Tap Get more in the Shop.' },
+  { el: '.hx-nav [data-x="shop"]', t: 'Shop', d: 'Spend your coins on new gear, sorted by rarity and price.' },
+  { el: '.shopv', open: 'shop', t: 'Preview before you buy', d: 'Tap any item to see it up close, then buy it or wear it from here.' },
+  { el: '.hx-nav [data-x="career"]', t: 'Career', d: 'Your team name and player names, your Ultimate, skills and star player, plus your stats and trophies.' },
+  { el: '.hx-nav [data-x="lb"]', t: 'Leaderboard', d: 'See how you stack up by level, wins, cups, greens and dunks.' },
+  { el: '.hx-nav [data-x="settings"]', t: 'Settings', d: 'Sound, controls, help, and your account. Sign in to save your progress and play on any device.' },
+  { el: () => { const c = $('hxLvl'); return c && c.closest('.hx-card'); }, t: 'Levels and coins', d: 'Every game earns XP and coins. Win, score, dunk and hit greens for more. Each level up pays 100 coins.' },
+  { el: '.hx-ver', t: 'Updates', d: 'See everything that\'s new in each update.' },
   { el: null, t: 'You\'re ready', d: null },
 ];
 let tourI = -1, tourRaf = 0, tourOpen = null;
@@ -10737,10 +10770,11 @@ function tourCtl() {
   return isTouch ? 'Tap or hold the court to hop and shoot. Use the Lob, Pass and Hype buttons on screen.' : '<kbd>W</kbd> or <kbd>↑</kbd> to hop, hold to shoot. <kbd>E</kbd> lob, <kbd>Q</kbd> pass, <kbd>A</kbd> <kbd>D</kbd> steer, <kbd>R</kbd> Hype Time.';
 }
 function tourEnsure(want) {
+  if (!want && document.body.classList.contains('hxpage')) { closePanel(true); tourOpen = null; return; }   // home steps need the home screen
   if (want === tourOpen) return;
   if (tourOpen) closePanel(true);
   tourOpen = want || null;
-  if (want === 'modes') openModes(); else if (want === 'locker') { openLocker('team'); }
+  if (want === 'modes') openModes(); else if (want === 'locker' || want === 'shop') { const nb = document.querySelector(`.hx-nav [data-x="${want}"]`); if (nb) nb.click(); else if (want === 'locker') openLocker('team'); else openShop(); }
 }
 function tourShow(i) {
   if (i < 0) i = 0; if (i >= TOUR.length) { tourEnd(); return; }
@@ -10800,7 +10834,7 @@ function openTourOld() {
     [ICON.modes, 'Modes', 'Online, tournaments, dunk contests, practice and more.'], [ICON.court, 'Court', 'Pick a court, or get a new one every point.'],
     [ICON.rules, 'Rules', 'Fun house rules like big heads or win by 2.'], [ICON.locker, 'Locker', 'Your team, your style, trophies and settings.'],
     [ICON.cpu, 'Teams and CPU', 'Pick 1v1 or 2v2, and how good the CPU is.']].map(r => row(...r)).join('')}</div>
-    <p style="margin:12px 0 0">You can replay the tutorial any time from Modes. Sign in from Locker, Settings to save your progress to an account.</p>`, [['Let\'s play', closePanel]]);
+    <p style="margin:12px 0 0">You can replay the tutorial any time from Modes. Sign in from Settings to save your progress to an account.</p>`, [['Let\'s play', closePanel]]);
 }
 const CH_DAY = [["d_win", "Win a game", "win", 1, 60], ["d_green", "Hit 3 greens", "greens", 3, 50], ["d_dunk", "Make 4 dunks", "dunks", 4, 50], ["d_block", "Get 2 blocks", "blocks", 2, 50], ["d_steal", "Get 2 steals", "steals", 2, 50], ["d_deep", "Make 2 deep shots", "deep", 2, 50], ["d_oop", "Finish 2 alley-oops", "oops", 2, 60], ["d_games", "Play 3 games", "games", 3, 40]], CH_WEEK = [["w_win", "Win 7 games", "win", 7, 300], ["w_green", "Hit 20 greens", "greens", 20, 300], ["w_dunk", "Make 30 dunks", "dunks", 30, 300], ["w_courts", "Win on 5 different courts", "courts", 5, 350], ["w_block", "Get 12 blocks", "blocks", 12, 250], ["w_cpu", "Beat a Legend CPU", "legend", 1, 400]];
 function weekKey(d = new Date()) { const t = new Date(d); t.setHours(0, 0, 0, 0); t.setDate(t.getDate() - ((t.getDay() + 6) % 7)); return dayKey(t); }
@@ -10921,7 +10955,7 @@ function lockerCosmetics(room) {
   room.querySelectorAll('[data-star]').forEach(b => { const S2 = STARS.find(x => x[1] === b.dataset.star); if (S2) { b.classList.add('cos'); b.style.setProperty('--rc', RARITY(S2[0])[1]); } });
 }
 // ---- the Team & style room, rebuilt as a garage: your player on the left, one category at a time on the right ----
-let garTab = 'jersey';
+let garTab = 'jersey', garOnly = null;
 const GAR_TABS = [['ult', 'Ultimate', '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>'], ['team', 'Team', '<path d="M12 2 4 6v6c0 5 3.5 9 8 10 4.5-1 8-5 8-10V6z"/>'], ['skills', 'Skills', '<path d="M4 20h4v-6H4zm6 0h4V9h-4zm6 0h4V4h-4z"/>'], ['meter', 'Shot meter', '<rect x="9" y="2" width="6" height="20" rx="3"/><rect x="9" y="5" width="6" height="3" fill="#5dff7a"/>'], ['colour', 'Colour', '<circle cx="12" cy="12" r="9"/>'], ['jersey', 'Jersey', '<path d="M8 3 3 6l2 5 2-1v11h10V10l2 1 2-5-5-3c-.5 1.5-2 2.5-4 2.5S8.5 4.5 8 3z"/>'],
   ['shoes', 'Sneakers', '<path d="M2 17h20v3H2zM3 16l1-8h5c1 2 2 3 5 4l6 1c1 .2 2 1.5 2 3z"/>'], ['band', 'Headband', '<circle cx="12" cy="13" r="8"/><path d="M3 9h18v4H3z" fill="#fff" opacity=".6"/>'], ['trail', 'Ball trail', '<circle cx="17" cy="8" r="4"/><path d="M13 9 3 19M12 6 4 12M15 12l-6 8" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>'],
   ['scorefx', 'Score effect', '<path d="M12 2l2.4 6.6L21 9l-5.2 4.2L17.6 20 12 16.2 6.4 20l1.8-6.8L3 9l6.6-.4z"/>'], ['star', 'Star player', '<circle cx="12" cy="7" r="4"/><path d="M4 21c0-5 3.5-8 8-8s8 3 8 8z"/>'], ['outfit', 'On court', '<path d="M3 5h18v14H3z" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M3 16l6-6 4 4 3-3 5 5"/>']];
@@ -10979,10 +11013,14 @@ const itemPrice = lv => Math.max(100, Math.round(lv * 22 / 10) * 10);   // early
 function bought(g, v) { return !!((SV.bought || {})[g + ':' + v]); }
 function grandL() { if (typeof SV.grandL !== 'number') { SV.grandL = lvlInfo().L; try { persist(); } catch (e) {} } return SV.grandL; }   // cosmetics are bought now; anything your level had already unlocked stays yours
 function owns(g, v, lv) { return (lv || 1) <= 1 || (lv || 1) <= grandL() || bought(g, v); }
+const GAR_SHOP = { meter: 'meters', colour: 'colour', jersey: 'jersey', shoes: 'shoes', band: 'band', trail: 'trail', scorefx: 'scorefx' };
+const garMore = g => GAR_SHOP[g] ? `<button type="button" class="gmore" data-keep data-gshop="${GAR_SHOP[g]}"><span>Get more in the Shop</span><b aria-hidden="true">→</b></button>` : '';
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-gshop]'); if (!b) return; e.stopPropagation(); shopTab = b.dataset.gshop; const nb = document.querySelector('.hx-nav [data-x="shop"]'); if (nb) nb.click(); else openShop(b.dataset.gshop); }, true);
+addCSS('<style>html body #panel .gmore{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:calc(var(--u,1px)*12);padding:calc(var(--u,1px)*11);border-radius:calc(var(--u,1px)*12);border:2px dashed rgba(62,207,106,.45);background:rgba(62,207,106,.07);color:#7ff0a0;font:700 calc(var(--u,1px)*13)/1 var(--text,system-ui);cursor:pointer}html body #panel .gmore:hover{background:rgba(62,207,106,.15);border-style:solid}</style>');
 function garPane() {
   const L = lvlInfo().L;
   if (garTab === 'skills') return skillsPane();
-  if (garTab === 'meter') { const eq = meterEq(); return `<p class="gdesc">The bar that fills when you hold to shoot. Let go in the green. Get more in the Shop.<span class="gcount">${METERS.filter(m => meterOwned(m[0])).length} / ${METERS.length} owned</span></p><div class="shopgrid">${METERS.map(m => { const own = meterOwned(m[0]); return `<button type="button" class="shopt${eq === m[0] ? ' eq' : ''}" data-meter="${m[0]}"><canvas class="shopc" data-pv="${m[0]}" aria-hidden="true"></canvas><b>${m[1]}</b><small class="${own ? 'own' : 'price'}">${eq === m[0] ? 'Equipped' : own ? 'Owned' : '🔒 In the Shop'}</small></button>`; }).join('')}</div>`; }
+  if (garTab === 'meter') { const eq = meterEq(); return `<p class="gdesc">The bar that fills when you hold to shoot. Let go in the green.<span class="gcount">${METERS.filter(m => meterOwned(m[0])).length} owned</span></p><div class="shopgrid">${METERS.filter(m => meterOwned(m[0])).map(m => `<button type="button" class="shopt${eq === m[0] ? ' eq' : ''}" data-meter="${m[0]}"><canvas class="shopc" data-pv="${m[0]}" aria-hidden="true"></canvas><b>${m[1]}</b><small class="own">${eq === m[0] ? 'Equipped' : 'Owned'}</small></button>`).join('')}</div>${garMore('meter')}`; }
   if (garTab === 'team') { const T = SV.team || {};
     return `<div class="gsec"><b class="glab">Team name</b><div class="gnames">${TEAM_NAMES.map(n => `<button type="button" class="gchip" data-gn="${n}" aria-pressed="${String(T.name === n)}">${tc(n)}</button>`).join('')}</div>
       <div class="gin"><input class="namein" id="gNameIn" maxlength="14" placeholder="Or type your own team name" value="${TEAM_NAMES.includes(T.name) ? '' : niceName(T.name || '')}" aria-label="Custom team name"></div></div>
@@ -10991,8 +11029,9 @@ function garPane() {
       <button class="tog" type="button" role="switch" data-gsw="useMine" aria-checked="${!!SV.useMine}"><span>Always play as my team<small>Keep your name and colours; only the opponent changes.</small></span><i></i></button></div>`; }
   const items = garItems(garTab), desc = { ult: (() => { const u = ULTS.find(x => x[0] === ((SV.style || {}).ult || 'green')) || ULTS[0]; return `<b class="gult">${u[3] || ''} ${u[1]}:</b> ${u[5]}<br><small class="gulth">Dunks, greens and blocks fill the meter next to your team name. When it glows, ${isTouch ? 'tap the Ultimate button' : 'press R'}.</small>`; })(), jersey: 'Printed across your jerseys, with matching shorts and socks.', shoes: 'High-tops for your players. The best ones shine and glow.', band: 'Headbands with knot tails that flutter when you run.', trail: 'Follows your shots and passes. Hover to preview it above.', scorefx: 'Goes off at the rim when your team scores. Hover to preview it above.', star: (() => { const S = STARS.find(x => x[1] === (SV.style || {}).star); return 'A named star joins your named player in 2v2 games, and each one has a real perk.' + (S ? ` ${S[1]}: ${S[5]}` : ' Pick one below.'); })(), colour: 'Your team colour, used on jerseys and the scoreboard.', outfit: 'What your players wear in games.' }[garTab] || '';
   const owned = items.filter(it => BUYABLE.has(garTab) ? owns(garTab, it[0], it[2]) : it[2] <= L).length;
-  return `<p class="gdesc">${desc}<span class="gcount">${owned} / ${items.length} unlocked</span></p><div class="ggrid${garTab === 'outfit' ? ' gwide' : ''}">${items.map(([v, n, lv, ic, sel, sub], i) => { const [rn, rc] = RARITY(lv), lk = BUYABLE.has(garTab) ? !owns(garTab, v, lv) : lv > L;
-    return `<button type="button" class="gt${lk ? ' lk' : ''}${garNew(lv) ? ' gnew' : ''}" data-g="${garTab}" data-v="${v}" data-lv="${lv}" aria-pressed="${String(!!sel)}" ${lk ? 'aria-disabled="true"' : ''} style="--rc:${rc};--i:${Math.min(i, 14)}">${ic}<b>${n}</b><small>${lk ? (BUYABLE.has(garTab) ? '🔒 In the Shop' : '🔒 Level ' + lv) : sub || rn}</small>${garNew(lv) && !lk ? '<em class="gnb">New</em>' : ''}</button>`; }).join('')}</div>`;
+  const showAll = garTab === 'ult' || garTab === 'star', isLk = it => BUYABLE.has(garTab) ? !owns(garTab, it[0], it[2]) : it[2] > L, shown = showAll ? items : items.filter(it => !isLk(it));   // the locker only holds what you own
+  return `<p class="gdesc">${desc}<span class="gcount">${showAll ? `${owned} / ${items.length} unlocked` : `${owned} owned`}</span></p><div class="ggrid${garTab === 'outfit' ? ' gwide' : ''}">${shown.map(([v, n, lv, ic, sel, sub], i) => { const [rn, rc] = RARITY(lv), lk = BUYABLE.has(garTab) ? !owns(garTab, v, lv) : lv > L;
+    return `<button type="button" class="gt${lk ? ' lk' : ''}${garNew(lv) ? ' gnew' : ''}" data-g="${garTab}" data-v="${v}" data-lv="${lv}" aria-pressed="${String(!!sel)}" ${lk ? 'aria-disabled="true"' : ''} style="--rc:${rc};--i:${Math.min(i, 14)}">${ic}<b>${n}</b><small>${lk ? '🔒 Level ' + lv : sub || rn}</small>${garNew(lv) && !lk ? '<em class="gnb">New</em>' : ''}</button>`; }).join('')}</div>${showAll ? '' : garMore(garTab)}`;
 }
 function garSide(over) {   // the player, wearing what you're hovering if you're trying something on
   const sv = SV.style, st = SV.team; if (over) { if (over.g === 'colour') SV.team = { ...(SV.team || {}), c: +over.v }; else if (['jersey', 'shoes', 'band'].includes(over.g)) SV.style = { ...(SV.style || {}), [over.g === 'jersey' ? 'pattern' : over.g]: over.g === 'band' ? +over.v : over.v }; }
@@ -11008,7 +11047,7 @@ function garage(room) {
   if (SV.garSeenL === undefined) { SV.garSeenL = lvlInfo().L; persist(); }
   garNewFrom = SV.garSeenL; if (SV.garSeenL !== lvlInfo().L) { SV.garSeenL = lvlInfo().L; persist(); } lockerDot();
   room.innerHTML = `<div class="gar"><aside class="gside"><div class="gside1">${garSide()}</div><canvas class="fxprev gfx" aria-label="Preview of your ball trail and score effect"></canvas><div class="gkits">${garKits()}</div></aside>
-    <section class="gmain">${(() => { const I = lvlInfo(); return `<div class="glvl"><b>Level ${I.L}</b><span class="xpbar"><i style="width:${I.cur / I.need * 100}%"></i></span><small>${I.cur} / ${I.need} XP</small></div>`; })()}<nav class="gtabs" role="tablist">${GAR_TABS.map(([k, n, ic]) => `<button type="button" class="gtab${k !== 'team' && garItems(k).some(it => garNew(it[2])) ? ' hasnew' : ''}" role="tab" data-gt="${k}" aria-selected="${String(garTab === k)}"><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg><span>${n}</span></button>`).join('')}</nav><div class="gpane">${garPane()}</div></section></div>`;
+    <section class="gmain">${(() => { const I = lvlInfo(); return `<div class="glvl"><b>Level ${I.L}</b><span class="xpbar"><i style="width:${I.cur / I.need * 100}%"></i></span><small>${I.cur} / ${I.need} XP</small></div>`; })()}<nav class="gtabs" role="tablist">${GAR_TABS.filter(t => !garOnly || garOnly.includes(t[0])).map(([k, n, ic]) => `<button type="button" class="gtab${k !== 'team' && garItems(k).some(it => garNew(it[2])) ? ' hasnew' : ''}" role="tab" data-gt="${k}" aria-selected="${String(garTab === k)}"><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg><span>${n}</span></button>`).join('')}</nav><div class="gpane">${garPane()}</div></section></div>`;
   const G = room.querySelector('.gar'), side = G.querySelector('.gside1'), pane = G.querySelector('.gpane'), kits = G.querySelector('.gkits');
   const hop = () => { side.classList.remove('eq'); void side.offsetWidth; side.classList.add('eq'); };
   const refresh = (all) => { side.innerHTML = garSide(); kits.innerHTML = garKits(); if (all) { pane.innerHTML = garPane(); pane.querySelectorAll('canvas[data-pv]').forEach(c2 => meterPreview(c2.dataset.pv, c2)); wireInputs(); } else pane.querySelectorAll('.gt').forEach(b => { const it = garItems(b.dataset.g).find(x => String(x[0]) === b.dataset.v); if (it) b.setAttribute('aria-pressed', String(!!it[4])); }); };
@@ -11053,6 +11092,12 @@ function openLocker(tab) {
   const room = document.createElement('div'); room.className = 'room'; while (doors.nextSibling) room.appendChild(doors.nextSibling); pb.appendChild(room);
   if (prev && prev !== next) { const ix = k => LOCKER_ROOMS.findIndex(r => r[0] === k); room.classList.add(ix(next) > ix(prev) ? 'from-r' : 'from-l'); }
   const ttl = $('panelTitle'); if (ttl) ttl.textContent = 'Locker room: ' + (LOCKER_ROOMS.find(r => r[0] === next) || ['', ''])[1];
+  if (document.body.classList.contains('hxpage')) {   // full pages: each page is one thing, no locker doors
+    if (ttl) ttl.textContent = { team: $('panel').dataset.page === 'career' ? 'Career' : 'Locker', career: 'Career', trophies: 'Career', settings: 'Settings' }[next] || ttl.textContent;
+    if ($('panel').dataset.page === 'career') { const sw = document.createElement('div'); sw.className = 'pgsw'; sw.setAttribute('role', 'tablist');
+      sw.innerHTML = [['team', 'Team'], ['career', 'Stats'], ['trophies', 'Trophies']].map(([k, l]) => `<button type="button" role="tab" data-pgsw="${k}" aria-selected="${k === next}">${l}</button>`).join('');
+      pb.insertBefore(sw, room); sw.querySelectorAll('[data-pgsw]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); openLocker(b.dataset.pgsw); })); } }
+  { const pg = document.body.classList.contains('hxpage') ? $('panel').dataset.page : null; garOnly = pg === 'locker' ? ['meter', 'colour', 'jersey', 'shoes', 'band', 'trail', 'scorefx', 'outfit'] : pg === 'career' ? ['team', 'ult', 'skills', 'star'] : null; if (garOnly && !garOnly.includes(garTab)) garTab = garOnly[0]; }
   if (next === 'team') { try { garage(room); } catch (e) { console.warn(e); try { lockerCosmetics(room); } catch (e2) {} } }
 }
 function openLocker0(tab) {
@@ -11579,8 +11624,15 @@ function drawTrailRibbon() {   // a soft tapered streak behind the ball, like a 
   ctx.globalCompositeOperation = gc; ctx.restore();
 }
 { const db0 = drawBall; drawBall = function () { drawTrailRibbon(); return db0.apply(this, arguments); }; }
-const GAME_VERSION = 169;
+const GAME_VERSION = 170;
 const UPDATES = [
+  [170, 'Cleaner pages, real ragdolls', ['Locker only shows gear you own, with a Get more in the Shop button. Career is a new page with your team, Ultimate, skills, stats and trophies. Settings is just settings.',
+    'Every page starts at the top of the screen and fills it. The logo\'s Havoc is red now.',
+    'Getting dunked on: you freeze stiff and upright for a beat, then topple over like a plank and slam the floor.',
+    'Online: if either player leaves the app, the game pauses for both until they\'re back.',
+    'Lob does nothing from your own half of the court.',
+    'A better ball roll back to the menu, slimmer status plates, a calmer Havoc glow, Havoc rounds about every 8 to 12 points, and one big dragon on Dragon Castle greens.',
+    'The site tour walks through the new home, Locker, Shop, Career, Leaderboard and Settings.']],
   [169, 'Living courts', ['The Courts picker shows a real picture of every court, with tags like Low gravity, Slippery, Sandy, Bouncy and Windy, and a tick on the ones you picked.',
     'Every court has its own atmosphere now: dust in the arena lights, embers on the volcano, bubbles under the sea, fireflies in the jungle and graveyard, sand on the wind, and sparkles at the party courts.',
     'A soft haze where the wall meets the floor gives every court more depth.']],
@@ -11732,13 +11784,13 @@ const UPDATES = [
   [91, 'Livelier screens', ['Menus spring in with a bounce, their rows slide in one after another and a light sheen sweeps across.', 'The home screen plays a short intro when it opens. Animations switch off if your device asks for reduced motion.']],
   [90, 'Cleaner home screen', ['The music, sound, effects and pause buttons no longer sit in the corner of the home screen. They come back once a game starts.']],
   [89, 'Tutorial controls', ['Move back and forth through the tutorial with the Back and Next buttons (or B and S).', 'The tutorial buttons only show during a lesson, never on other screens.', '3v3 has been removed. Games are 1v1 or 2v2.']],
-  [88, 'Accounts', ['Sign in with Google or email (Locker, Settings) and your level, XP, trophies and stats save to your account.', 'Play on another device and your progress comes with you. If both have progress, the one that is further along wins.', 'Forgot your password? There is a reset link.']],
+  [88, 'Accounts', ['Sign in with Google or email (in Settings) and your level, XP, trophies and stats save to your account.', 'Play on another device and your progress comes with you. If both have progress, the one that is further along wins.', 'Forgot your password? There is a reset link.']],
   [87, 'Replay switch', ['The Instant replays switch now turns off every replay during games, block replays included. It is on by default.', 'You can flip it from the pause menu too.', 'Long dunks ease into their arm swing instead of snapping.', 'No more Over the top text when you bounce off someone\'s head.', 'Hype time is now yours to fire: when your meter is full, press R (or → for the right player, or the glowing Hype button on phones). The screen glows in your color while it runs, and the tutorial has a new Hype time lesson.', 'After a game, a big XP bar fills up with level badges, a count-up, where your XP came from, and a flash when you level up.']],
   [86, 'New look', ['A blocky new look for every menu, with chunky bevelled buttons, square panels and pixel headings, in the Hoop Havoc colors.', 'On phones, the Pass button now shows up in the tutorial\'s teammate lessons.']],
   [85, 'Finishing touches', ['Fixed bugs where a finished dunk sometimes didn\'t count.', 'Fixed odd capitals in words like freeze and let\'s.', 'Every court has its own game-winner shower: snowflakes on Snow Day, bats in the graveyard, coins on the pirate ship, pixels in the arcade and more.', 'Crystal Cave greens light up a glowing halo of crystals; Colosseum greens raise a golden eagle and rain gold coins.']],
   [84, 'Bigger celebrations', ['Crystal Cave: the diamond bursts into gems and crystals grow out of the floor.', 'Dusty Ranch: a tumbleweed rolls by, then a big yeehaw.', 'Bouncy Castle: every flip bounces the floor, and the last one sticks the landing.', 'Moon Base: a rocket blasts off behind you.', 'Colosseum: trumpets, a golden laurel crown, and the emperor gives a thumbs up.', 'Heavy Planet: the ground pound cracks the floor and throws rocks.', 'Under the Sea: a whale swims by and spouts.', 'Volcano Island: the volcano erupts and a ring of fire circles you.', 'Jungle Temple: a giant python drops down from the trees.', 'Egyptian Sands: golden light beams and a sandstorm around the throne.', 'Pirate Ship: a cannon salute, and a parrot lands on your shoulder.', 'Neon Arcade: the other player gets a glitchy GAME OVER, and there are arcade cabinets on the court.', 'Disco Rink: colored spotlights sweep the floor.', 'Street Court has a city skyline, and the Colosseum has an emperor box.']],
   [83, 'Smoother', ['Dunks ease out of the slam instead of the arm snapping down.', 'Highlights: every big play is saved (even with replays off), and the best five play as a countdown to the play of the game.', 'Online: less delay for the friend who joins on a good connection.']],
-  [82, 'Level up', ['3 v 3 is here. Pick it next to 1 v 1 and 2 v 2.', 'Levels go all the way to 100, with a reward at every step: ball trails, headbands, jerseys and star players.', 'Ball trails have real shapes now: hearts, lightning bolts, stars, music notes, snowflakes and more.', 'Tournaments save your spot if you leave.', 'Dunk contest judges reward new dunks, oops, spins and broken glass, and say why.', 'Daily and weekly challenges for bonus XP (Modes, then Challenges).', 'Save codes: move your progress to another device (Locker, Settings).', 'Sound mixer with a crowd slider, plus a Study mix. Phones get button sizes and a vibration switch.', 'Modes are grouped, and online games keep your record.']],
+  [82, 'Level up', ['3 v 3 is here. Pick it next to 1 v 1 and 2 v 2.', 'Levels go all the way to 100, with a reward at every step: ball trails, headbands, jerseys and star players.', 'Ball trails have real shapes now: hearts, lightning bolts, stars, music notes, snowflakes and more.', 'Tournaments save your spot if you leave.', 'Dunk contest judges reward new dunks, oops, spins and broken glass, and say why.', 'Daily and weekly challenges for bonus XP (Modes, then Challenges).', 'Save codes: move your progress to another device (in Settings).', 'Sound mixer with a crowd slider, plus a Study mix. Phones get button sizes and a vibration switch.', 'Modes are grouped, and online games keep your record.']],
   [81, 'Celebrations', ['Snow Day: the shooter throws five snowballs at the other team. No more snowman.', 'Candy Land: lick the lollipop, then throw candy at the other team.', 'Dragon Castle: a dragon swoops in, and the shooter leaps up and slays it.', 'Beach: you ride on top of a big wave across the court.', 'The arena crowds shout things: 50 lines for dunks, greens, blocks, misses and close games.', '50 new announcer lines just for 1v1 and 3v3 games.']],
   [80, 'Easy to learn', ['New players get a welcome and a quick tour of the menu.', 'The tutorial uses short, simple words, and shows one big line telling you exactly what to do.', 'On phones and tablets the tutorial talks about the buttons on your screen.', 'The homepage has clearer words and icons on the buttons.']],
   [79, 'Showtime', ['A pregame intro: both teams, their players, the mode and the rules. Press any key to skip it.', 'Replays show the whole play from the lob or the start of the possession, at full speed until the finish.', 'The movie camera only kicks in for dunks, alley-oops and greens.', 'Getting dunked on sends you flying with a thud. Frozen players burst into chunks of ice.', 'Teammates run past everyone for high fives instead of getting stuck.', 'Game-winning dunks, tip-ins and shots each get their own ending in the court colors.', 'The timeout screen shows the game, the rules and the buttons.']],
@@ -11776,7 +11828,7 @@ const UPDATES = [
   [47, 'Polish Drop', ['Custom title cards for every court, better blocks, behind-the-back passes, real power-up icons and ice blocks.']],
   [46, 'New Look', ['A full UI revamp, court celebrations, and baskets that always count.']],
 ];
-const UPD_DATES = {169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
+const UPD_DATES = {170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
 const updDate = v => { if (UPD_DATES[v]) return UPD_DATES[v]; if (v < 63) return ''; for (let x = v + 1; x <= GAME_VERSION; x++) if (UPD_DATES[x]) return UPD_DATES[x]; return ''; };
 const updFmt = iso => { if (!iso) return 'Before Nov 18, 2026'; const dt = new Date(iso + 'T12:00:00'), same = dt.toDateString() === new Date().toDateString(); return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + (same ? ' · Today' : ''); };
 function updCard([v, t, items], latest) {
@@ -11847,8 +11899,8 @@ function drawHypeScreen(dt) {
     ctx.save(); ctx.setTransform(scale, 0, 0, scale, OXP, 0); const g = ctx.createLinearGradient(side, 0, i ? W - 140 : 140, 0); g.addColorStop(0, t.color); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.globalAlpha = a * Math.min(1, left * 4); ctx.fillStyle = g; ctx.fillRect(i ? W - 140 : 0, 0, 140, H); ctx.restore();
     if (state === 'play' && Math.random() < dt * 30) for (const p of players) if (p.team === i) particles.push({ x: p.x + rand(-14, 14), y: GROUND - 4, vx: rand(-20, 20), vy: rand(-180, -90), c: Math.random() < 0.5 ? t.color : '#ffd34d', life: 0.6, max: 0.6, g: -60, s: rand(3, 5), shape: Math.random() < 0.3 ? 'star' : undefined }); }
   if (chaos && HAVOC[chaos] && state !== 'over' && !attract) {   // Havoc round: the screen edges throb in its colour
-    const c = HAVOC[chaos].c, a2 = 0.16 + 0.1 * Math.sin(time * 4.5); ctx.save(); ctx.setTransform(scale, 0, 0, scale, OXP, 0);
-    const vg = ctx.createRadialGradient(W / 2, H / 2, H * 0.42, W / 2, H / 2, W * 0.62); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, c); ctx.globalAlpha = a2; ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H); ctx.restore(); }
+    const c = HAVOC[chaos].c, a2 = 0.1 + 0.025 * Math.sin(time * 1.6); ctx.save(); ctx.setTransform(scale, 0, 0, scale, OXP, 0);
+    const vg = ctx.createRadialGradient(W / 2, H / 2, H * 0.5, W / 2, H / 2, W * 0.66); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, c); ctx.globalAlpha = a2; ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H); ctx.restore(); }
   const f = hypeFlash; if (!f) return; f.t += dt; if (f.t > 1.4) { hypeFlash = null; return; }
   /* compact slanted ribbon that whips in from the team's side, holds, then whips out */
   ctx.save(); ctx.setTransform(scale, 0, 0, scale, OXP, 0); const sd = f.i ? 1 : -1, T = f.t;
