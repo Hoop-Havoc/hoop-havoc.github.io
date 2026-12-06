@@ -5920,6 +5920,34 @@ function drawBackground0() {
   }
 }
 const LIGHTS_X = [W * 0.22, W * 0.5, W * 0.78];
+/* ambient atmosphere per court: deterministic motes (no per-frame allocation) plus a soft haze where the wall meets the floor */
+const AMB = { arena: ['dust', '#fff4d6', 26], ice: ['dust', '#e8f6ff', 22], rome: ['dust', '#ffe2b0', 22], moon: ['twinkle', '#ffffff', 24], sky: ['twinkle', '#fffbe6', 20],
+  lava: ['ember', '#ff8a3d', 30], castle: ['ember', '#ffb347', 22], heavy: ['ember', '#ff6a4d', 22], water: ['bubble', '#bfefff', 26], jungle: ['firefly', '#d8ff6a', 18], haunted: ['firefly', '#9dffcf', 18],
+  egypt: ['sand', '#f3d89a', 34], ranch: ['sand', '#e6c48e', 28], beach: ['sand', '#fff0c8', 16], candy: ['spark', '#ff9ad5', 20], bounce: ['spark', '#ffffff', 16], disco: ['spark', '#ff6af0', 26], neon: ['spark', '#6af7ff', 22],
+  cave: ['glint', '#9ff3ff', 22], roof: ['dust', '#ffd9a8', 14], street: ['dust', '#d8dde8', 12], pirate: ['sand', '#e8f4ff', 14] };
+const hsh = (n, k) => { const x = Math.sin(n * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); };
+function drawAmbient() {
+  if (!court) return; const A = AMB[court.deco];
+  // haze band: the room's own colour, so every court gets a little depth at the baseline
+  const wc = (court.wall && court.wall[1]) || '#000', hz = ctx.createLinearGradient(0, GROUND - 70, 0, GROUND + 4); hz.addColorStop(0, 'rgba(0,0,0,0)'); hz.addColorStop(1, wc);
+  ctx.save(); ctx.globalAlpha = 0.28; ctx.fillStyle = hz; ctx.fillRect(0, GROUND - 70, W, 74); ctx.restore();
+  if (!A || RM) return;
+  const [kind, c, n0] = A, n = WEAK_PC || lite ? Math.ceil(n0 / 2) : n0, t = time;
+  ctx.save(); ctx.fillStyle = c; ctx.strokeStyle = c;
+  for (let i = 0; i < n; i++) {
+    const r1 = hsh(i, 1), r2 = hsh(i, 2), r3 = hsh(i, 3), sp = 0.4 + r3 * 0.8; let x, y, a, sz;
+    if (kind === 'dust') { x = (r1 * W + Math.sin(t * 0.3 + i) * 30) % W; y = 40 + ((r2 * (GROUND - 60) - t * 6 * sp) % (GROUND - 60) + GROUND - 60) % (GROUND - 60); a = 0.18 + 0.15 * Math.sin(t * 1.3 + i); sz = 1 + r3 * 1.6; }
+    else if (kind === 'twinkle') { x = r1 * W; y = 20 + r2 * (GROUND - 120); a = Math.max(0, Math.sin(t * (1 + r3 * 2) + i * 2.3)) * 0.8; sz = 1 + r3 * 1.5; ctx.globalAlpha = a; ctx.fillRect(x - sz * 2.5, y - 0.5, sz * 5, 1); ctx.fillRect(x - 0.5, y - sz * 2.5, 1, sz * 5); continue; }
+    else if (kind === 'ember') { const L = GROUND + 20; y = L - ((t * 40 * sp + r2 * L) % L); x = r1 * W + Math.sin(t * 2 * sp + i) * 14; a = 0.9 * (y / L); sz = 1.2 + r3 * 2; ctx.globalAlpha = a * 0.35; ctx.beginPath(); ctx.arc(x, y, sz * 2.6, 0, 7); ctx.fill(); }
+    else if (kind === 'bubble') { const L = GROUND + 20; y = L - ((t * 34 * sp + r2 * L) % L); x = r1 * W + Math.sin(t * 2.4 * sp + i) * 8; sz = 2 + r3 * 4; ctx.globalAlpha = 0.45; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(x, y, sz, 0, 7); ctx.stroke(); ctx.globalAlpha = 0.6; ctx.beginPath(); ctx.arc(x - sz * 0.35, y - sz * 0.35, sz * 0.25, 0, 7); ctx.fill(); continue; }
+    else if (kind === 'firefly') { x = r1 * W + Math.sin(t * 0.7 * sp + i * 3) * 40; y = GROUND - 30 - r2 * 220 + Math.cos(t * 0.9 * sp + i) * 20; a = Math.max(0, Math.sin(t * (0.8 + r3) + i * 1.7)) ; sz = 1.6; ctx.globalAlpha = a * 0.3; ctx.beginPath(); ctx.arc(x, y, 7, 0, 7); ctx.fill(); }
+    else if (kind === 'sand') { const L = W + 80; x = ((r1 * L + t * 90 * sp) % L) - 40; y = GROUND - 8 - r2 * 160 + Math.sin(t * 3 * sp + i) * 6; a = 0.35 * (1 - r2 * 0.6); ctx.globalAlpha = a; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 10 - r3 * 14, y + 1); ctx.stroke(); continue; }
+    else if (kind === 'spark') { x = r1 * W; y = 30 + ((r2 * (GROUND - 40) + t * 20 * sp) % (GROUND - 40)); a = Math.max(0, Math.sin(t * 3 * sp + i)) * 0.7; sz = 1.5 + r3 * 2; ctx.globalAlpha = a; ctx.save(); ctx.translate(x, y); ctx.rotate(t + i); ctx.fillRect(-sz, -sz * 0.3, sz * 2, sz * 0.6); ctx.fillRect(-sz * 0.3, -sz, sz * 0.6, sz * 2); ctx.restore(); continue; }
+    else { x = r1 * W; y = 40 + r2 * (GROUND - 80); a = Math.pow(Math.max(0, Math.sin(t * (0.6 + r3) + i * 2.1)), 6); sz = 1.5 + r3 * 2; ctx.globalAlpha = a; ctx.beginPath(); ctx.moveTo(x, y - sz * 3); ctx.lineTo(x + sz * 0.7, y); ctx.lineTo(x, y + sz * 3); ctx.lineTo(x - sz * 0.7, y); ctx.fill(); continue; }
+    ctx.globalAlpha = Math.max(0, Math.min(1, a)); ctx.beginPath(); ctx.arc(x, y, sz, 0, 7); ctx.fill();
+  }
+  ctx.restore();
+}
 function drawLights() {
   // arena light cones from the rafters
   if (!(court.deco === 'arena' || court.deco === 'ice')) return;
@@ -9055,7 +9083,7 @@ function draw() {
   ctx.setTransform(scale * z, 0, 0, scale * z, OXP + scale * (W / 2 - ccx * z + sx), scale * (H / 2 - ccy * z + sy));
   if (OXP > 0) { ctx.save(); drawWideSides(ccx); ctx.restore(); }
   const restore = state === 'replay' && replay && rec.length ? applySnap(replayFrame()) : null;
-  ctx.save(); ctx.translate((ccx - W / 2) * 0.28, 0); drawBackground(); ctx.restore(); drawLights(); drawFloor(); drawFloorFx(); if (splats.length) drawSplats(); if (tutorial() && !restore) drawTutorialWorld(); if (!restore && !attract) drawLandingSpots();
+  ctx.save(); ctx.translate((ccx - W / 2) * 0.28, 0); drawBackground(); ctx.restore(); try { drawAmbient(); } catch (e) {} drawLights(); drawFloor(); drawFloorFx(); if (splats.length) drawSplats(); if (tutorial() && !restore) drawTutorialWorld(); if (!restore && !attract) drawLandingSpots();
   if (restore) drawReplaySpot();   // no afterimage ghosts trailing the scorer: clean motion only
   if (court.gloss && !lite) {
     // mirror the players and ball in a glossy floor
@@ -10234,7 +10262,7 @@ html body #panel .sp.auto{align-items:center;font:800 calc(var(--u,1px)*22)/1 va
 html body #panel .stsum{margin:calc(var(--u,1px)*2) 0 0;text-align:center;padding:calc(var(--u,1px)*8) calc(var(--u,1px)*14);border-radius:calc(var(--u,1px)*10);background:rgba(255,255,255,.05);font:600 calc(var(--u,1px)*13)/1.3 var(--text,system-ui);color:#d8cfe6}
 @media (max-width:640px){html body #panel .stg.four{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>`);
-function syncSetupChip() { const b = $('bSetup'); if (!b) return; const size = (document.querySelector('#menu [data-size][aria-pressed="true"], #panel [data-size][aria-pressed="true"]') || {}).textContent || '2 v 2', d = (document.querySelector('#menu [data-d][aria-pressed="true"], #panel [data-d][aria-pressed="true"]') || {}).textContent || 'Pro';
+function syncSetupChip() { const b = $('bSetup'); if (!b) return; b.dataset.keep = ''; const size = (document.querySelector('#menu [data-size][aria-pressed="true"], #panel [data-size][aria-pressed="true"]') || {}).textContent || '2 v 2', d = (document.querySelector('#menu [data-d][aria-pressed="true"], #panel [data-d][aria-pressed="true"]') || {}).textContent || 'Pro';
   b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>${size.replace(/\s/g, '')} · ${d}`; }
 function closePanel(now) {
   if (now === true && document.body.classList.contains('hxpage')) { document.body.classList.remove('hxpage'); hxPageKey = null; delete $('panel').dataset.page; if (hxSetNav) hxSetNav('play'); } { const op = document.querySelector('#panel .opts.inpanel'), more = document.querySelector('#menu .more'); if (op && more && now === true) { op.classList.remove('inpanel'); more.after(op); syncSetupChip(); } } const P = $('panel'); if (P.classList.contains('hhout') && now !== true) return; if (now !== true && !P.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches) { P.classList.add('hhout'); clearTimeout(P._ot); P._ot = setTimeout(() => closePanel(true), 170); return; } clearTimeout(P._ot); P.classList.remove('hhout'); $('panel').hidden = true; if (!$('menu').hidden) { syncLevel(); syncMenuBtns(); } }
@@ -10810,13 +10838,48 @@ function openModes() {
   $('panelBody').querySelectorAll('[data-m]').forEach(b => b.onclick = () => MODES[+b.dataset.m][2]());
 }
 const COURT_BADGE = {"star": "<path d=\"M12 2l2.9 6.2 6.8.8-5 4.6 1.4 6.7L12 17l-6 3.3 1.3-6.7-5-4.6 6.8-.8z\"/>", "crown": "<path d=\"M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z\"/>", "flake": "<path d=\"M11 2h2v20h-2zM2 11h20v2H2zM4.2 5.6l1.4-1.4 14.2 14.2-1.4 1.4zM18.4 4.2l1.4 1.4L5.6 19.8l-1.4-1.4z\"/>", "leaf": "<path d=\"M20 3C9 3 4 9 4 16c0 2 .5 3.5 1 5l1.5-1.2C7 15 11 11 16 9c-4 3-7 6-8.5 10.5C17 20 21 13 20 3z\"/>", "heart": "<path d=\"M12 21l-1.5-1.3C5 15 2 12 2 8.3 2 5.3 4.3 3 7.3 3c1.7 0 3.4.8 4.7 2.1C13.3 3.8 15 3 16.7 3 19.7 3 22 5.3 22 8.3c0 3.7-3 6.7-8.5 11.4z\"/>", "gem": "<path d=\"M6 3h12l4 6-10 12L2 9z\"/>", "note": "<path d=\"M9 3.5 20 1v14.2a3.3 3.3 0 1 1-2.2-3.1V6.1L11.2 7.6v10.6A3.3 3.3 0 1 1 9 15.1z\"/>", "coin": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path fill=\"rgba(0,0,0,.3)\" d=\"M11 6h2v12h-2z\"/>", "bat": "<path d=\"M12 8l1.5-3 1 3c2-1.5 5-2 8-1-1.5 1-2 3-2 5-1.5-1-3-1-4 .5-1-1-2.5-1-4.5 3.5-2-4.5-3.5-4.5-4.5-3.5-1-1.5-2.5-1.5-4-.5 0-2-.5-4-2-5 3-1 6-.5 8 1l1-3z\"/>", "pixel": "<path d=\"M3 3h8v8H3zM13 13h8v8h-8zM13 3h8v8h-8z\" opacity=\".6\"/><path d=\"M3 13h8v8H3z\"/>", "bolt": "<path d=\"M13 2L4 14h7l-1 8 9-12h-7z\"/>"};
+const COURT_TH = {};
+function courtThumb(C) {   // a real snapshot of the court's backdrop and floor, drawn once offscreen and kept
+  if (COURT_TH[C.deco]) return COURT_TH[C.deco];
+  const tw = 320, th = 180, c2 = document.createElement('canvas'); c2.width = tw; c2.height = th;
+  const keep = { ctx, court }; let url = null;
+  try { ctx = c2.getContext('2d'); court = C; ctx.setTransform(tw / W, 0, 0, th / H, 0, 0); ctx.fillStyle = '#12131b'; ctx.fillRect(0, 0, W, H);
+    try { drawBackground(); } catch (e) {} try { drawLights(); } catch (e) {} try { drawFloor(); } catch (e) {} try { hoops.forEach((h, i) => drawHoop(h, i)); } catch (e) {}
+    url = c2.toDataURL('image/jpeg', 0.82); }
+  catch (e) { url = null; }
+  finally { ctx = keep.ctx; court = keep.court; }
+  if (url) COURT_TH[C.deco] = url; return url;
+}
+addCSS(`<style>
+html body #panel .chead{display:flex;gap:calc(var(--u,1px)*12);align-items:stretch;margin-bottom:calc(var(--u,1px)*12)}html body #panel .chead p{margin:0;flex:1;align-self:center}
+html body #panel .cgrid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(var(--u,1px)*150),1fr));gap:calc(var(--u,1px)*12)}
+html body #panel .ccard{position:relative;display:flex;flex-direction:column;gap:calc(var(--u,1px)*5);padding:calc(var(--u,1px)*6) calc(var(--u,1px)*6) calc(var(--u,1px)*9);border-radius:calc(var(--u,1px)*14);border:2px solid rgba(255,255,255,.08);background:linear-gradient(180deg,#2a1f3a,#1a1226);color:#fff0cf;cursor:pointer;text-align:left;font:inherit;transition:transform .15s,border-color .15s,box-shadow .15s}
+html body #panel .ccard:hover{transform:translateY(-3px);border-color:rgba(255,255,255,.25)}
+html body #panel .ccard[aria-pressed="true"]{border-color:#ffbe2e;box-shadow:0 0 0 3px rgba(255,190,46,.3),0 10px 22px rgba(0,0,0,.4)}
+html body #panel .cth{position:relative;display:block;aspect-ratio:16/9;border-radius:calc(var(--u,1px)*9);overflow:hidden;background:var(--cbg)}
+html body #panel .cth img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .35s,transform .35s;transform:scale(1.06)}html body #panel .cth img.on{opacity:1;transform:none}
+html body #panel .ccard:hover .cth img.on{transform:scale(1.05)}
+html body #panel .cth .cbadge{position:absolute;top:6px;left:6px;width:22px;height:22px;display:grid;filter:drop-shadow(1px 2px 0 rgba(0,0,0,.6))}html body #panel .cth .cbadge svg{width:100%;height:100%;fill:currentColor}
+html body #panel .ccheck{position:absolute;top:6px;right:6px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:#ffbe2e;color:#1b1226;font:900 13px/1 var(--text,system-ui);font-style:normal;border:2px solid #1b1226;transform:scale(0);transition:transform .2s cubic-bezier(.3,1.6,.5,1)}
+html body #panel .ccard[aria-pressed="true"] .ccheck{transform:scale(1)}
+html body #panel .ccard .nm{padding:0 calc(var(--u,1px)*3);font:calc(var(--u,1px)*16)/1.05 var(--display,inherit)}
+html body #panel .ctr{display:flex;gap:4px;flex-wrap:wrap;padding:0 calc(var(--u,1px)*3)}html body #panel .ctr em{font:700 calc(var(--u,1px)*10)/1 var(--text,system-ui);font-style:normal;padding:3px 7px;border-radius:99px;color:var(--tc);background:color-mix(in srgb,var(--tc) 16%,transparent)}
+html body #panel .ccard.call{min-width:calc(var(--u,1px)*170);justify-content:center;padding:calc(var(--u,1px)*12) calc(var(--u,1px)*14)}html body #panel .ccard.call small{color:#b8aecb;font:600 calc(var(--u,1px)*11)/1.2 var(--text,system-ui)}
+@media (max-width:640px){html body #panel .chead{flex-direction:column}}
+</style>`);
 function openCourts() {
   const badge = deco => { const m = MAP_FIN[deco]; if (!m) return '<i class="cbadge" data-keep aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4z" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="9" cy="9" r="1.8"/><circle cx="15" cy="15" r="1.8"/><circle cx="15" cy="9" r="1.8"/><circle cx="9" cy="15" r="1.8"/></svg></i>'; const lum = h => { const n = parseInt(h.slice(1), 16); return (n >> 16) * 0.3 + (n >> 8 & 255) * 0.59 + (n & 255) * 0.11; }, col = [...m.c].sort((a, b) => lum(b) - lum(a))[m.c.length > 2 ? 1 : 0]; return `<i class="cbadge" data-keep aria-hidden="true" style="color:${lum(col) < 90 ? m.c.reduce((a, b) => lum(b) > lum(a) ? b : a) : col}"><svg viewBox="0 0 24 24">${COURT_BADGE[m.s[0]] || COURT_BADGE.star}</svg></i>`; };
   if (SV.lock && !(SV.rot && SV.rot.length)) SV.rot = [SV.lock]; SV.lock = null; SV.rot = SV.rot || [];
-  const cell = (deco, name, bg) => `<button class="pick court" type="button" data-c="${deco}" aria-pressed="${String(deco ? SV.rot.includes(deco) : !SV.rot.length)}" style="--cbg:${bg}">${badge(deco)}${name}</button>`;
-  openPanel('Courts', `<p style="margin:0 0 10px">Pick the courts you want in the rotation. Pick one to play only there, or none for every court.</p><div class="pgrid">${cell('', 'All courts<small>A new court every point</small>', 'var(--ink2)')}${COURTS.map(c => cell(c.deco, `<span class="nm">${niceName(c.name)}</span>`, `linear-gradient(160deg,${c.wall[0]},${c.wall[1]})`)).join('')}</div>`, [['Done', closePanel, 'red']]);
-  $('panelBody').querySelectorAll('[data-c]').forEach(b => b.onclick = () => { const d = b.dataset.c; SV.lock = null; if (!d) SV.rot = []; else SV.rot = SV.rot.includes(d) ? SV.rot.filter(x => x !== d) : [...SV.rot, d]; persist(); syncMenuBtns();
-    $('panelBody').querySelectorAll('[data-c]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.c ? SV.rot.includes(x.dataset.c) : !SV.rot.length))); });
+  const traits = c => { const t = []; if (c.g < 1000) t.push(['Low gravity', '#c9c9ff']); else if (c.g > 1800) t.push(['Heavy', '#ff9d3d']); if (c.fr < 0.1) t.push(['Slippery', '#7fd4ff']); else if (c.fr > 0.5) t.push(['Sandy', '#ead193']);
+    if (c.jump > 1.1 || c.bouncy) t.push(['Bouncy', '#ff74b4']); if (c.windy) t.push(['Windy', '#bfe3ff']); return t.slice(0, 2); };
+  const card = c => `<button class="ccard" type="button" data-c="${c.deco}" aria-pressed="${String(SV.rot.includes(c.deco))}" style="--cbg:linear-gradient(160deg,${c.wall[0]},${c.wall[1]})"><span class="cth"><img alt="" data-th="${c.deco}">${badge(c.deco)}<i class="ccheck" aria-hidden="true">✓</i></span><b class="nm">${niceName(c.name)}</b><span class="ctr">${traits(c).map(([n, col]) => `<em style="--tc:${col}">${n}</em>`).join('') || '<em style="--tc:#a99cc0">Classic</em>'}</span></button>`;
+  openPanel('Courts', `<div class="chead"><p>Pick the courts you want in the rotation. Pick one to play only there, or none for every court.</p><button class="ccard call" type="button" data-c="" aria-pressed="${String(!SV.rot.length)}"><b class="nm">All courts</b><small>A new court every point</small></button></div><div class="cgrid2">${COURTS.map(card).join('')}</div>`, [['Done', closePanel, 'red']]);
+  const P = $('panelBody'), sync = () => { P.querySelectorAll('[data-c]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.c ? SV.rot.includes(x.dataset.c) : !SV.rot.length))); const n = SV.rot.length, cl = P.querySelector('.call small'); if (cl) cl.textContent = n ? `${n} picked · tap to clear` : 'A new court every point'; };
+  P.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { const d = b.dataset.c; SV.lock = null; if (!d) SV.rot = []; else SV.rot = SV.rot.includes(d) ? SV.rot.filter(x => x !== d) : [...SV.rot, d]; persist(); syncMenuBtns(); tone(d ? 720 : 520, 0.04, 'triangle', 0.025); sync(); });
+  sync();
+  const imgs = [...P.querySelectorAll('img[data-th]')]; let k = 0;   // paint the real courts a few at a time so the panel opens instantly
+  const next = () => { if (!document.contains(P) || $('panel').hidden) return; for (let n = 0; n < 3 && k < imgs.length; n++, k++) { const im = imgs[k], C = COURTS.find(c => c.deco === im.dataset.th); const url = C && courtThumb(C); if (url) { im.src = url; im.classList.add('on'); } } if (k < imgs.length) setTimeout(next, 16); };
+  setTimeout(next, 60);
 }
 const RULE_GROUPS = [['Scoring', ['by2', 'quick', 'mercy', 'golden']], ['Speed and gravity', ['turbo', 'slow', 'lowg', 'highg']], ['Players and court', ['big', 'plain', 'samecourt']], ['Power-ups', ['nopow', 'frenzy']], ['Havoc rounds', ['allhavoc', 'nohavoc']]];
 const RULES = [['big', 'Big Heads', 'Everyone plays as a bobblehead.'], ['lowg', 'Low Gravity', 'Floaty jumps on every court.'], ['turbo', 'Turbo', 'The whole game runs 20% faster.'],
@@ -11516,8 +11579,11 @@ function drawTrailRibbon() {   // a soft tapered streak behind the ball, like a 
   ctx.globalCompositeOperation = gc; ctx.restore();
 }
 { const db0 = drawBall; drawBall = function () { drawTrailRibbon(); return db0.apply(this, arguments); }; }
-const GAME_VERSION = 168;
+const GAME_VERSION = 169;
 const UPDATES = [
+  [169, 'Living courts', ['The Courts picker shows a real picture of every court, with tags like Low gravity, Slippery, Sandy, Bouncy and Windy, and a tick on the ones you picked.',
+    'Every court has its own atmosphere now: dust in the arena lights, embers on the volcano, bubbles under the sea, fireflies in the jungle and graveyard, sand on the wind, and sparkles at the party courts.',
+    'A soft haze where the wall meets the floor gives every court more depth.']],
   [168, 'Pages, plates and Havoc', ['Locker, Shop, Leaderboard and Settings open as full pages, each with its own colour in the top bar.',
     'The Shop is sorted by rarity and price, with a preview of anything you tap. Locked Locker items take you straight to them in the Shop.',
     'Ultimates pop in as a small slanted ribbon. Status and Match point are chunky framed plates with timer pips.',
@@ -11710,7 +11776,7 @@ const UPDATES = [
   [47, 'Polish Drop', ['Custom title cards for every court, better blocks, behind-the-back passes, real power-up icons and ice blocks.']],
   [46, 'New Look', ['A full UI revamp, court celebrations, and baskets that always count.']],
 ];
-const UPD_DATES = {168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
+const UPD_DATES = {169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
 const updDate = v => { if (UPD_DATES[v]) return UPD_DATES[v]; if (v < 63) return ''; for (let x = v + 1; x <= GAME_VERSION; x++) if (UPD_DATES[x]) return UPD_DATES[x]; return ''; };
 const updFmt = iso => { if (!iso) return 'Before Nov 18, 2026'; const dt = new Date(iso + 'T12:00:00'), same = dt.toDateString() === new Date().toDateString(); return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + (same ? ' · Today' : ''); };
 function updCard([v, t, items], latest) {
