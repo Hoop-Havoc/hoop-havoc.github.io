@@ -12556,9 +12556,34 @@ lbPush = async function () {
 // guests: every local save also updates their board row (batched, a few seconds later). Signed-in players already push through acctPush
 { const _p = persist; persist = function () { _p(); if (!(acct && acct.id)) { clearTimeout(lbGuestTimer); lbGuestTimer = setTimeout(() => lbPush(), 5000); } }; }
 setTimeout(() => { try { lbPush(); } catch (e) {} }, 3000);
+// ---- v184b guest usernames: a guest with no username is asked to pick one when they open the game, so they show by name (not Guest or Player) on the leaderboard and in Who's online
+onlineName = function () {
+  const n = acct && acct.id ? (SV.username || acct.user || 'Player') : (SV.username || '');
+  return String(n).replace(/[<>]/g, '').trim().slice(0, 20) || (acct && acct.id ? 'Player' : '');
+};
+function guestNameSave() {
+  const inp = $('gnIn'), msg = $('gnMsg'), v = String((inp || {}).value || '').trim();
+  if (!/^[A-Za-z0-9_]{3,16}$/.test(v)) { if (msg) msg.textContent = 'Usernames are 3 to 16 letters, numbers or underscores.'; if (inp) inp.focus(); return; }
+  SV.username = v; persist(); closePanel(true); lbLastPush = ''; lbPush();
+  toast('Username saved', `You're ${v} on the Leaderboard and in Who's online.`);
+}
+function guestNameAsk() {
+  openPanel('Pick a username', `<p style="margin:0 0 12px;text-align:center">You're playing as a guest. Pick a username so other players see you on the Leaderboard and in Who's online.</p>
+    <input class="namein" id="gnIn" maxlength="16" autocomplete="nickname" placeholder="Your username" style="width:100%;box-sizing:border-box" value="${/^[A-Za-z0-9_]{3,16}$/.test(SV.pname || '') ? SV.pname : ''}">
+    <p id="gnMsg" class="lbmsg" style="padding:8px 0 0;min-height:1em" aria-live="polite"></p><p class="lbfoot">Want to keep it on every device? Sign in from Settings.</p>`,
+    [['Save', guestNameSave, 'red'], ['Later', () => closePanel(true)]]);
+  const inp = $('gnIn'); if (inp) { inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') guestNameSave(); }); setTimeout(() => inp.focus({ preventScroll: true }), 50); }
+}
+{ let tries = 0; const t = setInterval(() => {   // once per visit, when the home screen is up and nothing else (What's new, tour, a panel) is open
+  if (++tries > 120 || (acct && acct.id) || SV.username) { clearInterval(t); return; }
+  if (!SV.onboarded) return;
+  const menu = $('menu'), P = $('panel'); if (!menu || menu.hidden || !$('hx') || !P || !P.hidden) return;
+  if ([...document.querySelectorAll('[aria-modal="true"]')].some(el => el.offsetParent && !el.closest('#panel'))) return;
+  clearInterval(t); guestNameAsk();
+}, 1500); }
 const GAME_VERSION = 184;
 const UPDATES = [
-  [184, 'Leaderboard for everyone', ['You no longer need an account to be on the Leaderboard. Play a game and you show up on it. Sign in to keep your spot on every device.']],
+  [184, 'Leaderboard for everyone', ['You no longer need an account to be on the Leaderboard. Play a game and you show up on it. Sign in to keep your spot on every device.', 'Playing as a guest? You\'re asked to pick a username when you open the game, so you show by name on the Leaderboard and in Who\'s online.']],
   [183, 'See who\'s online', ['Tap the online count at the top of the home screen to see who is playing right now, by username. Players who aren\'t signed in show as Guest.', 'The home top bar fits again: the sign-in button and your username no longer run off the right edge, on phones or with a long username.']],
   [181, 'Bots keep playing', ['Fixed CPU players sometimes standing still for a long time. It happened when a CPU was winding up a shot and lost the ball to a steal or block: it kept holding the shot instead of getting back on defense.']],
   [179, 'Who\'s online', ['The home screen shows how many people have Hoop Havoc open right now, live, next to What\'s new.']],
