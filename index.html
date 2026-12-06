@@ -12736,8 +12736,9 @@ html body .hx-lbc{flex:1 1 0;min-height:0;overflow:hidden}
 .hx-cfoot b{color:#bdb0cf}
 .hx-cfoot .hx-link{font-size:calc(var(--u)*10.5)}
 </style>`);
-const GAME_VERSION = 190;
+const GAME_VERSION = 191;
 const UPDATES = [
+  [191, 'Update alerts', ['When a new version of Hoop Havoc comes out while you have the game open, a popup asks you to update. Tap Update now to reload into the new version, or Later to keep playing.', 'It never interrupts a match or an online game: it waits until you\'re back on the home screen.']],
   [190, 'Lobby chat', ['New Chat tab on the home screen, next to the Leaderboard: talk live with everyone who has Hoop Havoc open. When you open the game you see the last few messages from people already online.', 'Messages are up to 120 characters, with a short cooldown between them. Swear words are starred out and links are removed.', 'Tap a name in chat to mute that player. Unmute everyone from the line under the chat box.']],
   [189, 'Trails fixed', ['Ball trails show up properly on bright courts like Candy Land, Snow Day, Beach Court and Cloud Kingdom, instead of washing out to white', 'A trail no longer streaks back across the court from where the ball was caught: every throw starts its own trail']],
   [186, 'Online list on hover', ['On a computer, hover over the online count at the top of the home screen to see who\'s online. Click it to keep the list open. On phones, tap it like before.']],
@@ -12955,7 +12956,7 @@ const UPDATES = [
   [47, 'Polish Drop', ['Custom title cards for every court, better blocks, behind-the-back passes, real power-up icons and ice blocks.']],
   [46, 'New Look', ['A full UI revamp, court celebrations, and baskets that always count.']],
 ];
-const UPD_DATES = {190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
+const UPD_DATES = {191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
 const updDate = v => { if (UPD_DATES[v]) return UPD_DATES[v]; if (v < 63) return ''; for (let x = v + 1; x <= GAME_VERSION; x++) if (UPD_DATES[x]) return UPD_DATES[x]; return ''; };
 const updFmt = iso => { if (!iso) return 'Before Nov 18, 2026'; const dt = new Date(iso + 'T12:00:00'), same = dt.toDateString() === new Date().toDateString(); return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + (same ? ' · Today' : ''); };
 function updCard([v, t, items], latest) {
@@ -13209,6 +13210,66 @@ function drawChart() {
     if (s.made) { g.fill(); g.strokeStyle = '#fff0cf'; g.lineWidth = 1.5; g.stroke(); } else g.stroke();
   }
 }
+// ---- v191: "Update available" popup. Polls the live index.html and asks to reload when a newer GAME_VERSION is out ----
+addCSS(`<style id="hhUpdate">
+#hhUpd{position:absolute;inset:0;z-index:500;display:flex;align-items:center;justify-content:center;background:rgba(10,6,20,.62);animation:hhUpdIn .2s ease both}
+#hhUpd[hidden]{display:none!important}
+#hhUpd .uc{width:min(calc(var(--u)*360),calc(100% - var(--u)*32));box-sizing:border-box;padding:calc(var(--u)*20) calc(var(--u)*22) calc(var(--u)*18);border-radius:calc(var(--u)*16);background:#1d1729;border:calc(var(--u)*3) solid var(--mustard,#ffc83d);box-shadow:0 calc(var(--u)*7) 0 #0b0612;color:var(--cream,#fff0cf);text-align:center}
+#hhUpd .ub{display:inline-block;padding:calc(var(--u)*4) calc(var(--u)*10);border-radius:999px;background:var(--mustard,#ffc83d);color:#1d1729;font:700 calc(var(--u)*11)/1 var(--text,sans-serif);letter-spacing:.06em;text-transform:uppercase}
+#hhUpd h3{margin:calc(var(--u)*10) 0 calc(var(--u)*6);font:400 calc(var(--u)*24)/1.1 var(--display,sans-serif)}
+#hhUpd p{margin:0 0 calc(var(--u)*16);font:500 calc(var(--u)*14)/1.35 var(--text,sans-serif);opacity:.9}
+#hhUpd .ur{display:flex;gap:calc(var(--u)*10);justify-content:center;flex-wrap:wrap}
+#hhUpd .btn{text-align:center}
+#hhUpd .btn b{font-size:calc(var(--u)*18)}
+@keyframes hhUpdIn{from{opacity:0}}
+</style>`);
+(() => {
+  const EVERY = 120e3, SNOOZE = 10 * 60e3;   // check every 2 minutes; "Later" hides it for 10 minutes
+  const url = () => location.href.split('#')[0].split('?')[0];
+  let tag = null, newV = 0, snoozeTo = 0, busy = false, last = 0;
+  // Was this page itself loaded from the browser cache? Then it may already be out of date, so the first check reads the file.
+  let first = true; try { const n = performance.getEntriesByType('navigation')[0]; first = !n || n.transferSize === 0; } catch (e) {}
+  const verOf = txt => { const m = /const GAME_VERSION = (\d+);/.exec(txt); return m ? +m[1] : 0; };
+  async function check() {
+    if (busy || newV || !navigator.onLine) return; busy = true; last = Date.now();
+    try {
+      const h = await fetch(url(), { method: 'HEAD', cache: 'no-store' });
+      if (!h.ok) return;
+      const t = h.headers.get('etag') || h.headers.get('last-modified') || h.headers.get('content-length') || '';
+      const changed = t && tag !== null && t !== tag;
+      const prev = tag; tag = t;
+      if (!changed && !(first && prev === null)) return;
+      first = false;
+      const r = await fetch(url() + '?hhv=' + Date.now(), { cache: 'no-store' });
+      if (!r.ok) return;
+      const v = verOf(await r.text());
+      if (v > GAME_VERSION) { newV = v; maybeShow(); }
+    } catch (e) {} finally { busy = false; }
+  }
+  // Only at home: never in a match, an online room, the tour, or while the loading screen is up.
+  const atHome = () => !$('menu').hidden && !document.body.classList.contains('ingame') && !net && !($('tourUI') && !$('tourUI').hidden) && !$('boot');
+  function maybeShow() {
+    if (!newV || Date.now() < snoozeTo || !atHome()) return;
+    let el = $('hhUpd');
+    if (!el) { el = document.createElement('div'); el.id = 'hhUpd'; ($('wrap') || document.body).appendChild(el); }
+    if (!el.hidden && el.dataset.v === String(newV)) return;
+    el.dataset.v = newV; el.hidden = false;
+    el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'hhUpdT');
+    el.innerHTML = `<div class="uc"><span class="ub">Update available</span><h3 id="hhUpdT">Hoop Havoc v${newV} is out</h3><p>You're on v${GAME_VERSION}. Reload to get the latest fixes and features. Your progress is saved.</p><div class="ur"><button type="button" class="btn red" id="hhUpdGo"><b>Update now</b></button><button type="button" class="btn" id="hhUpdLater"><b>Later</b></button></div></div>`;
+    el.querySelector('#hhUpdGo').onclick = async e => {
+      e.currentTarget.disabled = true; e.currentTarget.querySelector('b').textContent = 'Updating…';
+      try { persist(); } catch (x) {}
+      try { await fetch(url(), { cache: 'reload' }); } catch (x) {}   // refresh the browser's cached copy first, so the reload gets the new version
+      location.reload();
+    };
+    el.querySelector('#hhUpdLater').onclick = () => { snoozeTo = Date.now() + SNOOZE; el.hidden = true; };
+    el.querySelector('#hhUpdGo').focus();
+  }
+  setInterval(() => { if (document.visibilityState === 'visible' && Date.now() - last >= EVERY) check(); maybeShow(); }, 3000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - last > 20e3) check(); });
+  setTimeout(check, 8000);
+  window.hhUpdCheck = check;
+})();
 applyTeam(); syncLevel(); syncVoice(); syncMenuBtns();
 requestAnimationFrame(frame);
 if (document.fonts && document.fonts.load) for (const f of [`20px ${DISPLAY}`, `italic 20px ${DISPLAY}`, `20px ${HYPE}`, `500 20px ${TEXT}`, `600 20px ${TEXT}`, `700 20px ${TEXT}`]) document.fonts.load(f).catch(() => {});
