@@ -2514,6 +2514,7 @@ function catchBallCore(p) {
   // how well the receiver timed the jump against the ring
   const off = wasLob && p.jumpT !== undefined && ball.lobJump !== undefined ? Math.abs(p.jumpT - ball.lobJump) : 9;
   p.oopPerfect = oop && off < 0.08; p.oopSelf = oop && selfLob;
+  const lobLate = oop && wasLob && !teams[p.team].cpu && (off > 0.15 || (ball.autoJ && !selfLob));   // v175: you have to time the jump yourself, or it's just a catch
   ball.holder = p; ball.grabT = 0.09; ball.sq = Math.max(ball.sq, 0.18); p.squash = Math.max(p.squash, 0.12); ball.green = false; ball.carom = false; ball.shot = false; ball.dunk = false; ball.fire = false; ball.lob = null; ball.oop = false; ball.dunkName = null; ball.bonus = 0; ball.oopSelf = false; ball.poster = false; ball.shatter = false;
   teams[p.team].charge = 0; teams[p.team].cdir = 1;
   if (teams[p.team].pressed) teams[p.team].pressT = 0; // a held press doesn't fire instantly
@@ -2527,7 +2528,8 @@ function catchBallCore(p) {
     // one motion: if the rim is within reach of this flight, carry straight into the slam; otherwise lay it in right away
     const hp = hoops[p.team], reach = Math.hypot(hp.cx - p.hand.x, hp.rimY - p.hand.y);
     p.oop = 0.9;
-    if (behindRim(p, hp)) { p.oop = 0; p.oopSelf = false; pop('NO ANGLE', p.Hd.x, p.Hd.y - 58, '#9aa0b8'); }   // caught it behind the rim: just a catch
+    if (lobLate) { p.oop = 0; p.oopSelf = false; tone(300, 0.08, 'sine', 0.04); }   // mistimed: no dunk
+    else if (behindRim(p, hp)) { p.oop = 0; p.oopSelf = false; pop('NO ANGLE', p.Hd.x, p.Hd.y - 58, '#9aa0b8'); }   // caught it behind the rim: just a catch
     else if (p.oopSelf) {   // self-lobs never become lay-ins: slam it if the rim is in range, otherwise just keep it
       if (reach < 300 && p.hand.y > hp.rimY - 190) startDunk(p, hp, clamp(reach / 700, 0, 0.42)); else { p.oop = 0; p.oopSelf = false; }
     } else if (reach < 180 && p.hand.y > hp.rimY - 150) startDunk(p, hp, reach / 640); else p.oop = 0;   // too far to slam: it's just a catch (no lay-ins)
@@ -2535,7 +2537,7 @@ function catchBallCore(p) {
 }
 let pops = []; const oopStats = { lobs: 0, catches: 0, scores: 0 };
 let lastStealPop = -9;
-const POP_HIDE = new Set(['SHOOT NOW: CATCH & SHOOT', 'CATCH & SHOOT', 'GIVE & GO!', 'JUMP FOR THE PUTBACK!', 'REBOUND IT IN THE AIR!', 'CONTEST!', 'NO LOB FROM HERE', 'JUMP BALL']);
+const POP_HIDE = new Set(['SHATTERED!', 'BEHIND THE BACK!', 'GLASS LOB!', 'GLASS SELF-LOB!', 'CROSSOVER!', 'BETWEEN THE LEGS!', 'SHAKE AND BAKE', 'BREAKDOWN!', 'PERFECT!', 'SHOOT NOW: CATCH & SHOOT', 'CATCH & SHOOT', 'GIVE & GO!', 'JUMP FOR THE PUTBACK!', 'REBOUND IT IN THE AIR!', 'CONTEST!', 'NO LOB FROM HERE', 'JUMP BALL']);
 const POP_SAY = new Set(['AIRBALL!', 'STEAL!', 'GET THAT OUTTA HERE!', 'REJECTED!', 'NOT IN MY HOUSE!', 'SWATTED!', 'ON FIRE!', 'FIRE OUT', 'COOLED OFF', 'SHOOK HIM', 'ANKLES!', 'CROSSOVER!', 'BETWEEN THE LEGS!',
   'SHAKE AND BAKE', 'BREAKDOWN!', 'CONTESTED!', 'GOALTENDING!', 'TIP-IN!', 'PUTBACK!', 'POSTERIZED!', 'LEAD CHANGE!', 'ALL TIED UP!', 'COMEBACK!', 'MATCH POINT!', 'WIN BY 2!', 'OFF THE GLASS!', 'FAKE LOB!', '360!', 'HELD TOO LONG', 'NO ANGLE', 'DUNKS ONLY!']);
 function popCrowd(t) { if (/SLAM|DUNK|JAM|OOP|POSTER/.test(t)) crowdSay('dunk', 2); else if (/AIRBALL|BRICK/.test(t)) crowdSay('miss'); else if (/REJECT|SWAT|OUTTA|NOT IN MY|BLOCK/.test(t)) crowdSay('block', 2); else if (/STEAL/.test(t)) crowdSay('steal'); else if (/SPLASH|CASH|GREEN|NOTHING BUT/.test(t)) crowdSay('green', 2); }
@@ -5089,6 +5091,7 @@ function scored(ti, hp) {
   }
   if (SV.replays === false && pendingReplay) pendingReplay.silent = true;   // no replay on screen, but it still goes in the highlights
   if (banner.big) { roar(2.2, 0.14); crowdJump = 1.6; }
+  if (!attract && !tutorial() && !practice() && !(net && net.ready) && Math.random() < 0.16) { const ct = teams[ti].cpu ? ti : teams[1 - ti].cpu ? 1 - ti : -1; if (ct >= 0) setTimeout(() => { try { emoteFor(ct, ct === ti ? pick(['fire', 'laugh', 'flex', 'goat']) : pick(['cry', 'shh'])); } catch (e) {} }, 900); }
   if (crowdMap() && !attract && !tutorial()) { crowdJump = Math.max(crowdJump, 1); if (!banner.big) crowdSay('score'); for (let i = 0; i < 30; i++) spark(rand(40, W - 40), rand(190, 300), pick(MAP_PAL[court.deco] || ['#ffd34d', '#ffffff']), rand(-60, 60), rand(-260, -120), true); }   // the stands go up on every bucket
   state = 'scored'; stateT = tutorial() ? 1.7 : practice() ? (contest ? (contest.kind === 'three' ? 0.9 : 2.9) : 2.4) : 3;
   if (sh === ti && ball.green && !contest) stateT = Math.max(stateT, practice() ? 3.4 : ['lava', 'jungle', 'water', 'egypt', 'haunted', 'roof', 'sky'].includes(court.deco) ? 4.3 : 3.8);   // the long celebrations get room to play timeScale = 0.35;   // the tutorial gets you back to it faster shake = Math.max(shake, 8); crowdJump = 1;
@@ -7200,11 +7203,11 @@ function drawOopCues() {
   if (q && !ball.holder && q.grounded && !teams[q.team].cpu && ball.lobJump !== undefined) {
     const until = ball.lobJump - time, ready = Math.abs(until) < 0.09;
     const r = q.headR + 8 + Math.max(0, until) * 150;
-    ctx.strokeStyle = ready ? '#ffffff' : '#ffc83d'; ctx.lineWidth = ready ? 5 : 2.5;
+    ctx.strokeStyle = ready ? 'rgba(255,255,255,.55)' : 'rgba(255,200,61,.28)'; ctx.lineWidth = ready ? 2 : 1.2;   // v175: a faint hint, not a target
     ctx.beginPath(); ctx.arc(q.Hd.x, q.Hd.y, r, 0, 7); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,200,61,.35)'; ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(255,200,61,.12)'; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.arc(q.Hd.x, q.Hd.y, q.headR + 8, 0, 7); ctx.stroke();
-    if (until < 0.2) {
+    if (false) {
       const s = ready ? 1.25 : 1;
       ctx.save(); ctx.translate(q.Hd.x, q.Hd.y - q.headR - 30); ctx.scale(s, s);
       ctx.font = `italic 800 20px ${DISPLAY}`; ctx.lineWidth = 5; ctx.strokeStyle = '#16171f';
@@ -9798,7 +9801,7 @@ function toMenu() {
 function togglePause() {
   if (netGuest() && paused) { paused = false; $('pause').hidden = true; return; }
   if (attract || state === 'over' || htOpen) return;
-  paused = !paused; $('pause').hidden = !paused;
+  paused = !paused; $('pause').hidden = !paused; setTimeout(() => { try { syncPrac(true); } catch (e) {} }, 0);
   if (paused) {
     const inf = []; if (!practice()) { inf.push(tourney ? 'Tournament' : daily ? 'Daily challenge' : net && net.ready ? 'Online' : autoPlay ? 'CPU vs CPU' : mode === 2 ? 'Multiplayer' : contest ? 'Contest' : 'Vs the CPU'); inf.push('first to ' + WIN); if (rules().by2) inf.push('win by 2'); if (chaos && HAVOC[chaos]) inf.push('Havoc round: ' + HAVOC[chaos].name + ', +1 a basket'); if (goldenRound) inf.push('golden ball: +2 a basket'); }
     $('pauseInfo').innerHTML = inf.filter(x => !/^first to/i.test(x)).map(x => `<span class="pchip">${x.replace(/^./, m => m.toUpperCase())}</span>`).join('') + `<span class="pchip" data-keep>v${GAME_VERSION}</span>`;
@@ -10552,7 +10555,7 @@ html body #menu .menu-in,html body #menu .slab,html body #menu .howto,html body 
 .hx-ver .verbtn{position:static!important;margin:0!important}
 .hx-ver{display:flex;align-items:center}.hx-ver .verbtn{font-size:calc(var(--u)*11)!important;padding:calc(var(--u)*4) calc(var(--u)*9)!important;opacity:.85}
 .hx-next .hx-row #bSetup{position:static!important;margin:0!important;transform:none!important;z-index:auto!important}
-html body.pnl #hx #bSetup,html body:has(#panel:not([hidden])) #bSetup,html body:has(#cupCut:not([hidden])) #bSetup,html body:has(#cupPod:not([hidden])) #bSetup{visibility:hidden!important}
+html body.pnl #hx #bSetup,html body:has(#panel:not([hidden])) #bSetup,html body:has(#cupCut:not([hidden])) #bSetup,html body:has(#cupPod:not([hidden])) #bSetup,html body:has(#unlockFx:not([hidden])) #bSetup,html body:has(#over:not([hidden])) #bSetup,html body:has(#pause:not([hidden])) #bSetup,html body:has(#netAway:not([hidden])) #bSetup,html body:has(#emoBar:not([hidden])) #bSetup,html body:has(dialog[open]) #bSetup{visibility:hidden!important}
 .hx-right{display:flex;flex-direction:column;gap:calc(var(--u)*12);min-width:0}
 .hx-card{border-radius:calc(var(--u)*12);border:1px solid rgba(255,240,207,.14);background:rgba(29,23,41,.92);padding:calc(var(--u)*14) calc(var(--u)*16);display:flex;flex-direction:column;gap:calc(var(--u)*9)}
 .hx-ch{display:flex;justify-content:space-between;align-items:baseline;gap:calc(var(--u)*8)}
@@ -10949,7 +10952,7 @@ function netHostRecv(w, m) {
   if (m.t === 'st') { g.inp.steer = clamp(+m.s || 0, -1, 1); return; }
   if (m.t === 'in') { const was = g.inp.press; g.inp.press = !!m.p; if (m.p && !was && !paused && T >= 0) { if (state === 'replay') endReplay(); else { g.inp.latch = true; teams[T].latch = true; if (state === 'play') contestPress(T); } } return; }
   if (T < 0 || paused) return;
-  if (m.t === 'lob') lobFor(T); else if (m.t === 'pass') passFor(T); else if (m.t === 'hype') activateHype(T);
+  if (m.t === 'lob') lobFor(T); else if (m.t === 'pass') passFor(T); else if (m.t === 'hype') activateHype(T); else if (m.t === 'emo') emoteFor(T, String(m.k || ''), true);
 }
 function netRoomReq(id, m) {
   const R = net.room, me = R.mem.find(x => x.id === id); if (!me || R.phase !== 'lobby') return;
@@ -11229,6 +11232,7 @@ function netRecv(m) {
   if (m.t === 'away') { try { netAwayMsg(!!m.on); } catch (e) {} return; }
   if (!net.host) {
     if (m.t === 'room') { try { netGuestRoom(m); } catch (e) {} return; }
+    if (m.t === 'emo') { const T = +m.T; if (T === 0 || T === 1) { emoteCD[T] = 0; emoteFor(T, String(m.k || ''), true); } return; }
     if (m.t === 'note') { toast(String(m.h || '').slice(0, 40), String(m.b || '').slice(0, 160)); return; }
     if (m.t === 'go') { net.side = m.side === 0 || m.side === 1 ? m.side : -1; netGuestGo(); return; }
     if (m.t === 'full') { const why = String(m.why || 'That room is full.').slice(0, 90); netClose(true); if ($('nMsg')) netMsg(escH(why)); else openPanel('Online', `<p style="margin:0">${escH(why)}</p>`, [['OK', closePanel, 'red']]); return; }
@@ -11240,6 +11244,7 @@ function netRecv(m) {
     else if (m.t === 'pass' && !paused) passFor(1);
     else if (m.t === 'again' && state === 'over') netNewGame();
     else if (m.t === 'hype') activateHype(1);
+    else if (m.t === 'emo') emoteFor(1, String(m.k || ''), true);
     else if (m.t === 'bye') netLost();
     return;
   }
@@ -11578,7 +11583,7 @@ function openChallenges() {
 }
 const MODE_ICON = {"play online": "<circle cx=\"12\" cy=\"12\" r=\"9\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/><path d=\"M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/>", "tournament": "<path d=\"M7 3h10v3h3v2a4 4 0 0 1-4 4h-.3A5 5 0 0 1 13 14.6V17h3v3H8v-3h3v-2.4A5 5 0 0 1 8.3 12H8a4 4 0 0 1-4-4V6h3zm-1 5a2 2 0 0 0 1 1.7V8zm12 0v1.7A2 2 0 0 0 18 8z\"/>", "daily challenge": "<path d=\"M6 2h2v2h8V2h2v2h3v17H3V4h3zm-1 7v10h14V9zm2 2h4v4H7z\"/>", "challenges": "<circle cx=\"12\" cy=\"12\" r=\"9\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/><circle cx=\"12\" cy=\"12\" r=\"5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/><circle cx=\"12\" cy=\"12\" r=\"1.8\"/>", "first to 100": "<path d=\"M5 2h2v20H5zm3 1h11l-2.5 4L19 11H8z\"/>", "dunk contest": "<path d=\"M3 4h18v2h-4v3a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V6H3z\"/><path d=\"M8 11l1 9h6l1-9\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\"/><path d=\"M9 14h6M9.5 17h5\" stroke=\"currentColor\" stroke-width=\"1.4\"/>", "3-point shootout": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M3 12h18M12 3v18M5.6 5.6c3 2.2 3 10.6 0 12.8M18.4 5.6c-3 2.2-3 10.6 0 12.8\" fill=\"none\" stroke=\"rgba(0,0,0,.45)\" stroke-width=\"1.6\"/>", "tutorial": "<path d=\"M12 3 1 9l11 6 9-4.9V17h2V9z\"/><path d=\"M5 13v4c2 2 4.5 3 7 3s5-1 7-3v-4l-7 3.8z\"/>", "practice": "<path d=\"M12 2l4 14H8z\"/><path d=\"M4 17h16v3H4z\"/><path d=\"M9.3 11h5.4l.6 2H8.7z\" fill=\"rgba(0,0,0,.35)\"/>", "auto mode": "<path d=\"M4 13a8 8 0 0 1 16 0v6a2 2 0 0 1-2 2h-2v-7h2.3A6.3 6.3 0 0 0 5.7 14H8v7H6a2 2 0 0 1-2-2z\"/>"};
 function openModes() {
-  const G = [['Compete', ['Tournament', 'Daily Challenge', 'Challenges', 'First To 100', 'Dunk Contest', '3-Point Shootout']], ['Practice', ['Tutorial', 'Practice']], ['Party modes', ['Power Party', 'Havoc Mode', 'Mayhem', 'Gauntlet']], ['Chill', ['Auto Mode']]];
+  const G = [['Compete', ['Tournament', 'Bracket', 'Daily Challenge', 'Challenges', 'First To 100', 'Dunk Contest', '3-Point Shootout']], ['Practice', ['Tutorial', 'Practice']], ['Party modes', ['Power Party', 'Havoc Mode', 'Mayhem', 'Gauntlet']], ['Chill', ['Auto Mode']]];
   const cell = i => { const m = MODES[i], ic = MODE_ICON[m[0].toLowerCase()] || MODE_ICON['3-point shootout']; return `<button class="pick mpick" type="button" data-m="${i}"><i class="micon" data-keep aria-hidden="true"><svg viewBox="0 0 24 24">${ic}</svg></i>${m[0]}<small>${typeof m[1] === 'function' ? m[1]() : m[1]}</small></button>`; };
   const seen = new Set(), low = x => x.toLowerCase();
   let html = G.map(([h, names]) => { const idx = MODES.map((m, i) => i).filter(i => names.some(n => low(n) === low(MODES[i][0]))); idx.forEach(i => seen.add(i)); return idx.length ? `<div class="h3">${h}</div><div class="mgrid">${idx.map(cell).join('')}</div>` : ''; }).join('');
@@ -12304,7 +12309,8 @@ function pracShuffle() { const opts = COURTS.filter(c => c.deco !== court.deco);
   bar.innerHTML = `<button type="button" id="pGreen" class="pbtn" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="12" cy="12" r="4"/></svg><span>Big green</span></button>
     <div class="prow"><button type="button" id="pPrev" class="pbtn parr" aria-label="Previous court"><svg viewBox="0 0 24 24"><path d="M15.5 4 7.5 12l8 8" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><label class="pbtn psel"><svg viewBox="0 0 24 24"><rect x="5" y="2.5" width="14" height="9" rx="1.5"/><path d="M9 11.5h6l-1 9h-4z" fill="none" stroke="currentColor" stroke-width="2"/></svg><select id="pCourt" aria-label="Practice court"></select></label><button type="button" id="pNext" class="pbtn parr" aria-label="Next court"><svg viewBox="0 0 24 24"><path d="M8.5 4l8 8-8 8" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
     <label class="pbtn psel"><svg viewBox="0 0 24 24"><circle cx="12" cy="6" r="4"/><path d="M6 22v-8a6 6 0 0 1 12 0v8z"/></svg><select id="pDummy" aria-label="Practice dummy"><option value="off">No dummy</option><option value="stand">Dummy: dunk on me</option><option value="defend">Dummy: defender</option><option value="attack">Dummy: attacker (you defend)</option></select></label>
-    <button type="button" id="pShuffle" class="pbtn"><svg viewBox="0 0 24 24"><path d="M3 7h4l9 10h3v-2l3 3-3 3v-2h-4L6 9H3zm0 10h3l3-3.3 1.4 1.6L7 19H3zM19 5V3l3 3-3 3V7h-3l-2.6 2.9L12 8.3 15 5z"/></svg><span>Shuffle</span></button>`;
+    <button type="button" id="pShuffle" class="pbtn"><svg viewBox="0 0 24 24"><path d="M3 7h4l9 10h3v-2l3 3-3 3v-2h-4L6 9H3zm0 10h3l3-3.3 1.4 1.6L7 19H3zM19 5V3l3 3-3 3V7h-3l-2.6 2.9L12 8.3 15 5z"/></svg><span>Shuffle</span></button>
+    <button type="button" id="pPin" class="pbtn" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M14 2l8 8-3 1-4 4 1 5-2 2-4-5-5 5-1-1 5-5-5-4 2-2 5 1 4-4z"/></svg><span>Keep on court</span></button>`;
   bar.addEventListener('pointerdown', e => e.stopPropagation()); bar.addEventListener('touchstart', e => e.stopPropagation(), { passive: true }); bar.addEventListener('keydown', e => e.stopPropagation());
   $('wrap').appendChild(bar);
   const sel = bar.querySelector('#pCourt'); sel.innerHTML = COURTS.map(c => `<option value="${c.deco}">${niceName(c.name)}</option>`).join('');
@@ -12312,13 +12318,16 @@ function pracShuffle() { const opts = COURTS.filter(c => c.deco !== court.deco);
   { const dm = bar.querySelector('#pDummy'); dm.value = SV.pracDummy || 'off'; dm.addEventListener('change', () => { SV.pracDummy = dm.value; persist(); startRound(); dm.blur(); toast(dm.value === 'off' ? 'Dummy gone' : dm.value === 'stand' ? 'Dunk on the dummy' : dm.value === 'attack' ? 'Stop the dummy' : 'The dummy defends', dm.value === 'off' ? 'Just you and the hoop.' : dm.value === 'stand' ? 'He stands under the rim. Go posterize him.' : dm.value === 'attack' ? 'He drives to his rim and goes up for dunks. Jump in his way to block him.' : 'He guards you and jumps to block your shots. He always gives the ball back.'); }); }
   bar.querySelector('#pShuffle').addEventListener('click', e => { pracShuffle(); e.currentTarget.blur(); });
   for (const [id, dd] of [['#pPrev', -1], ['#pNext', 1]]) bar.querySelector(id).addEventListener('click', e => { const n = COURTS.length, i = COURTS.findIndex(c => c.deco === court.deco); pracCourt = COURTS[((i < 0 ? 0 : i) + dd + n) % n].deco; startRound(); syncPrac(true); e.currentTarget.blur(); });
+  bar.querySelector('#pPin').addEventListener('click', e => { SV.pracPin = !SV.pracPin; persist(); syncPrac(true); e.currentTarget.blur(); });
   bar.querySelector('#pGreen').addEventListener('click', e => { SV.pracGreen = !SV.pracGreen; persist(); syncPrac(true); toast(SV.pracGreen ? 'Big green on' : 'Big green off', SV.pracGreen ? 'The green window is huge. Great for learning the timing.' : 'Back to the normal green window.'); e.currentTarget.blur(); });
   addCSS(`<style>#pracBar{position:absolute;z-index:6;left:calc(var(--u,1px)*10);top:calc(var(--u,1px)*10);display:flex;flex-direction:column;align-items:flex-start;gap:calc(var(--u,1px)*6)}
 #pracBar .pbtn{display:inline-flex;align-items:center;gap:.4em;height:calc(var(--u,1px)*34);padding:0 .7em;font:600 calc(var(--u,1px)*13)/1 var(--pixel,inherit);color:var(--cream,#fff0cf);background:linear-gradient(180deg,#3a2a52,#2a1d3d);border:3px solid #0b0612;box-shadow:inset 0 -3px 0 rgba(0,0,0,.35),0 3px 0 #0b0612;cursor:pointer}
 #pracBar svg{width:1.2em;height:1.2em;fill:currentColor;flex:0 0 auto}#pracBar .prow{display:flex;gap:calc(var(--u,1px)*4)}#pracBar .parr{padding:0 .45em}#pracBar .parr svg{fill:none}#pracBar .pbtn[aria-pressed="true"]{background:linear-gradient(180deg,#4cd964,#2e9e45);color:#0b0612}
 #pracBar select{font:inherit;color:inherit;background:transparent;border:0;outline:0;max-width:11em;cursor:pointer}#pracBar select option{color:#111}
 #pracBar .pbtn:focus-within,#pracBar .pbtn:focus-visible{outline:3px solid var(--cream,#fff0cf);outline-offset:2px}</style>`); }
-function syncPrac(force) { const b = $('pracBar'); if (!b) return; const on = mode === 3 && !attract && !paused && !contest && state !== 'replay' && $('menu').hidden && $('panel').hidden; if (b.hidden === on) b.hidden = !on; if (!on && !force) return; { const dm = b.querySelector('#pDummy'); if (dm && document.activeElement !== dm && dm.value !== (SV.pracDummy || 'off')) dm.value = SV.pracDummy || 'off'; }
+function pracSlot() { let sl = $('pracSlot'); if (!sl) { sl = document.createElement('div'); sl.id = 'pracSlot'; const g = $('pause').querySelector('.pgrid2'); if (g) g.after(sl); else $('pause').querySelector('.sheet').appendChild(sl); } return sl; }
+function syncPrac(force) { const b = $('pracBar'); if (!b) return; const base = mode === 3 && !attract && !contest && state !== 'replay' && $('menu').hidden && $('panel').hidden, on = base && (paused || !!SV.pracPin); if (b.hidden === on) b.hidden = !on;
+  { const home = paused && base ? pracSlot() : $('wrap'); if (home && b.parentNode !== home) home.appendChild(b); b.classList.toggle('inpause', paused && base); const pn = $('pPin'); if (pn) { const v = String(!!SV.pracPin); if (pn.getAttribute('aria-pressed') !== v) pn.setAttribute('aria-pressed', v); const lb = SV.pracPin ? 'Hide from court' : 'Keep on court'; if (pn.lastChild.textContent !== lb) pn.lastChild.textContent = lb; } } if (!on && !force) return; { const dm = b.querySelector('#pDummy'); if (dm && document.activeElement !== dm && dm.value !== (SV.pracDummy || 'off')) dm.value = SV.pracDummy || 'off'; }
   if (on || force) { const g = $('pGreen'), v = String(!!SV.pracGreen); if (g.getAttribute('aria-pressed') !== v) g.setAttribute('aria-pressed', v); const s = $('pCourt'); if (s && document.activeElement !== s && s.value !== court.deco) s.value = court.deco; } }
 { const sh = $('pause').querySelector('.sheet'), h2 = $('pauseTitle'), grid = document.createElement('div'), L = document.createElement('div'), R = document.createElement('div');
   grid.className = 'pgrid2'; L.className = 'pcol'; R.className = 'pcol';
@@ -12331,6 +12340,7 @@ function syncPrac(force) { const b = $('pracBar'); if (!b) return; const on = mo
   Object.entries(ic).forEach(([id, svg]) => { const b = $(id); if (b) b.insertAdjacentHTML('afterbegin', `<em class="tic" aria-hidden="true"><svg viewBox="0 0 24 24">${svg}</svg></em>`); });
   addCSS(`<style>
 body:not(.ingame) #pracBar,#pracBar[hidden]{display:none!important}
+#pracSlot{width:100%}#pracBar.inpause{gap:calc(var(--u,1px)*4)!important}#pracBar.inpause .pbtn{height:calc(var(--u,1px)*26);font-size:calc(var(--u,1px)*10.5);padding:0 .5em}#pracBar.inpause select{max-width:8.5em}#pracBar.inpause{position:static;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:center;margin-top:calc(var(--u,1px)*8);visibility:visible!important}#pracBar.inpause:before{content:'Practice';font:400 calc(var(--u,1px)*15)/1 var(--display);opacity:.8}
 #menu .howto{display:none!important}
 #pause .sheet{width:min(94%,calc(var(--k)*820))!important}
 #pause .pgrid2{display:grid;grid-template-columns:1.15fr 1fr;gap:calc(var(--k)*18);align-items:start;text-align:left;width:100%}
@@ -12361,8 +12371,121 @@ function drawTrailRibbon() {   // a soft tapered streak behind the ball, like a 
   ctx.globalCompositeOperation = gc; ctx.restore();
 }
 { const db0 = drawBall; drawBall = function () { drawTrailRibbon(); return db0.apply(this, arguments); }; }
-const GAME_VERSION = 174;
+// ---- v175 Bracket: eight teams, quarters, semis and a final. The other games are played out by the odds, so anyone can make the final
+const BRK_NAMES = ['HOT DOGS', 'FIRE ANTS', 'SKY SHARKS', 'ROBO RHINOS', 'DISCO DUCKS', 'LAVA LIZARDS', 'NIGHT OWLS', 'TURBO TOADS', 'MOON MONKEYS', 'ICE WOLVES', 'STORM CROWS', 'JET PANDAS', 'NEON NARWHALS', 'BRICK BADGERS', 'SUN SNAKES', 'GLITCH GOATS'];
+const BRK_COINS = [60, 120, 250], BRK_CHAMP = 300, BRK_RND = ['Quarterfinal', 'Semifinal', 'Final'];
+let brk = null;
+function newBrk() {
+  const names = BRK_NAMES.slice().sort(() => Math.random() - 0.5), cols = TEAM_COLORS.filter(c => c[0] !== teams[0].color).sort(() => Math.random() - 0.5);
+  const T = [{ n: teams[0].name, c: teams[0].color, d: teams[0].dark, r: 0.6, you: true }];
+  for (let i = 1; i < 8; i++) T.push({ n: names[i], c: cols[i % cols.length][0], d: cols[i % cols.length][1], r: Math.round(rand(0.25, 0.95) * 100) / 100 });
+  brk = { T, round: 0, w: [[], [], []], sc: [[], [], []], out: false, champ: null, playing: false, reveal: -1, earned: 0 }; saveBrk();
+}
+function saveBrk() { SV.brk = brk; persist(); }
+function brkSlots(r) { if (r === 0) return [0, 1, 2, 3, 4, 5, 6, 7]; const prev = brk.w[r - 1]; return prev.length === (r === 1 ? 4 : 2) ? prev.slice() : null; }
+function brkMyMatch(r) { const s = brkSlots(r); if (!s) return -1; const i = s.indexOf(0); return i < 0 ? -1 : i >> 1; }
+function brkSim(a, b) { const A = brk.T[a].r, B = brk.T[b].r, pa = A / (A + B) * 0.8 + 0.1; return Math.random() < pa ? a : b; }   // random, but the better team is more likely
+function brkFill(r, mine, myWin, myScore) {   // finish round r: your game's result plus every other game by the odds
+  const s = brkSlots(r); if (!s) return;
+  for (let m = 0; m < s.length / 2; m++) { if (brk.w[r][m] != null) continue; const a = s[m * 2], b = s[m * 2 + 1];
+    if (m === mine) { brk.w[r][m] = myWin ? 0 : (a === 0 ? b : a); brk.sc[r][m] = myScore; }
+    else { const w = brkSim(a, b), to = r === 2 ? 15 : 11, ls = Math.floor(rand(Math.floor(to * 0.35), to - 1)); brk.w[r][m] = w; brk.sc[r][m] = w === a ? [to, ls] : [ls, to]; } }
+}
+function brkDiff(t, r) { const L = ['rookie', 'pro', 'legend'], base = t.r > 0.72 ? 2 : t.r > 0.45 ? 1 : 0; return L[Math.min(2, Math.max(base, r >= 1 ? 1 : 0) + (r === 2 && base < 2 ? 1 : 0))]; }
+function openBrk() {
+  if (!brk && SV.brk && SV.brk.T) brk = SV.brk; if (!brk) newBrk(); brk.playing = false;
+  const B = brk, done = B.out || B.champ != null, rv = B.reveal; B.reveal = -1;
+  const ini = n => niceName(n).split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+  const row = (ti, r, m, side) => { if (ti == null) return `<div class="bzt tbd"><i></i><span>To be decided</span></div>`; const t = B.T[ti], w = B.w[r][m], sc = B.sc[r][m];
+    return `<div class="bzt${w == null ? '' : w === ti ? ' win' : ' lose'}${t.you ? ' you' : ''}" style="--tc:${t.c}"><i data-keep>${ini(t.n)}</i><span>${niceName(t.n)}${t.you ? ' <em>You</em>' : ''}</span>${sc ? `<b>${sc[side]}</b>` : ''}</div>`; };
+  const col = r => { const s = brkSlots(r), n = [4, 2, 1][r]; let h = `<div class="bzc"><div class="bzh">${['Quarterfinals', 'Semifinals', 'Final'][r]}<small>+${BRK_COINS[r]} coins</small></div>`;
+    for (let m = 0; m < n; m++) { const a = s ? s[m * 2] : null, b = s ? s[m * 2 + 1] : null, mine = s && (a === 0 || b === 0) && B.w[r][m] == null && !done;
+      h += `<div class="bzm${mine ? ' now' : ''}${rv === r ? ' rv' : ''}" style="--dl:${m * 0.18}s">${row(a, r, m, 0)}${row(b, r, m, 1)}</div>`; }
+    return h + '</div>'; };
+  const ch = B.champ != null ? B.T[B.champ] : null;
+  const champ = `<div class="bzc bzch"><div class="bzh">Champion<small>+${BRK_CHAMP} bonus</small></div><div class="bzcup${ch ? ' got' : ''}" style="--tc:${ch ? ch.c : '#5a4a78'}">${TROPHY_SVG}<b>${ch ? niceName(ch.n) : '?'}</b></div></div>`;
+  const r = B.round, my = brkMyMatch(r), opp = my >= 0 ? brkSlots(r)[my * 2 + (brkSlots(r)[my * 2] === 0 ? 1 : 0)] : null;
+  const msg = B.champ === 0 ? `You won the bracket! +${B.earned} coins in all.` : B.out ? (ch ? `You're out. The ${niceName(ch.n)} won it all.` : 'You\'re out.') : `Next: the ${BRK_RND[r].toLowerCase()} vs the ${niceName(B.T[opp].n)}. First to ${r === 2 ? 15 : 11}.`;
+  openPanel('Bracket', `<div class="bzw">${col(0)}${col(1)}${col(2)}${champ}</div><p class="bzmsg">${msg}</p><p class="bkfoot">Win a quarterfinal +${BRK_COINS[0]} · semifinal +${BRK_COINS[1]} · final +${BRK_COINS[2]} · title +${BRK_CHAMP} coins · Other games are decided by the odds, so upsets happen</p>`,
+    done ? [['New bracket', () => { newBrk(); openBrk(); }, 'red'], ['Back', closePanel]]
+      : [[`Play the ${BRK_RND[r].toLowerCase()}`, () => { const t = B.T[opp]; closePanel(); tourney = null; Object.assign(teams[1], { name: t.n, color: t.c, dark: t.d }); teams[1].rstyle = null; B.playing = true; B.opp = opp; saveBrk(); startGame(1, r === 2 ? 15 : 11, true); B.playing = true; teams[1].botD = DIFF[brkDiff(t, r)]; }, 'red'], ['Start over', () => { newBrk(); openBrk(); }], ['Back', closePanel]]);
+}
+{ const _ag = afterGame; afterGame = function (w) { const res = _ag.apply(this, arguments); try { brkAfter(w); } catch (e) { console.error(e); } return res; }; }
+function brkAfter(w) {
+  if (!brk || !brk.playing || mode !== 1) return; brk.playing = false; const r = brk.round, my = brkMyMatch(r); if (my < 0) return;
+  const s = brkSlots(r), meFirst = s[my * 2] === 0, sc = meFirst ? [teams[0].score, teams[1].score] : [teams[1].score, teams[0].score], won = w === 0;
+  brkFill(r, my, won, sc); brk.reveal = r; let coins = 0, sub;
+  if (won) { coins = BRK_COINS[r]; if (r === 2) { brk.champ = 0; coins += BRK_CHAMP; sub = `Bracket champions! +${coins} coins.`; carAdd('brk'); for (let i = 0; i < 90; i++) particles.push({ x: rand(0, W), y: rand(-60, 0), vx: rand(-60, 60), vy: rand(40, 160), c: pick(['#ffd34d', '#ffffff', teams[0].color]), life: rand(2.5, 3.6), max: 3.6, g: 220, s: rand(3, 6) }); }
+    else { brk.round++; sub = `${BRK_RND[r]} won · +${coins} coins. On to the ${BRK_RND[r + 1].toLowerCase()}.`; } }
+  else { brk.out = true; for (let rr = r + 1; rr <= 2; rr++) brkFill(rr, -1); brk.champ = brk.w[2][0]; sub = `Out in the ${BRK_RND[r].toLowerCase()}. The ${niceName(brk.T[brk.champ].n)} went on to win it.`; }
+  if (coins) { SV.coins = coinsOf() + coins; brk.earned = (brk.earned || 0) + coins; syncCoins(); }
+  saveBrk(); $('overSub').textContent = sub; const lbl = $('bAgain').querySelector('b'); if (lbl) lbl.textContent = 'Bracket'; brk.show = true;
+}
+{ const _ag2 = again; again = function () { if (brk && brk.show && mode === 1) { brk.show = false; $('over').hidden = true; toMenu(); setTimeout(openBrk, 60); return; } return _ag2.apply(this, arguments); }; }
+{ const _sg = startGame; startGame = function (m, target, tour) { if (brk && !(tour === true && brk.playing)) { brk.playing = false; brk.show = false; } return _sg.apply(this, arguments); }; }
+addCSS(`<style id="hhBrk">
+html body #panel .bzw{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,.8fr);gap:calc(var(--k)*10);align-items:stretch}
+html body #panel .bzc{display:flex;flex-direction:column;justify-content:space-around;gap:calc(var(--k)*8)}
+html body #panel .bzh{text-align:center;font:400 calc(var(--k)*15)/1 var(--display);color:var(--cream,#fff0cf);display:flex;flex-direction:column;gap:calc(var(--k)*3)}html body #panel .bzh small{font:700 calc(var(--k)*10.5)/1 var(--body,system-ui);color:var(--mustard,#ffbe2e)}
+html body #panel .bzm{border-radius:calc(var(--k)*10);background:rgba(255,255,255,.06);border:2px solid rgba(255,255,255,.1);overflow:hidden}
+html body #panel .bzm.now{border-color:#5dff7a;box-shadow:0 0 calc(var(--k)*12) rgba(93,255,122,.35)}
+html body #panel .bzm.rv{animation:brv .5s var(--dl) both}@keyframes brv{from{opacity:0;transform:translateY(calc(var(--k)*8)) scale(.96)}}
+html body #panel .bzt{display:flex;align-items:center;gap:calc(var(--k)*6);padding:calc(var(--k)*5) calc(var(--k)*7);font-size:calc(var(--k)*12);min-width:0}
+html body #panel .bzt+.bzt{border-top:1px solid rgba(255,255,255,.08)}
+html body #panel .bzt i{flex:none;width:calc(var(--k)*20);height:calc(var(--k)*20);border-radius:calc(var(--k)*5);background:var(--tc);display:grid;place-items:center;font:400 calc(var(--k)*9.5)/1 var(--display);font-style:normal;color:#fff}
+html body #panel .bzt span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}html body #panel .bzt span em{font-style:normal;font-size:.8em;padding:0 .4em;border-radius:99px;background:#fff;color:#12091f;margin-left:.2em}
+html body #panel .bzt b{font:400 calc(var(--k)*14)/1 var(--display)}html body #panel .bzt.win{background:color-mix(in srgb,var(--tc) 28%,transparent)}html body #panel .bzt.win span{font-weight:700}html body #panel .bzt.lose{opacity:.45}html body #panel .bzt.tbd{opacity:.4}html body #panel .bzt.tbd i{background:rgba(255,255,255,.15)}
+html body #panel .bzt.you span{color:#5dff7a}
+html body #panel .bzch{justify-content:center}html body #panel .bzcup{display:flex;flex-direction:column;align-items:center;gap:calc(var(--k)*6);padding:calc(var(--k)*12) calc(var(--k)*6);border-radius:calc(var(--k)*12);border:2px dashed rgba(255,255,255,.18)}
+html body #panel .bzcup svg{width:calc(var(--k)*46);height:calc(var(--k)*46);fill:#5a4a78}html body #panel .bzcup.got{border:2px solid var(--tc);background:color-mix(in srgb,var(--tc) 22%,transparent)}html body #panel .bzcup.got svg{fill:#ffd34d;filter:drop-shadow(0 0 calc(var(--k)*10) rgba(255,211,77,.7))}
+html body #panel .bzcup b{font:400 calc(var(--k)*14)/1.1 var(--display);text-align:center}
+html body #panel .bzmsg{margin:calc(var(--k)*12) 0 0;text-align:center;font-weight:700;font-size:calc(var(--k)*14)}
+@media (prefers-reduced-motion:reduce){.bzm.rv{animation:none}}
+</style>`);
+MODES.splice(Math.max(0, MODES.findIndex(m => m[0] === 'Tournament') + 1), 0, ['Bracket', () => SV.brk && SV.brk.T && !SV.brk.out && SV.brk.champ == null ? `Pick up where you left off: the ${BRK_RND[SV.brk.round].toLowerCase()}.` : 'Eight teams, three rounds. Upsets happen. Coins for every round you win.', () => openBrk()]);
+if (typeof MODE_ICON !== 'undefined' && !MODE_ICON.bracket) MODE_ICON.bracket = '<path d="M3 4h5v4H3zM3 16h5v4H3zM8 6h3v12H8M11 12h4M15 9h6v6h-6z" fill="none" stroke="currentColor" stroke-width="2"/>';
+// ---- v175 emotes: 1-8 on the keyboard, or the smiley button. They show over your player, and online everyone sees them
+const EMOTES = [['wave', '👋', 'Wave'], ['laugh', '😂', 'Haha'], ['fire', '🔥', 'On fire'], ['cry', '😭', 'Crying'], ['gg', '🤝', 'GG'], ['shh', '🤫', 'Shh'], ['flex', '💪', 'Flex'], ['goat', '🐐', 'GOAT']];
+let emotes = [], emoteCD = [0, 0];
+function emoteP(T) { const ps = players.filter(p => p.team === T); if (!ps.length) return null; if (ball.holder && ball.holder.team === T) return ball.holder; return ps.reduce((m, p) => Math.abs(p.x - ball.x) < Math.abs(m.x - ball.x) ? p : m); }
+function emoteFor(T, k, fromNet) {
+  const E = EMOTES.find(e => e[0] === k); if (!E || T < 0 || T > 1 || attract) return;
+  if (!fromNet && netGuest()) { if ((emoteCD[T] || 0) > time) return; emoteCD[T] = time + 1.2; try { net.conn.send({ t: 'emo', k }); } catch (e) {} return; }   // the host shows it to everyone
+  if (!fromNet && (emoteCD[T] || 0) > time) return; emoteCD[T] = time + 1.2;
+  const p = emoteP(T); if (!p) return; emotes = emotes.filter(e => e.p !== p); emotes.push({ p, e: E[1], t: 0, c: teams[T].color });
+  tone(880, 0.06, 'triangle', 0.04, 1.4); setTimeout(() => tone(1320, 0.06, 'triangle', 0.03), 70);
+  if (netHost() && !fromNet) { try { net.conn.send({ t: 'emo', T, k }); } catch (e) {} }
+  else if (netHost() && fromNet) { try { net.conn.send({ t: 'emo', T, k }); } catch (e) {} }
+}
+function drawEmoteIcons() {
+  if (!emotes.length) return; const el = 1 / 60; emotes = emotes.filter(e => (e.t += el) < 2.1 && players.includes(e.p));
+  for (const e of emotes) { const k = e.t < 0.18 ? ease(e.t / 0.18) * 1.15 : e.t < 0.3 ? 1.15 - 0.15 * (e.t - 0.18) / 0.12 : 1, a = clamp((2.1 - e.t) / 0.3, 0, 1), x = e.p.Hd.x, y = e.p.Hd.y - e.p.headR - 44 - e.t * 6;
+    ctx.save(); ctx.globalAlpha = a; ctx.translate(x, y); ctx.scale(k, k); ctx.rotate(Math.sin(e.t * 9) * 0.06 * (e.t < 0.8 ? 1 : 0));
+    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = e.c; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, 21, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(-6, 18); ctx.lineTo(0, 29); ctx.lineTo(6, 18); ctx.fill(); ctx.strokeStyle = e.c; ctx.beginPath(); ctx.moveTo(-6, 19.5); ctx.lineTo(0, 29); ctx.lineTo(6, 19.5); ctx.stroke();
+    ctx.font = '24px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(e.e, 0, 1.5); ctx.restore(); }
+  ctx.textBaseline = 'alphabetic';
+}
+{ const _oc = drawOopCues; drawOopCues = function () { _oc.apply(this, arguments); try { drawEmoteIcons(); } catch (e) {} }; }
+addEventListener('keydown', e => {
+  const n = /^Digit([1-8])$/.exec(e.code); if (!n || e.repeat || attract || paused || !$('menu').hidden || !$('panel').hidden || !document.body.classList.contains('ingame')) return;
+  if (state !== 'play' && state !== 'scored' && state !== 'intro') return; if (mode === 4 || (contest && contest.kind)) return;
+  emoteFor(net && net.ready ? Math.max(0, netMyTeam()) : 0, EMOTES[+n[1] - 1][0]);
+});
+{ const hb = $('hudBtns'), b = document.createElement('button'); b.id = 'bEmote'; b.className = 'ib'; b.type = 'button'; b.title = 'Emotes (1-8)'; b.setAttribute('aria-label', 'Emotes');
+  b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="8.8" cy="10" r="1.4"/><circle cx="15.2" cy="10" r="1.4"/><path d="M7.5 14a5 5 0 0 0 9 0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
+  const pb = $('bPause'); if (pb) hb.insertBefore(b, pb); else hb.appendChild(b);
+  const pop2 = document.createElement('div'); pop2.id = 'emoBar'; pop2.hidden = true; pop2.innerHTML = EMOTES.map((E, i) => `<button type="button" data-emo="${E[0]}" title="${E[2]} (${i + 1})" aria-label="${E[2]}" data-keep>${E[1]}</button>`).join(''); $('wrap').appendChild(pop2);
+  for (const ev of ['pointerdown', 'touchstart']) { b.addEventListener(ev, e => e.stopPropagation(), { passive: true }); pop2.addEventListener(ev, e => e.stopPropagation(), { passive: true }); }
+  b.addEventListener('click', e => { pop2.hidden = !pop2.hidden; e.currentTarget.blur(); });
+  pop2.addEventListener('click', e => { const t = e.target.closest('[data-emo]'); if (!t) return; emoteFor(net && net.ready ? Math.max(0, netMyTeam()) : 0, t.dataset.emo); pop2.hidden = true; });
+  setInterval(() => { const on = document.body.classList.contains('ingame') && !attract && mode !== 4 && $('menu').hidden; if (b.hidden === on) b.hidden = !on; if (!on && !pop2.hidden) pop2.hidden = true; }, 250); }
+addCSS(`<style>#emoBar{position:absolute;z-index:7;right:calc(var(--u,1px)*12);top:calc(var(--u,1px)*58);display:grid;grid-template-columns:repeat(4,1fr);gap:calc(var(--u,1px)*6);padding:calc(var(--u,1px)*8);border-radius:calc(var(--u,1px)*14);background:rgba(18,9,31,.92);border:2px solid rgba(255,255,255,.14);box-shadow:0 8px 24px rgba(0,0,0,.4)}
+#emoBar[hidden]{display:none!important}#emoBar button{width:calc(var(--u,1px)*44);height:calc(var(--u,1px)*44);border-radius:calc(var(--u,1px)*10);border:0;background:rgba(255,255,255,.08);font-size:calc(var(--u,1px)*24);cursor:pointer;line-height:1}#emoBar button:hover,#emoBar button:focus-visible{background:rgba(255,255,255,.2);transform:scale(1.08)}
+html body.pnl #emoBar{display:none!important}</style>`);
+const GAME_VERSION = 175;
 const UPDATES = [
+  [175, 'Brackets and emotes', ['New Bracket mode: eight teams, quarterfinals, semifinals and a final. The other games are decided by the odds, so upsets happen and anyone can make the final. Win a quarterfinal for 60 coins, a semifinal for 120, the final for 250, plus 300 for the title.', 'Emotes: press 1 to 8, or tap the smiley button, to show a wave, a laugh, fire, tears, GG, shh, a flex or the GOAT over your player. Online, everyone sees them, and CPU teams emote now and then too.', 'Lobs are harder: the timing ring is much fainter, the Jump! text is gone, and if you mistime the jump you just catch it with no dunk.', 'No more flashy text for shattered glass, glass lobs, behind-the-back passes and dribble moves.', 'The practice bar is hidden while you play. Pause to find it, or pin it to keep it on the court.', 'The 2v2 chip stays hidden under every popup: results, pause, unlocks and more.']],
   [174, 'Dragons, snowmen and the Game Room', ['Online 2v2: every player brings their own gear from their save (patterns, sneakers, headband, trail, score effect). Each team types a team name in the room, or gets a random one.', 'If someone leaves an online game, a bot that plays like them takes their spot.', 'Your ping shows in ms.', 'New Legends Cup, the top tier. Every cup round you win pays coins, winning the cup pays more, and defending the Legends Cup pays a bonus each time.', 'The cup cutscene is new: team colours, the cup tier, your path to the final and the prize.', 'Green fates: at Dragon Castle the green shooter shoots down a big red dragon and it falls on the losers. The 16T anvil is a real anvil that lands flat on the floor, and on Heavy Planet the floor cracks and a shockwave rolls out.', 'The UFO searches before it beams them up. Snowmen now melt into a puddle, leaving a hat and a carrot. Volcano Island erupts and splatters the losers in lava, with no lightning.', 'New court: the Game Room, a court in the middle of an arcade with cabinets, a claw machine, skee-ball and a prize counter.', 'Street Court has more of the block: a corner store, a fire escape, sneakers on the wire, a boombox and steam from the drain.', 'Crowds go up on every basket and talk in speech bubbles. The Colosseum crowd moves now and talks too.', 'Six new shot meters: Ember Dots, Sunset, Toxic, Mint Ring, Frost Arc and Royal Rails.', 'The shot meter tells you more: NO ANGLE when your timing was good but the angle was not, and holding too long always shows as late.', 'New score banner, a glass card in your team colours.', 'A shield now has orbiting crest plates and a rune ring instead of a blue bubble.', 'Power-up and Ultimate lengths are rebalanced.', 'Practice has an attacking dummy that takes the ball and goes to dunk on you.', 'The tutorial block lesson is easier: a JUMP! sign shows you when to go up, and you hang in the air a moment longer.', 'The 2v2 chip no longer shows on top of popups.', 'Phone help says Ultimate instead of Hype.']],
   [173, 'Ragdolls, banana peels, a smashable shield', ['Get dunked on and you ragdoll: you fall the way you were facing, tumble, bounce and skid. Facing the wall, you still splat into it.', 'Normal game speed is now what Slow Motion used to be. Turbo is the old full speed, and Slow Motion is slower still.', 'Banana now drops peels all over the court. The other team slips on them, falls flat and coughs up the ball.', 'The Hoop Shield is a glowing force dome now. Dunk into it and it gets knocked clean off, but you are left seeing stars.', 'More stuns: a hard ball to the head is a BONK, and two players sprinting into each other go CLONK.', 'Lobs work again.', 'Coins: the coin count now ticks up after every match so it always matches what you earned, games pay 20% more coins, and level-ups pay more the higher you go.', 'A new level-up card with your level badge and the coins you got. The XP-to-next-level line after games is gone.', 'The shop has a live preview: watch a player shoot with the meter, trail or score effect you picked. Shop tiles got a fresh look too.', 'Splats: the jungle boulder (and every other squash) now leaves a proper splat on the floor.', 'A new beach wave: a big breaking wave with a foamy lip and spray.', 'Replays trace just the shot or lob in gold, so dunks no longer leave a yellow scribble.', 'The roll back to the home page is smoother, with a motion streak.', 'The home page has no bottom bar any more. More modes is a tile, Court and Rules sit in a Next match card, What\'s new is by the logo, and How to play is in Settings.', 'Settings has a Show FPS switch.', 'Every game now keeps at least 5 highlights, more in longer games.', 'A cleaner Havoc round card, and no more +1 a basket in Havoc rounds.', 'The loading screen now shows before the players appear. No more press any key to start now, and no more Pass and Oop text.', 'Running players no longer leave shadow copies behind them.']],
   [172, 'Online rooms for 4, wall splats', ['Online play now has rooms for up to 4 people. The host shares a code, everyone joins, and the host picks 2v2, 1v1 or a tournament and the points, then starts when ready.', 'In the room, pick your team and your team\'s kit colour and name. In 2v2 with two people on a team, each of you controls your own player.', 'Online tournaments: 2 to 4 players, each with their own team, play 1 on 1 through semis and a final. Whoever is not playing watches live.', 'Get dunked on and you fly into the stand behind the rim and splat. The faster the dunk, the harder you fly, the bigger the splat. Then you slide down and peel off.']],
@@ -12569,7 +12692,7 @@ const UPDATES = [
   [47, 'Polish Drop', ['Custom title cards for every court, better blocks, behind-the-back passes, real power-up icons and ice blocks.']],
   [46, 'New Look', ['A full UI revamp, court celebrations, and baskets that always count.']],
 ];
-const UPD_DATES = {174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
+const UPD_DATES = {175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
 const updDate = v => { if (UPD_DATES[v]) return UPD_DATES[v]; if (v < 63) return ''; for (let x = v + 1; x <= GAME_VERSION; x++) if (UPD_DATES[x]) return UPD_DATES[x]; return ''; };
 const updFmt = iso => { if (!iso) return 'Before Nov 18, 2026'; const dt = new Date(iso + 'T12:00:00'), same = dt.toDateString() === new Date().toDateString(); return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + (same ? ' · Today' : ''); };
 function updCard([v, t, items], latest) {
