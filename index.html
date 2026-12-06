@@ -12418,46 +12418,99 @@ addEventListener('keydown', e => {
 addCSS(`<style>#emoBar{position:absolute;z-index:7;right:calc(var(--u,1px)*12);top:calc(var(--u,1px)*58);display:grid;grid-template-columns:repeat(4,1fr);gap:calc(var(--u,1px)*6);padding:calc(var(--u,1px)*8);border-radius:calc(var(--u,1px)*14);background:rgba(18,9,31,.92);border:2px solid rgba(255,255,255,.14);box-shadow:0 8px 24px rgba(0,0,0,.4)}
 #emoBar[hidden]{display:none!important}#emoBar button{width:calc(var(--u,1px)*44);height:calc(var(--u,1px)*44);border-radius:calc(var(--u,1px)*10);border:0;background:rgba(255,255,255,.08);font-size:calc(var(--u,1px)*24);cursor:pointer;line-height:1}#emoBar button:hover,#emoBar button:focus-visible{background:rgba(255,255,255,.2);transform:scale(1.08)}
 html body.pnl #emoBar{display:none!important}</style>`);
-// ---- v179 online now: a live "N online right now" pill in the home top bar. Every open copy of the game joins one Supabase Realtime presence channel, and the pill counts who is in it
+// ---- v179 online now: a live "N online" pill in the home top bar. Every open copy of the game joins one Supabase Realtime presence channel, and the pill counts who is in it
+// ---- v182: each copy also shares its username (or Guest when not signed in), and tapping the pill lists who is online
 let onlineN = 0;
+function onlineName() { return typeof acct !== 'undefined' && acct && acct.id ? (String(SV.username || acct.user || 'Player').replace(/[<>]/g, '').trim().slice(0, 20) || 'Player') : ''; }
 function onlineNow() {
   const WS = SB_URL.replace(/^http/, 'ws') + '/realtime/v1/websocket?apikey=' + encodeURIComponent(SB_KEY) + '&vsn=1.0.0', TOPIC = 'realtime:hh-online';
   const me = Math.random().toString(36).slice(2) + Date.now().toString(36);
-  let ws = null, ref = 0, beat = 0, wait = 2000, state = {};
+  let ws = null, ref = 0, beat = 0, wait = 2000, state = {}, joined = false, sent = null;
   const pill = () => { let p = $('hxOn'); if (p) return p; const v = document.querySelector('#hx .hx-ver'); if (!v) return null;
-    p = document.createElement('span'); p.id = 'hxOn'; p.className = 'hx-on'; p.hidden = true; p.setAttribute('role', 'status'); p.innerHTML = '<i aria-hidden="true"></i><b>0</b> online right now'; v.appendChild(p); return p; };
-  const show = () => { const p = pill(); if (!p) return; onlineN = Object.keys(state).length; p.querySelector('b').textContent = onlineN.toLocaleString(); p.hidden = !onlineN; };
+    p = document.createElement('button'); p.type = 'button'; p.id = 'hxOn'; p.className = 'hx-on'; p.hidden = true; p.title = 'See who\'s online'; p.setAttribute('aria-haspopup', 'dialog'); p.setAttribute('aria-expanded', 'false');
+    p.innerHTML = '<i aria-hidden="true"></i><b>0</b><span>online</span>'; v.appendChild(p);
+    const pop = document.createElement('div'); pop.id = 'hxWho'; pop.className = 'hx-who'; pop.hidden = true; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Who\'s online'); $('hx').appendChild(pop);
+    const close = () => { if (pop.hidden) return; pop.hidden = true; p.setAttribute('aria-expanded', 'false'); };
+    p.addEventListener('click', e => { e.stopPropagation(); if (pop.hidden) { list(); place(); pop.hidden = false; p.setAttribute('aria-expanded', 'true'); try { tone(700, 0.04, 'triangle', 0.025); } catch (er) {} } else close(); });
+    for (const ev of ['pointerdown', 'touchstart']) pop.addEventListener(ev, e => e.stopPropagation(), { passive: true });
+    document.addEventListener('pointerdown', e => { if (!pop.hidden && !pop.contains(e.target) && !p.contains(e.target)) close(); }, true);
+    addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+    addEventListener('resize', () => { if (!pop.hidden) place(); });
+    setInterval(() => { if (!pop.hidden && ($('menu').hidden || document.body.classList.contains('hxpage') || p.hidden)) close(); }, 300);
+    return p; };
+  const place = () => { const p = $('hxOn'), pop = $('hxWho'), hx = $('hx'); if (!p || !pop || !hx) return; const r = p.getBoundingClientRect(), H = hx.getBoundingClientRect(), u = (r.height || 20) / 22;
+    const w = Math.min(pop.offsetWidth || 240, H.width - 16); pop.style.left = Math.max(8, Math.min(r.left - H.left, H.width - w - 8)) + 'px'; pop.style.top = (r.bottom - H.top + 6 * u) + 'px'; };
+  const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const list = () => { const pop = $('hxWho'); if (!pop) return;
+    const named = [], mine = state[me] && state[me].length; let guests = 0;
+    for (const [k, metas] of Object.entries(state)) { const n = metas.map(x => String((x && x.name) || '').replace(/[<>]/g, '').trim().slice(0, 20)).find(Boolean); if (k === me) continue; if (n) named.push(n); else guests++; }
+    named.sort((x, y) => x.localeCompare(y, undefined, { sensitivity: 'base' }));
+    const myName = mine ? (onlineName() || 'Guest') : '';
+    const rows = [];
+    if (myName) rows.push(`<li class="me"><i aria-hidden="true"></i><b data-keep>${esc(myName)}</b><em>You</em></li>`);
+    for (const n of named) rows.push(`<li><i aria-hidden="true"></i><b data-keep>${esc(n)}</b></li>`);
+    if (guests) rows.push(`<li class="g"><i aria-hidden="true"></i><b>Guest</b>${guests > 1 ? `<em>×${guests.toLocaleString()}</em>` : ''}</li>`);
+    pop.innerHTML = `<div class="hx-who-h"><b>Online now</b><small>${onlineN.toLocaleString()}</small></div><ul>${rows.join('') || '<li class="g"><b>Just you</b></li>'}</ul>${myName === 'Guest' ? '<p>Sign in from Settings to show your username here.</p>' : ''}`; };
+  const show = () => { const p = pill(); if (!p) return; onlineN = Object.keys(state).length; p.querySelector('b').textContent = onlineN.toLocaleString(); p.setAttribute('aria-label', `${onlineN.toLocaleString()} online right now. Tap to see who`); p.hidden = !onlineN; const pop = $('hxWho'); if (pop && !pop.hidden) list(); };
   const send = (topic, event, payload) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ topic, event, payload, ref: String(++ref), join_ref: '1' })); };
+  const track = () => { if (!joined) return; sent = onlineName(); send(TOPIC, 'presence', { type: 'presence', event: 'track', payload: { at: Date.now(), name: sent || null, guest: !sent } }); };
   const connect = () => {
     try { ws = new WebSocket(WS); } catch (e) { return; }
     let joinRef = '';
-    ws.onopen = () => { wait = 2000; state = {}; ref = 0; send(TOPIC, 'phx_join', { config: { broadcast: { self: false }, presence: { key: me }, private: false } }); joinRef = String(ref);
+    ws.onopen = () => { wait = 2000; state = {}; ref = 0; joined = false; send(TOPIC, 'phx_join', { config: { broadcast: { self: false }, presence: { key: me }, private: false } }); joinRef = String(ref);
       clearInterval(beat); beat = setInterval(() => send('phoenix', 'heartbeat', {}), 25000); };
     ws.onmessage = m => { let d; try { d = JSON.parse(m.data); } catch (e) { return; }
       if (d.topic !== TOPIC) return;
-      if (d.event === 'phx_reply' && d.ref === joinRef && d.payload && d.payload.status === 'ok') send(TOPIC, 'presence', { type: 'presence', event: 'track', payload: { at: Date.now() } });
-      else if (d.event === 'presence_state') { state = {}; for (const [k, v] of Object.entries(d.payload || {})) if (v && v.metas && v.metas.length) state[k] = v.metas.map(x => x.phx_ref); show(); }
+      if (d.event === 'phx_reply' && d.ref === joinRef && d.payload && d.payload.status === 'ok') { joined = true; track(); }
+      else if (d.event === 'presence_state') { state = {}; for (const [k, v] of Object.entries(d.payload || {})) if (v && v.metas && v.metas.length) state[k] = v.metas.slice(); show(); }
       else if (d.event === 'presence_diff') { const { joins = {}, leaves = {} } = d.payload || {};
-        for (const [k, v] of Object.entries(joins)) state[k] = [...new Set([...(state[k] || []), ...(v.metas || []).map(x => x.phx_ref)])];
-        for (const [k, v] of Object.entries(leaves)) { const gone = new Set((v.metas || []).map(x => x.phx_ref)); state[k] = (state[k] || []).filter(r => !gone.has(r)); if (!state[k].length) delete state[k]; }
+        for (const [k, v] of Object.entries(leaves)) { const gone = new Set((v.metas || []).map(x => x.phx_ref)); state[k] = (state[k] || []).filter(x => !gone.has(x.phx_ref)); if (!state[k].length) delete state[k]; }
+        for (const [k, v] of Object.entries(joins)) { const add = v.metas || [], refs = new Set(add.map(x => x.phx_ref)); state[k] = [...(state[k] || []).filter(x => !refs.has(x.phx_ref)), ...add]; }
         show(); } };
-    ws.onclose = () => { clearInterval(beat); ws = null; state = {}; show(); setTimeout(connect, wait); wait = Math.min(wait * 2, 60000); };
+    ws.onclose = () => { clearInterval(beat); ws = null; joined = false; state = {}; show(); setTimeout(connect, wait); wait = Math.min(wait * 2, 60000); };
     ws.onerror = () => { try { ws && ws.close(); } catch (e) {} };
   };
+  setInterval(() => { if (joined && onlineName() !== sent) track(); }, 3000);   // signed in, out, or changed username: update what others see
   connect();
 }
 setTimeout(() => { try { onlineNow(); } catch (e) { console.warn(e); } }, 50);
 addCSS(`<style id="hhOnline">
-.hx-ver{gap:calc(var(--u)*8)}
-.hx-on{display:inline-flex;align-items:center;gap:calc(var(--u)*6);white-space:nowrap;font:400 calc(var(--u)*11)/1 var(--text,sans-serif);color:rgba(255,240,207,.85);padding:calc(var(--u)*4) calc(var(--u)*9);border-radius:999px;background:rgba(93,255,122,.08);border:1px solid rgba(93,255,122,.28)}
+.hx-ver{gap:calc(var(--u)*6);flex-shrink:0}
+.hx-on{display:inline-flex;align-items:center;gap:calc(var(--u)*5);white-space:nowrap;font:400 calc(var(--u)*11)/1 var(--text,sans-serif);color:rgba(255,240,207,.85);padding:calc(var(--u)*4) calc(var(--u)*8);border-radius:999px;background:rgba(93,255,122,.08);border:1px solid rgba(93,255,122,.28);cursor:pointer;font-family:var(--text,sans-serif)!important}
+.hx-on:hover,.hx-on[aria-expanded="true"]{background:rgba(93,255,122,.18);border-color:rgba(93,255,122,.55);color:#fff}
 .hx-on[hidden]{display:none!important}
 .hx-on b{color:#fff;font-weight:700}
-.hx-on i{width:calc(var(--u)*7);height:calc(var(--u)*7);border-radius:50%;background:#5dff7a;box-shadow:0 0 calc(var(--u)*6) #5dff7a;animation:hxOnP 2s ease-in-out infinite}
+.hx-on i,.hx-who li i{flex:none;width:calc(var(--u)*7);height:calc(var(--u)*7);border-radius:50%;background:#5dff7a;box-shadow:0 0 calc(var(--u)*6) #5dff7a;animation:hxOnP 2s ease-in-out infinite}
 @keyframes hxOnP{50%{opacity:.35}}
-@media (prefers-reduced-motion:reduce){.hx-on i{animation:none}}
+.hx-who{position:absolute;z-index:6;width:calc(var(--u)*240);max-height:calc(100% - var(--u)*70);display:flex;flex-direction:column;padding:calc(var(--u)*12);border-radius:calc(var(--u)*12);background:rgba(22,15,32,.97);border:1px solid rgba(93,255,122,.3);box-shadow:0 calc(var(--u)*10) calc(var(--u)*28) rgba(0,0,0,.5);color:var(--cream,#fff0cf)}
+.hx-who[hidden]{display:none!important}
+.hx-who-h{display:flex;justify-content:space-between;align-items:baseline;padding:0 calc(var(--u)*2) calc(var(--u)*8)}
+.hx-who-h b{font:400 calc(var(--u)*16)/1 var(--display)}
+.hx-who-h small{font:700 calc(var(--u)*12)/1 var(--text);color:#5dff7a}
+.hx-who ul{list-style:none;margin:0;padding:0;overflow-y:auto;min-height:0;display:flex;flex-direction:column;gap:calc(var(--u)*4)}
+.hx-who li{display:flex;align-items:center;gap:calc(var(--u)*8);padding:calc(var(--u)*7) calc(var(--u)*9);border-radius:calc(var(--u)*8);background:rgba(37,29,51,.9)}
+.hx-who li b{flex:1;min-width:0;font:600 calc(var(--u)*13)/1.15 var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hx-who li em{font:700 calc(var(--u)*11)/1 var(--text);font-style:normal;color:#ffbe2e}
+.hx-who li.me{outline:1px solid rgba(232,72,59,.8)}
+.hx-who li.g b{color:#bdb0cf}.hx-who li.g i{background:#8f84a3;box-shadow:none;animation:none}
+.hx-who p{margin:calc(var(--u)*8) calc(var(--u)*2) 0;font:500 calc(var(--u)*11)/1.3 var(--text);color:#bdb0cf}
+@media (prefers-reduced-motion:reduce){.hx-on i,.hx-who li i{animation:none}}
+/* v182 top bar fit: the bar has a fixed 960-unit budget, so tighten it and let the name and the nav give way instead of the sign-in button falling off the right edge */
+html body .hx-top{gap:calc(var(--u)*12);padding:0 calc(var(--u)*16)}
+html body .hx-logo{font-size:calc(var(--u)*23);flex-shrink:0}
+html body .hx-nav{flex:1 1 0;min-width:0;gap:calc(var(--u)*2);overflow-x:auto;scrollbar-width:none}
+html body .hx-nav>:first-child{margin-left:auto}html body .hx-nav>:last-child{margin-right:auto}
+html body .hx-nav::-webkit-scrollbar{display:none}
+html body .hx-nav button{padding:calc(var(--u)*8) calc(var(--u)*8);font-size:calc(var(--u)*13.5);flex-shrink:0;white-space:nowrap}
+html body #wrap.small .hx-nav button{padding:calc(var(--u)*7) calc(var(--u)*7)}
+html body #wrap.small .hx-top{gap:calc(var(--u)*9)}
+html body .hx-me{flex-shrink:0;gap:calc(var(--u)*6)}
+html body .hx-me #bAcct{max-width:calc(var(--u)*118)}
+html body .hx-me #acctLbl{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>`);
-const GAME_VERSION = 181;
+const GAME_VERSION = 182;
 const UPDATES = [
+  [182, 'See who\'s online', ['Tap the online count at the top of the home screen to see who is playing right now, by username. Players who aren\'t signed in show as Guest.', 'The home top bar fits again: the sign-in button and your username no longer run off the right edge, on phones or with a long username.']],
   [181, 'Bots keep playing', ['Fixed CPU players sometimes standing still for a long time. It happened when a CPU was winding up a shot and lost the ball to a steal or block: it kept holding the shot instead of getting back on defense.']],
   [179, 'Who\'s online', ['The home screen shows how many people have Hoop Havoc open right now, live, next to What\'s new.']],
   [178, 'One big tournament', ['The Tournament is now the eight-team bracket: quarterfinals, semifinals and a final. Lose once and you\'re out, and the other games are decided by the odds, so upsets happen.', 'The old six-round cup is gone, and so is the separate Bracket mode. The Tournament tile on the home screen and in Modes opens the bracket.', 'Every tournament round opens with a cutscene, and winning the final ends on the podium.', 'Win the tournament for the Champion trophy, +250 XP and 300 bonus coins. The Bronze to Diamond Champ trophies now come from winning 2, 5, 10 and 25 tournaments.', 'Restart is hidden in tournament games, and a tournament opponent\'s difficulty no longer carries over into your next normal game.']],
@@ -12670,7 +12723,7 @@ const UPDATES = [
   [47, 'Polish Drop', ['Custom title cards for every court, better blocks, behind-the-back passes, real power-up icons and ice blocks.']],
   [46, 'New Look', ['A full UI revamp, court celebrations, and baskets that always count.']],
 ];
-const UPD_DATES = {181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
+const UPD_DATES = {182: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
 const updDate = v => { if (UPD_DATES[v]) return UPD_DATES[v]; if (v < 63) return ''; for (let x = v + 1; x <= GAME_VERSION; x++) if (UPD_DATES[x]) return UPD_DATES[x]; return ''; };
 const updFmt = iso => { if (!iso) return 'Before Nov 18, 2026'; const dt = new Date(iso + 'T12:00:00'), same = dt.toDateString() === new Date().toDateString(); return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + (same ? ' · Today' : ''); };
 function updCard([v, t, items], latest) {
