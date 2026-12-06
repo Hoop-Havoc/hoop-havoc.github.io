@@ -772,7 +772,7 @@ body.pnl #menu .hhtr{visibility:hidden}
 
 <div id="wrap">
   <canvas id="cv" aria-label="Hoop Havoc game court"></canvas>
-  <div id="boot" aria-hidden="true"><div class="bt-in"><div class="bt-pl" id="btPl"></div><div class="bt-sh"></div><div class="bt-bar"><i></i></div><small>Lacing up</small></div></div>
+  <div id="boot" aria-hidden="true"><div class="bt-in"><div class="bt-logo">Hoop <span>Havoc</span></div><div class="bt-pl" id="btPl"></div><div class="bt-floor"></div><div class="bt-bar"><i></i></div><small class="bt-msg"><span>Lacing up</span><span>Pumping the ball</span><span>Tipping off</span></small></div></div>
 
   <div id="hudBtns">
     <button id="bBack" class="ib wide" type="button" hidden>Back</button>
@@ -2574,7 +2574,7 @@ function drawFb() {
     ctx.font = `italic 16px ${DISPLAY}`; ctx.fillStyle = q.col; ctx.fillText(q.title, 13, 14);
     let yy = 25;
     if (q.bar) {   // the timing bar: green window in the middle, a tick where the shot left the hand
-      const bx = 13, bw = w - 24, span = Math.max(q.bar.gw * 3.2, 0.12), mid = bx + bw / 2, gpx = Math.max(5, bw * q.bar.gw / span);
+      const bx = 13, bw = w - 24, span = Math.max(q.bar.gw * 3.2, 0.12), mid = bx + bw / 2, gpx = Math.max(5, bw * 2 * q.bar.gw / span);   // the window runs from -gw to +gw: full width is 2gw
       ctx.fillStyle = 'rgba(255,255,255,.14)'; rr(bx, yy, bw, 3, 1.5); ctx.fill();
       ctx.fillStyle = '#5dff7a'; rr(mid - gpx / 2, yy, gpx, 3, 1.5); ctx.fill();
       const mx = clamp(mid + bw * q.bar.off / span, bx + 1.5, bx + bw - 1.5);
@@ -3170,8 +3170,8 @@ const BANDS = [[null, 'None', 1], ['#ffffff', 'White', 1], ['#ffd34d', 'Gold', 2
 function myTeam(i) { return i === 0 || (i === 1 && (p2On() || rivalStyled())); }
 function rivalStyled() { return !!(teams[1] && teams[1].rstyle) && !(typeof net !== 'undefined' && net) && !p2On(); }
 function randomStyle(owned) {   // owned: only cosmetics you've unlocked (multiplayer's rival team wears your collection)
-  const r = a => a[Math.floor(Math.random() * a.length)], L = owned ? lvlInfo().L : 999, ok = lv => (lv || 1) <= L, has = (a, li) => a.filter(x => ok(x[li]));
-  const pats = has(PATTERNS.slice(1), 2), shoes = has(SHOES, 4), bands = BANDS.map((b, i) => [i, b[2]]).slice(1).filter(x => ok(x[1])), trails = has(TRAILS.slice(1), 2), fx = has(SCOREFX.slice(1), 2);
+  const r = a => a[Math.floor(Math.random() * a.length)], G = { 2: 'jersey' }, ok = (lv, g, v) => !owned || owns(g, v, lv), has = (a, li, g) => a.filter(x => ok(x[li], g, x[0]));
+  const pats = has(PATTERNS.slice(1), 2, 'jersey'), shoes = has(SHOES, 4, 'shoes'), bands = BANDS.map((b, i) => [i, b[2]]).slice(1).filter(x => ok(x[1], 'band', String(x[0]))), trails = has(TRAILS.slice(1), 2, 'trail'), fx = has(SCOREFX.slice(1), 2, 'scorefx');
   return { pattern: pats.length && Math.random() < 0.8 ? r(pats)[0] : 'solid', shoes: shoes.length ? r(shoes)[0] : 'classic', band: bands.length && Math.random() < 0.6 ? r(bands)[0] : 0, trail: trails.length && Math.random() < 0.6 ? r(trails)[0] : 'none', scorefx: fx.length && Math.random() < 0.45 ? r(fx)[0] : 'none' };
 }
 function p2On() { return mode === 2 && !attract && !autoPlay && !(typeof net !== 'undefined' && net) && !!(SV.p2 && SV.p2.on); }
@@ -7197,7 +7197,7 @@ function meterStyled(M, p, charge, need, res, a, lobOn, gw) {   // 2K-style: a s
     const ww = shape === 'tube' ? 12 : w;
     ctx.fillStyle = track; rr(x - ww / 2 - 2, top - 2, ww + 4, mh + 4, (ww + 4) / 2); ctx.fill();
     ctx.shadowBlur = 0; lobBand(x - ww / 2, ww); if (ex.glow) ctx.shadowBlur = 12;
-    if (need < 1) { ctx.fillStyle = 'rgba(93,255,122,.75)'; ctx.fillRect(x - ww / 2, yAt(hi), ww, Math.max(3, mh * (hi - lo))); }
+    if (need < 1 && gw > 0.001) { ctx.fillStyle = 'rgba(93,255,122,.75)'; ctx.fillRect(x - ww / 2, yAt(hi), ww, Math.max(2, mh * (hi - lo))); }
     const fill = done || meterColour(col, charge); ctx.fillStyle = fill; if (shape === 'tube') { ctx.shadowColor = fill; ctx.shadowBlur = 14; }
     rr(x - ww / 2 + 1.5, yAt(charge), ww - 3, Math.max(3, mh * charge), (ww - 3) / 2); ctx.fill(); ctx.shadowBlur = 0;
     ctx.strokeStyle = edge; ctx.lineWidth = 2; rr(x - ww / 2 - 2, top - 2, ww + 4, mh + 4, (ww + 4) / 2); ctx.stroke();
@@ -7220,15 +7220,17 @@ function meterStyled(M, p, charge, need, res, a, lobOn, gw) {   // 2K-style: a s
     const arcSeg = (u0, u1) => { const a0 = ang(u0), a1 = ang(u1); ctx.beginPath(); ctx.arc(cx, cy, R, Math.min(a0, a1), Math.max(a0, a1)); ctx.stroke(); };
     ctx.lineWidth = 9; ctx.strokeStyle = track; arcSeg(0, 1); ctx.shadowBlur = 0;
     if (lobOn) { ctx.strokeStyle = 'rgba(255,200,61,.5)'; ctx.lineWidth = 7; arcSeg(0, LOB_MAX); }
-    if (need < 1) { ctx.strokeStyle = 'rgba(93,255,122,.8)'; ctx.lineWidth = 7; arcSeg(lo, hi); }
+    if (need < 1 && gw > 0.001) { ctx.strokeStyle = 'rgba(93,255,122,.8)'; ctx.lineWidth = 7; arcSeg(lo, hi); }
     if (charge > 0.005) { ctx.lineWidth = 5; const n = col === 'rainbow' ? 12 : 1; for (let i = 0; i < n; i++) { const u0 = charge * i / n, u1 = charge * (i + 1) / n; ctx.strokeStyle = done || meterColour(col, u1); arcSeg(u0, u1); } }
     const ta = ang(charge); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(cx + Math.cos(ta) * R, cy + Math.sin(ta) * R, 4.5, 0, 7); ctx.fill();
   } else if (shape === 'rails') {
     ctx.shadowBlur = 0; lobBand(x - 7, 14);
     for (const dx of [-5, 5]) { ctx.fillStyle = track; rr(x + dx - 2, top, 4, mh, 2); ctx.fill(); ctx.fillStyle = done || meterColour(col, charge); rr(x + dx - 2, yAt(charge), 4, mh * charge, 2); ctx.fill(); }
-    if (need < 1) { ctx.fillStyle = 'rgba(93,255,122,.85)'; ctx.fillRect(x - 9, yAt(hi), 18, Math.max(3, mh * (hi - lo))); }
+    if (need < 1 && gw > 0.001) { ctx.fillStyle = 'rgba(93,255,122,.85)'; ctx.fillRect(x - 9, yAt(hi), 18, Math.max(2, mh * (hi - lo))); }
   }
   ctx.shadowBlur = 0;
+  if (need < 1 && gw > 0.001 && (shape === 'blocks' || shape === 'dots' || shape === 'chevrons' || shape === 'rails')) {   // exact window edges over segmented meters
+    ctx.strokeStyle = '#5dff7a'; ctx.lineWidth = 2; for (const u of [lo, hi]) { ctx.beginPath(); ctx.moveTo(x - 12, yAt(u)); ctx.lineTo(x + 12, yAt(u)); ctx.stroke(); } }
   if (shape !== 'arc' && shape !== 'ring') { const ty = yAt(charge); ctx.fillStyle = '#ffffff'; rr(x - 13, ty - 1.5, 26, 3, 1.5); ctx.fill(); }   // the release tick
   if (res === 'green') { ctx.strokeStyle = '#5dff7a'; ctx.lineWidth = 2.5; ctx.globalAlpha = a * 0.8; rr(x - 14, top - 8, 28, mh + 16, 12); ctx.stroke(); }
   ctx.restore(); ctx.globalAlpha = 1;
@@ -7238,12 +7240,29 @@ function meterPreview(id, cvs) {   // a still of a meter for shop and locker til
   const M = METERS.find(x => x[0] === id) || METERS[0], c = cvs.getContext('2d'), o = ctx; cvs.width = 120; cvs.height = 150; c.clearRect(0, 0, 120, 150);
   ctx = c; try { const fake = { Hd: { x: 60 + 40, y: 80 }, facing: 1, headR: 12 }; if (M[3] === 'original') meterBarOriginal(fake, 0.7, SWEET, null, 1, false, 0.06); else meterStyled(M, fake, 0.72, SWEET, null, 1, false, 0.06); } catch (e) {} finally { ctx = o; }
 }
-function openShop(tab = 'meters') {
-  const L = lvlInfo().L, eq = meterEq();
-  const meterTiles = METERS.map(m => { const own = meterOwned(m[0]); return `<button type="button" class="shopt${eq === m[0] ? ' eq' : ''}" data-meter="${m[0]}"><canvas class="shopc" data-pv="${m[0]}" aria-hidden="true"></canvas><b>${m[1]}</b><small class="${own ? 'own' : 'price'}">${eq === m[0] ? 'Equipped' : own ? 'Owned · tap to equip' : `${COIN_SVG}${m[2].toLocaleString()}`}</small></button>`; }).join('');
-  openPanel('Shop', `<div class="shophead"><span>Spend coins on shot meters here. Locked Locker items can be bought early too: tap one in the Locker.</span><span class="coinpill static">${COIN_SVG}<b>${coinsOf().toLocaleString()}</b></span></div><div class="shopgrid">${meterTiles}</div><p class="shopfoot">Coins come from every game, win or lose, plus trophies and challenges.</p>`, [['Done', closePanel, 'red'], ['Locker', () => { closePanel(); openLocker(); }]]);
-  document.querySelectorAll('#panel canvas[data-pv]').forEach(cv2 => meterPreview(cv2.dataset.pv, cv2));
+let shopTab = 'meters';
+const SHOP_TABS = [['meters', 'Shot meters'], ['jersey', 'Jerseys'], ['shoes', 'Sneakers'], ['band', 'Headbands'], ['trail', 'Ball trails'], ['scorefx', 'Score effects'], ['colour', 'Colours']];
+function shopCosmetics(tab) {   // the Locker's own items and icons, priced
+  return garItems(tab).filter(it => !(tab === 'band' && it[0] === '0')).map(([v, n, lv, ic, sel]) => { const own = owns(tab, v, lv); return `<button type="button" class="shopt${sel ? ' eq' : ''}" data-buy="${tab}" data-v="${v}" data-lv="${lv}"><span class="shopi">${ic}</span><b>${n}</b><small class="${own ? 'own' : 'price'}">${sel ? 'Equipped' : own ? 'Owned · tap to wear' : `${COIN_SVG}${itemPrice(lv).toLocaleString()}`}</small></button>`; }).join('');
 }
+function openShop(tab) {
+  if (tab) shopTab = tab; const eq = meterEq();
+  const meterTiles = METERS.map(m => { const own = meterOwned(m[0]); return `<button type="button" class="shopt${eq === m[0] ? ' eq' : ''}" data-meter="${m[0]}"><canvas class="shopc" data-pv="${m[0]}" aria-hidden="true"></canvas><b>${m[1]}</b><small class="${own ? 'own' : 'price'}">${eq === m[0] ? 'Equipped' : own ? 'Owned · tap to equip' : `${COIN_SVG}${m[2].toLocaleString()}`}</small></button>`; }).join('');
+  openPanel('Shop', `<div class="shophead"><div class="shoptabs">${SHOP_TABS.map(([k, n]) => `<button type="button" class="gtab" data-shoptab="${k}" aria-selected="${k === shopTab}">${n}</button>`).join('')}</div><span class="coinpill static">${COIN_SVG}<b>${coinsOf().toLocaleString()}</b></span></div><div class="shopgrid">${shopTab === 'meters' ? meterTiles : shopCosmetics(shopTab)}</div><p class="shopfoot">Coins come from every game, win or lose, plus trophies and challenges.</p>`, [['Done', closePanel, 'red'], ['Locker', () => { closePanel(); openLocker(); }]]);
+  document.querySelectorAll('#panel canvas[data-pv]').forEach(cv2 => meterPreview(cv2.dataset.pv, cv2));
+  document.querySelectorAll('#panel [data-shoptab]').forEach(b => b.addEventListener('click', () => openShop(b.dataset.shoptab)));
+}
+document.addEventListener('click', e => {   // buy or wear a cosmetic from the Shop
+  const b = e.target.closest('#panel [data-buy]'); if (!b) return; const g = b.dataset.buy, v = b.dataset.v, lv = +b.dataset.lv, price = itemPrice(lv);
+  if (!owns(g, v, lv)) {
+    if (coinsOf() < price) { toast('Not enough coins', `That costs ${price.toLocaleString()} coins. You have ${coinsOf().toLocaleString()}.`); tone(220, 0.08, 'square', 0.03); return; }
+    if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.querySelector('small').textContent = `Tap again to buy for ${price.toLocaleString()}`; setTimeout(() => { if (b.isConnected && b.dataset.armed === '1') { b.dataset.armed = ''; b.querySelector('small').innerHTML = `${COIN_SVG}${price.toLocaleString()}`; } }, 3000); return; }
+    SV.coins = coinsOf() - price; SV.bought = { ...(SV.bought || {}), [g + ':' + v]: 1 }; toast('Bought!', 'It\'s yours, and you\'re wearing it.'); tone(988, 0.12, 'triangle', 0.05); setTimeout(() => tone(1319, 0.16, 'triangle', 0.05), 90);
+  }
+  if (g === 'colour') { SV.team = { ...(SV.team || {}), c: +v }; if (SV.rollTeams !== false && !SV.useMine) SV.useMine = true; try { applyTeam(); } catch (err) {} }
+  else SV.style = { ...(SV.style || {}), [g === 'jersey' ? 'pattern' : g]: g === 'band' ? +v : v };
+  persist(); syncCoins(); openShop();
+});
 document.addEventListener('click', e => {   // buy or equip a shot meter
   const b = e.target.closest('#panel [data-meter]'); if (!b) return; const id = b.dataset.meter, M = METERS.find(x => x[0] === id); if (!M) return;
   if (!meterOwned(id)) {
@@ -7272,6 +7291,9 @@ addCSS(`<style id="hhShop">
 #panel .shopt small{display:inline-flex;align-items:center;gap:4px;font:700 11.5px/1.2 var(--text,sans-serif)}
 #panel .shopt small.price{color:#ffc53d}#panel .shopt small.own{color:#9aa0b8}#panel .shopt.eq small{color:#5dff7a}
 #panel .shopc{width:72px;height:90px}
+#panel .shoptabs{display:flex;flex-wrap:wrap;gap:6px}
+#panel .shopi{display:grid;place-items:center;min-height:72px}
+#panel .shopi .gsv{width:80px}
 #panel .shopfoot{font-size:12.5px;opacity:.7;margin:10px 0 0}
 </style>`);
 setTimeout(syncCoins, 0);
@@ -7312,7 +7334,7 @@ function drawMeter() {
     if (t.pressed && t.pressT > TAP) {
       const lm = t.charge < LOB_MAX ? (lobTarget(h) || (canSelfLob(h) ? h : null)) : null, lobLabel = lm ? (t.charge < GLASS_MAX && canGlass(h, lm) ? 'GLASS ' : '') + (lm === h ? 'SELF-LOB' : 'LOB') : null;
       const lmAny = lobTarget(h) || (canSelfLob(h) ? h : null), glassOK = lmAny && canGlass(h, lmAny);
-      const m = meterBar(h, t.charge, SWEET, null, 1, lmAny ? (glassOK ? 'glass' : true) : false, greenWidth(h));
+      const m = meterBar(h, t.charge, SWEET, null, 1, lmAny ? (glassOK ? 'glass' : true) : false, h.oop > 0 || behindBoard(h) ? 0 : greenWidth(h));   // no window when a green isn't possible
       if (h.cns) { ctx.font = `italic 12px ${DISPLAY}`; ctx.textAlign = 'center'; twill('Catch & Shoot', m.x, m.top - 14, 12, '#7fe3ff', null); }
       if (lmAny) {   // side labels: which part of the meter does what
         const side = -h.facing, lx = m.x + side * 14;
@@ -9837,9 +9859,13 @@ function unlock(id) {
   const a = ACH.find(x => x[0] === id); if (!a) return;
   SV.ach[id] = Date.now(); persist(); trophyPop(a); gainXP(trophyTier(id)[2] / 1.125);
 }
-function rewardsAt(L) { const r = []; PATTERNS.forEach(p => p[2] === L && L > 1 && r.push(p[1] + ' jersey')); SHOES.forEach(z => z[4] === L && L > 1 && r.push(z[1] + ' sneakers')); SCOREFX.forEach(f => f[2] === L && L > 1 && r.push(f[1] + ' score effect')); TRAILS.forEach(t => t[2] === L && L > 1 && r.push(t[1] + ' ball trail')); BANDS.forEach(b => b[2] === L && L > 1 && r.push(b[1] + ' headband')); TEAM_COLORS.forEach(c => c[2] === L && L > 1 && r.push(c[3] + ' jerseys')); STARS.forEach(s => s[0] === L && r.push('Star player ' + s[1])); return r.length ? r : [L % 5 === 0 ? 'A big XP milestone' : 'Bragging rights']; }
+function rewardsAt(L) { const r = ['+100 coins']; STARS.forEach(s => s[0] === L && r.push('Star player ' + s[1])); return r; }
+function rewardsAtOld(L) { const r = []; PATTERNS.forEach(p => p[2] === L && L > 1 && r.push(p[1] + ' jersey')); SHOES.forEach(z => z[4] === L && L > 1 && r.push(z[1] + ' sneakers')); SCOREFX.forEach(f => f[2] === L && L > 1 && r.push(f[1] + ' score effect')); TRAILS.forEach(t => t[2] === L && L > 1 && r.push(t[1] + ' ball trail')); BANDS.forEach(b => b[2] === L && L > 1 && r.push(b[1] + ' headband')); TEAM_COLORS.forEach(c => c[2] === L && L > 1 && r.push(c[3] + ' jerseys')); STARS.forEach(s => s[0] === L && r.push('Star player ' + s[1])); return r.length ? r : [L % 5 === 0 ? 'A big XP milestone' : 'Bragging rights']; }
 function lvlInfo(xp = SV.xp) { let L = 1, need = 100; while (xp >= need && L < 100) { xp -= need; L++; need = Math.min(100 + 50 * (L - 1), 2000); } return L >= 100 ? { L: 100, cur: need, need, max: true } : { L, cur: xp, need }; }
-function unlocksAt(L) {
+function unlocksAt(L) {   // cosmetics are bought now: a level up shows coins and any star player
+  const it2 = [['+100 coins', 'Reward', 'background:radial-gradient(circle,#ffd34d,#b8860b)', '🪙']]; STARS.forEach(z => z[0] === L && it2.push([z[1], 'Star player', '', '⭐'])); return it2;
+}
+function unlocksAtOld(L) {
   const it = [], sw = (c, c2) => `background:linear-gradient(135deg,${c} 0 60%,${c2 || c} 60%)`;
   PATTERNS.forEach(p => p[2] === L && L > 1 && it.push([p[1], 'Jersey', `background-image:url(${patPNG(p[0], (TEAM_COLORS[myColorIdx()] || TEAM_COLORS[0])[0], (TEAM_COLORS[myColorIdx()] || TEAM_COLORS[0])[1], 112, 112)})`, '']));
   SHOES.forEach(z => z[4] === L && L > 1 && it.push([z[1], 'Sneakers', sw(z[2], z[3]), '👟']));
@@ -9892,7 +9918,117 @@ function homeLayout() {
 }
 new MutationObserver(() => document.body.classList.toggle('pnl', !$('panel').hidden)).observe($('panel'), { attributes: true, attributeFilter: ['hidden'] });
 function acctLabel() { const l = $('acctLbl'); if (!l) return; const t = typeof acct !== 'undefined' && acct ? String(SV.username || acct.user || 'Account').slice(0, 16) : 'Sign in'; if (l.textContent !== t) l.textContent = t; $('bAcct').classList.toggle('in', t !== 'Sign in'); }
-setTimeout(() => { try { homeLayout(); } catch (e) { console.warn(e); } }, 0);
+setTimeout(() => { try { homeLayout(); } catch (e) { console.warn(e); } try { homeX(); } catch (e) { console.warn(e); } }, 0);
+function homeX() {   // the home screen, rebuilt: a top bar, a big Play now tile, three mode tiles, and level + leaderboard cards. Every button drives the old ones.
+  const menu = $('menu'); if (!menu || $('hx')) return;
+  const ball = '<svg class="hx-ball" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/><path d="M4 50h92M50 4v92M17 17c20 16 20 50 0 66M83 17c-20 16-20 50 0 66"/></svg>';
+  const ic = { tour: '<path d="M7 4h10v4a5 5 0 0 1-10 0zM5 5H3v2a3 3 0 0 0 3 3M19 5h2v2a3 3 0 0 1-3 3M12 13v4M8 20h8"/>', multi: '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5M15 15c3 0 6 1.5 6 4"/>', prac: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>' };
+  const x = document.createElement('div'); x.id = 'hx'; x.dataset.keep = '';
+  x.innerHTML = `<header class="hx-top"><div class="hx-logo">Hoop <span>Havoc</span></div>
+    <nav class="hx-nav" aria-label="Home"><button type="button" class="on" data-x="play">Play</button><button type="button" data-x="locker">Locker</button><button type="button" data-x="shop">Shop</button><button type="button" data-x="lb">Leaderboard</button><button type="button" data-x="settings">Settings</button></nav>
+    <div class="hx-me"></div></header>
+    <div class="hx-main"><section class="hx-left">
+      <button type="button" class="hx-hero" data-x="play">${ball}<small>Quick match</small><b>Play now</b><span class="hx-sub" id="hxSub"></span></button>
+      <div class="hx-tiles">
+        <button type="button" class="hx-tile" data-x="tour"><svg viewBox="0 0 24 24" style="stroke:#ffc53d" aria-hidden="true">${ic.tour}</svg><b>Tournament</b><small id="hxTour"></small></button>
+        <button type="button" class="hx-tile" data-x="multi"><svg viewBox="0 0 24 24" style="stroke:#7fd4ff" aria-hidden="true">${ic.multi}</svg><b>Multiplayer</b><small>Same device or online</small></button>
+        <button type="button" class="hx-tile" data-x="prac"><svg viewBox="0 0 24 24" style="stroke:#5dff7a" aria-hidden="true">${ic.prac}</svg><b>Practice</b><small>Work on your greens</small></button>
+      </div>
+      <div class="hx-row"><span class="hx-setup"></span><button type="button" data-x="modes">More modes</button><button type="button" data-x="court">Court</button><button type="button" data-x="rules">Rules</button><button type="button" data-x="how">How to play</button><button type="button" data-x="trophies">Trophies</button><span class="hx-ver"></span></div>
+    </section>
+    <aside class="hx-right">
+      <div class="hx-card"><div class="hx-ch"><b id="hxLvl">Level 1</b><small id="hxXp"></small></div><div class="hx-bar"><i id="hxBarI"></i></div><small class="hx-next">Next level: +100 coins</small></div>
+      <div class="hx-card hx-lbc"><div class="hx-ch"><b>Leaderboard</b><button type="button" class="hx-link" data-x="lb">See all</button></div><ol class="hx-lb" id="hxLb"><li class="hx-lbm">Loading…</li></ol></div>
+    </aside></div>`;
+  menu.appendChild(x);
+  { const me = x.querySelector('.hx-me'); const cp = $('coinPill'), ac = $('bAcct'); if (cp) me.appendChild(cp); if (ac) me.appendChild(ac); }
+  { const st = $('bSetup'), v = $('bVer'), sl = x.querySelector('.hx-setup'), vs = x.querySelector('.hx-ver'); if (st) x.querySelector('.hx-hero').after(st); if (v) vs.appendChild(v); if (sl) sl.remove(); }
+  const go = k => { tone(700, 0.04, 'triangle', 0.025); const click = id => { const b = $(id); if (b) b.click(); };
+    if (k === 'play') click('b1p'); else if (k === 'multi') click('b2p'); else if (k === 'prac') startGame(3); else if (k === 'locker') openLocker(); else if (k === 'shop') openShop(); else if (k === 'lb') openLeaderboard();
+    else if (k === 'settings') openLocker('settings'); else if (k === 'trophies') openLocker('trophies'); else if (k === 'modes') click('bModes'); else if (k === 'court') click('bCourt'); else if (k === 'rules') click('bRules'); else if (k === 'how') click('bTut');
+    else if (k === 'tour') { const m = MODES.find(z => z[0] === 'Tournament'); if (m) m[2](); } };
+  x.addEventListener('click', e => { const b = e.target.closest('[data-x]'); if (b) go(b.dataset.x); });
+  const sync = () => { const I = lvlInfo(); $('hxLvl').textContent = `Level ${I.L}`; $('hxXp').textContent = I.max ? 'Max level' : `${I.cur} / ${I.need} XP`; $('hxBarI').style.width = (I.max ? 100 : 100 * I.cur / I.need) + '%';
+    const chip = $('bSetup'), st = chip ? chip.textContent.trim() : '2v2 · Pro'; $('hxSub').textContent = `${st.replace('·', 'vs the CPU ·')} · First to ${(SV.rules || {}).quick ? 11 : 21}`;
+    $('hxTour').textContent = SV.cup ? `Round ${SV.cup.round + 1} of 6 · ${CUP_TIERS[cupTier()][0]}` : `Six rounds · ${CUP_TIERS[cupTier()][0]}`; };
+  sync(); setInterval(() => { if (!menu.hidden) sync(); }, 1000);
+  const lb = async () => { const box = $('hxLb'); if (!box) return;
+    try { const rows = await sb('/rest/v1/leaderboard?select=user_id,username,level&order=xp.desc,updated_at.asc&limit=3', {}, false), me = typeof acct !== 'undefined' && acct && acct.id;
+      box.innerHTML = rows && rows.length ? rows.map((r, i) => `<li class="t${i + 1}${r.user_id === me ? ' me' : ''}"><span>${i + 1}</span><b data-keep>${cupEsc(r.username || 'Player')}</b><em>Lv ${r.level}</em></li>`).join('') : '<li class="hx-lbm">No one yet. Sign in and play to be first!</li>';
+    } catch (e) { box.innerHTML = '<li class="hx-lbm">Leaderboard is offline right now.</li>'; } };
+  lb(); setInterval(() => { if (!menu.hidden) lb(); }, 60000);
+}
+addCSS(`<style id="hhHomeX">
+html body #menu .menu-in,html body #menu .slab,html body #menu .howto,html body #menu .hhtr{display:none!important}
+#hx{position:absolute;inset:0;display:flex;flex-direction:column;background:linear-gradient(90deg,rgba(15,10,23,.94) 0,rgba(15,10,23,.86) 58%,rgba(15,10,23,.55) 100%);color:var(--cream,#fff0cf);font-family:var(--text,sans-serif)}
+#hx button{font-family:inherit}
+.hx-top{display:flex;align-items:center;gap:calc(var(--u)*18);height:calc(var(--u)*50);padding:0 calc(var(--u)*22);background:rgba(10,6,16,.6);border-bottom:1px solid rgba(255,240,207,.12)}
+.hx-logo{font:400 calc(var(--u)*26)/1 var(--hype);color:#fff;text-shadow:0 calc(var(--u)*2) 0 #b3243b;white-space:nowrap}
+.hx-logo span{color:#ffbe2e;text-shadow:0 calc(var(--u)*2) 0 #1d55a6}
+.hx-nav{display:flex;gap:calc(var(--u)*4);flex:1}
+.hx-nav button{border:0;background:transparent;color:rgba(255,240,207,.72);font:400 calc(var(--u)*14)/1 var(--display);padding:calc(var(--u)*8) calc(var(--u)*12);border-radius:calc(var(--u)*8);cursor:pointer}
+.hx-nav button:hover{color:#fff;background:rgba(255,240,207,.08)}
+.hx-nav button.on{background:#e8483b;color:#fff;box-shadow:0 calc(var(--u)*3) 0 #8a2018}
+.hx-me{display:flex;align-items:center;gap:calc(var(--u)*8)}
+.hx-me .hhpill,.hx-me .coinpill{position:static!important;margin:0!important}
+.hx-main{flex:1;display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:calc(var(--u)*16);padding:calc(var(--u)*18) calc(var(--u)*22) calc(var(--u)*16);min-height:0}
+.hx-left{display:flex;flex-direction:column;gap:calc(var(--u)*12);min-width:0}
+.hx-hero{position:relative;overflow:hidden;flex:1;min-height:calc(var(--u)*150);text-align:left;display:flex;flex-direction:column;justify-content:flex-end;gap:calc(var(--u)*4);padding:calc(var(--u)*18) calc(var(--u)*22);border-radius:calc(var(--u)*14);border:2px solid #0b0612;background:linear-gradient(160deg,#ff5a3c,#e8483b 55%,#c8331f);color:#fff;cursor:pointer;box-shadow:0 calc(var(--u)*5) 0 #0b0612;transition:transform .1s,filter .1s}
+.hx-hero:hover{transform:translateY(calc(var(--u)*-2));filter:brightness(1.06)}
+.hx-hero:active{transform:translateY(calc(var(--u)*3));box-shadow:0 calc(var(--u)*2) 0 #0b0612}
+.hx-hero small{font:700 calc(var(--u)*11)/1 var(--text);letter-spacing:.18em;text-transform:uppercase;color:#ffe3d6}
+.hx-hero b{font:400 calc(var(--u)*50)/.95 var(--hype);text-shadow:0 calc(var(--u)*3) 0 rgba(60,8,0,.55);letter-spacing:.01em}
+.hx-sub{font:600 calc(var(--u)*13)/1.2 var(--text);color:#ffe3d6}
+.hx-ball{position:absolute;right:calc(var(--u)*-34);top:calc(var(--u)*-34);width:calc(var(--u)*190);height:calc(var(--u)*190);fill:none;stroke:rgba(60,8,0,.22);stroke-width:3.2;animation:hxSpin 18s linear infinite}
+@keyframes hxSpin{to{transform:rotate(360deg)}}
+#hx #bSetup{position:absolute;left:calc(var(--u)*22);top:calc(var(--u)*14);margin:0;background:rgba(0,0,0,.25);border-color:rgba(255,255,255,.35);color:#fff;z-index:1}
+.hx-left{position:relative}
+.hx-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:calc(var(--u)*10)}
+.hx-tile{display:flex;flex-direction:column;align-items:flex-start;gap:calc(var(--u)*4);padding:calc(var(--u)*12) calc(var(--u)*14);border-radius:calc(var(--u)*12);border:1px solid rgba(255,240,207,.14);background:rgba(37,29,51,.92);color:var(--cream,#fff0cf);cursor:pointer;text-align:left;transition:transform .1s,border-color .1s}
+.hx-tile:hover{transform:translateY(calc(var(--u)*-2));border-color:rgba(255,240,207,.4)}
+.hx-tile svg{width:calc(var(--u)*24);height:calc(var(--u)*24);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.hx-tile b{font:400 calc(var(--u)*19)/1.05 var(--display)}
+.hx-tile small{font:500 calc(var(--u)*11.5)/1.2 var(--text);color:#bdb0cf}
+.hx-row{display:flex;flex-wrap:wrap;align-items:center;gap:calc(var(--u)*6)}
+.hx-row button{border:1px solid rgba(255,240,207,.16);background:rgba(37,29,51,.85);color:rgba(255,240,207,.85);font:600 calc(var(--u)*12)/1 var(--text);padding:calc(var(--u)*7) calc(var(--u)*11);border-radius:99px;cursor:pointer}
+.hx-row button:hover{color:#fff;border-color:rgba(255,240,207,.4)}
+.hx-ver .verbtn{position:static!important;margin:0!important}
+.hx-right{display:flex;flex-direction:column;gap:calc(var(--u)*12);min-width:0}
+.hx-card{border-radius:calc(var(--u)*12);border:1px solid rgba(255,240,207,.14);background:rgba(29,23,41,.92);padding:calc(var(--u)*14) calc(var(--u)*16);display:flex;flex-direction:column;gap:calc(var(--u)*9)}
+.hx-ch{display:flex;justify-content:space-between;align-items:baseline;gap:calc(var(--u)*8)}
+.hx-ch b{font:400 calc(var(--u)*18)/1 var(--display)}
+.hx-ch small,.hx-next{font:500 calc(var(--u)*11.5)/1.2 var(--text);color:#bdb0cf}
+.hx-bar{height:calc(var(--u)*8);border-radius:99px;background:rgba(255,240,207,.12);overflow:hidden}
+.hx-bar i{display:block;height:100%;background:linear-gradient(90deg,#ff8a3d,#ffbe2e);border-radius:99px;transition:width .4s}
+.hx-lbc{flex:1}
+.hx-link{border:0;background:none;color:#ffbe2e;font:700 calc(var(--u)*12)/1 var(--text);cursor:pointer;padding:0}
+.hx-lb{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:calc(var(--u)*6)}
+.hx-lb li{display:grid;grid-template-columns:calc(var(--u)*24) minmax(0,1fr) auto;align-items:center;gap:calc(var(--u)*10);padding:calc(var(--u)*8) calc(var(--u)*10);border-radius:calc(var(--u)*9);background:rgba(37,29,51,.9)}
+.hx-lb li span{width:calc(var(--u)*22);height:calc(var(--u)*22);border-radius:50%;display:grid;place-items:center;font:800 calc(var(--u)*11)/1 var(--text);background:rgba(255,255,255,.12)}
+.hx-lb li.t1 span{background:#ffd34d;color:#1b1226}.hx-lb li.t2 span{background:#cfd6e4;color:#1b1226}.hx-lb li.t3 span{background:#d08a4a;color:#1b1226}
+.hx-lb li b{font:600 calc(var(--u)*13)/1.1 var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hx-lb li em{font:700 calc(var(--u)*12)/1 var(--text);font-style:normal;color:#ffbe2e}
+.hx-lb li.me{outline:2px solid #e8483b}
+.hx-lb li.hx-lbm{display:block;background:none;padding:calc(var(--u)*8) 0;font:500 calc(var(--u)*12)/1.3 var(--text);color:#bdb0cf}
+@media (prefers-reduced-motion:reduce){.hx-ball{animation:none}}
+#wrap.small .hx-nav button{padding:calc(var(--u)*7) calc(var(--u)*8)}
+/* loading page */
+#boot .bt-logo{font:400 46px/1 var(--hype);color:#fff;text-shadow:0 3px 0 #b3243b;margin-bottom:6px}
+#boot .bt-logo span{color:#ffbe2e;text-shadow:0 3px 0 #1d55a6}
+#boot .bt-floor{width:220px;height:4px;margin-top:-14px;border-radius:9px;background:linear-gradient(90deg,transparent,rgba(255,240,207,.35),transparent)}
+#boot .bt-bar{width:220px;height:6px;box-shadow:0 0 14px rgba(255,190,46,.35)}
+#boot .bt-msg{position:relative;height:14px;width:220px;text-align:center}
+#boot .bt-msg span{position:absolute;inset:0;opacity:0;animation:btMsg 1.2s steps(1) forwards}
+#boot .bt-msg span:nth-child(1){animation-name:btMsg1}#boot .bt-msg span:nth-child(2){animation-name:btMsg2}#boot .bt-msg span:nth-child(3){animation-name:btMsg3}
+@keyframes btMsg1{0%{opacity:1}35%{opacity:0}100%{opacity:0}}@keyframes btMsg2{0%{opacity:0}35%{opacity:1}70%{opacity:0}100%{opacity:0}}@keyframes btMsg3{0%{opacity:0}70%{opacity:1}100%{opacity:1}}
+/* cutscene and podium lettering: the logo's swash, mixed case, slimmer shadows */
+html body .cc-title,html body .cp-title{font-family:var(--hype)!important;text-transform:none!important;letter-spacing:0!important;text-shadow:0 calc(var(--u,1px)*4) 0 #12091f!important}
+html body .cc-title{font-size:calc(var(--u,1px)*80)!important}
+html body #cupCut.fin .cc-title{text-shadow:0 0 calc(var(--u,1px)*24) rgba(255,211,77,.55),0 calc(var(--u,1px)*4) 0 #12091f!important}
+html body .cc-x{font-family:var(--hype)!important;text-shadow:0 calc(var(--u,1px)*3) 0 #12091f!important}
+html body .cc-team b,html body .cp-name b{text-shadow:0 calc(var(--u,1px)*2) 0 rgba(0,0,0,.4)!important}
+html body .cc-team{border-width:calc(var(--u,1px)*2)!important;box-shadow:0 calc(var(--u,1px)*5) 0 #12091f!important}
+</style>`);
 { const bt = $('boot'); if (bt) { try { $('btPl').innerHTML = lookPreview(); } catch (e) {}
   const rm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   setTimeout(() => { bt.classList.add('go'); setTimeout(() => bt.remove(), 1100); }, rm ? 300 : 1150); } }
@@ -9901,7 +10037,7 @@ function unlocksBetween(a, b) { for (let l = a + 1; l <= b; l++) if (unlocksAt(l
 setTimeout(() => { try { if (SV.garSeenL === undefined) { SV.garSeenL = lvlInfo().L; persist(); } lockerDot(); } catch (e) {} }, 300);
 function gainXP(n) {
   if (autoPlay) return; n = Math.round(n * 1.125);   // 1.5x the old rate
-  const b = lvlInfo().L; SV.xp += n; SV.coins = coinsOf() + Math.max(1, Math.round(n * 0.6)); persist(); const a = lvlInfo().L; try { lockerDot(); syncCoins(); } catch (e) {}
+  const b = lvlInfo().L; grandL(); SV.xp += n; SV.coins = coinsOf() + Math.max(1, Math.round(n * 0.6)); const a = lvlInfo().L; if (a > b) SV.coins += 100 * (a - b); persist();   // each level up: +100 coins try { lockerDot(); syncCoins(); } catch (e) {}
   if (a >= 10) unlock('lvl10'); if (a >= 25) unlock('lvl25'); if (a >= 50) unlock('lvl50');
   if (a > b) { const mid = !attract && $('over').hidden && $('menu').hidden && (state === 'play' || state === 'intro' || state === 'scored');
     if (mid) { toast(`Level ${a}!`, 'New gear unlocked. See it after the game.'); pendUnlock = Math.max(pendUnlock || 0, a); } else if (!$('over').hidden || !showUnlocks(a)) toast(`Level ${a}!`, 'Unlocked: ' + rewardsAt(a).join(', ') + '.'); if (a >= 5) unlock('lvl5'); }
@@ -9917,7 +10053,7 @@ setInterval(() => {   // stat-based trophies
   }
 }, 500);
 // ---- your team ----
-function myColorIdx() { const L = typeof lvlInfo === 'function' ? lvlInfo().L : 1, c = (SV.team || {}).c || 0, ok = i => TEAM_COLORS[i] && ((TEAM_COLORS[i][2] || 0) <= L || !!((SV.bought || {})['colour:' + i])); if (ok(c)) return c; const free = TEAM_COLORS.map((x, i) => i).filter(ok).sort((a, b) => (TEAM_COLORS[a][2] || 0) - (TEAM_COLORS[b][2] || 0)); return free.length ? free[0] : 0; }
+function myColorIdx() { const L = typeof lvlInfo === 'function' ? lvlInfo().L : 1, c = (SV.team || {}).c || 0, ok = i => TEAM_COLORS[i] && owns('colour', String(i), TEAM_COLORS[i][2] || 1); if (ok(c)) return c; const free = TEAM_COLORS.map((x, i) => i).filter(ok).sort((a, b) => (TEAM_COLORS[a][2] || 0) - (TEAM_COLORS[b][2] || 0)); return free.length ? free[0] : 0; }
 function applyTeam() {
   const T = SV.team || {}, c = TEAM_COLORS[myColorIdx()];
   teams[0].name = (T.name || 'HOT DOGS').toUpperCase(); teams[0].color = c[0]; teams[0].dark = c[1];
@@ -10594,7 +10730,9 @@ document.addEventListener('click', e => {   // spend, refund and reset skill poi
 });
 const BUYABLE = new Set(['jersey', 'shoes', 'band', 'trail', 'scorefx', 'colour']);
 const itemPrice = lv => Math.max(100, Math.round(lv * 22 / 10) * 10);   // early-unlock price grows with the level it normally unlocks at
-const bought = (g, v) => !!((SV.bought || {})[g + ':' + v]);
+function bought(g, v) { return !!((SV.bought || {})[g + ':' + v]); }
+function grandL() { if (typeof SV.grandL !== 'number') { SV.grandL = lvlInfo().L; try { persist(); } catch (e) {} } return SV.grandL; }   // cosmetics are bought now; anything your level had already unlocked stays yours
+function owns(g, v, lv) { return (lv || 1) <= 1 || (lv || 1) <= grandL() || bought(g, v); }
 function garPane() {
   const L = lvlInfo().L;
   if (garTab === 'skills') return skillsPane();
@@ -10606,9 +10744,9 @@ function garPane() {
       <div class="gsec rlist"><button class="tog" type="button" role="switch" data-gsw="rollTeams" aria-checked="${SV.rollTeams !== false}"><span>Random matchups<small>Every normal game rolls two new teams.</small></span><i></i></button>
       <button class="tog" type="button" role="switch" data-gsw="useMine" aria-checked="${!!SV.useMine}"><span>Always play as my team<small>Keep your name and colours; only the opponent changes.</small></span><i></i></button></div>`; }
   const items = garItems(garTab), desc = { ult: (() => { const u = ULTS.find(x => x[0] === ((SV.style || {}).ult || 'green')) || ULTS[0]; return `<b class="gult">${u[3] || ''} ${u[1]}:</b> ${u[5]}<br><small class="gulth">Dunks, greens and blocks fill the meter next to your team name. When it glows, ${isTouch ? 'tap the Ultimate button' : 'press R'}.</small>`; })(), jersey: 'Printed across your jerseys, with matching shorts and socks.', shoes: 'High-tops for your players. The best ones shine and glow.', band: 'Headbands with knot tails that flutter when you run.', trail: 'Follows your shots and passes. Hover to preview it above.', scorefx: 'Goes off at the rim when your team scores. Hover to preview it above.', star: (() => { const S = STARS.find(x => x[1] === (SV.style || {}).star); return 'A named star joins your named player in 2v2 games, and each one has a real perk.' + (S ? ` ${S[1]}: ${S[5]}` : ' Pick one below.'); })(), colour: 'Your team colour, used on jerseys and the scoreboard.', outfit: 'What your players wear in games.' }[garTab] || '';
-  const owned = items.filter(it => it[2] <= L).length;
-  return `<p class="gdesc">${desc}<span class="gcount">${owned} / ${items.length} unlocked</span></p><div class="ggrid${garTab === 'outfit' ? ' gwide' : ''}">${items.map(([v, n, lv, ic, sel, sub], i) => { const [rn, rc] = RARITY(lv), lk = lv > L && !(BUYABLE.has(garTab) && bought(garTab, v));
-    return `<button type="button" class="gt${lk ? ' lk' : ''}${garNew(lv) ? ' gnew' : ''}" data-g="${garTab}" data-v="${v}" data-lv="${lv}" aria-pressed="${String(!!sel)}" ${lk ? 'aria-disabled="true"' : ''} style="--rc:${rc};--i:${Math.min(i, 14)}">${ic}<b>${n}</b><small>${lk ? (BUYABLE.has(garTab) ? `Lv ${lv} · ${itemPrice(lv).toLocaleString()} coins` : '🔒 Level ' + lv) : sub || rn}</small>${garNew(lv) && !lk ? '<em class="gnb">New</em>' : ''}</button>`; }).join('')}</div>`;
+  const owned = items.filter(it => BUYABLE.has(garTab) ? owns(garTab, it[0], it[2]) : it[2] <= L).length;
+  return `<p class="gdesc">${desc}<span class="gcount">${owned} / ${items.length} unlocked</span></p><div class="ggrid${garTab === 'outfit' ? ' gwide' : ''}">${items.map(([v, n, lv, ic, sel, sub], i) => { const [rn, rc] = RARITY(lv), lk = BUYABLE.has(garTab) ? !owns(garTab, v, lv) : lv > L;
+    return `<button type="button" class="gt${lk ? ' lk' : ''}${garNew(lv) ? ' gnew' : ''}" data-g="${garTab}" data-v="${v}" data-lv="${lv}" aria-pressed="${String(!!sel)}" ${lk ? 'aria-disabled="true"' : ''} style="--rc:${rc};--i:${Math.min(i, 14)}">${ic}<b>${n}</b><small>${lk ? (BUYABLE.has(garTab) ? `${itemPrice(lv).toLocaleString()} coins` : '🔒 Level ' + lv) : sub || rn}</small>${garNew(lv) && !lk ? '<em class="gnb">New</em>' : ''}</button>`; }).join('')}</div>`;
 }
 function garSide(over) {   // the player, wearing what you're hovering if you're trying something on
   const sv = SV.style, st = SV.team; if (over) { if (over.g === 'colour') SV.team = { ...(SV.team || {}), c: +over.v }; else if (['jersey', 'shoes', 'band'].includes(over.g)) SV.style = { ...(SV.style || {}), [over.g === 'jersey' ? 'pattern' : over.g]: over.g === 'band' ? +over.v : over.v }; }
@@ -10642,7 +10780,7 @@ function garage(room) {
         if (BUYABLE.has(g) && coinsOf() >= price) {   // buy it early: tap once to ask, again to buy
           if (t.dataset.armed !== '1') { t.dataset.armed = '1'; const sm = t.querySelector('small'); if (sm) sm.textContent = `Tap again: buy for ${price.toLocaleString()}`; setTimeout(() => { if (t.isConnected && t.dataset.armed === '1') { t.dataset.armed = ''; if (sm) sm.textContent = `Lv ${t.dataset.lv} · ${price.toLocaleString()} coins`; } }, 3000); tone(660, 0.06, 'triangle', 0.03); return; }
           SV.coins = coinsOf() - price; SV.bought = { ...(SV.bought || {}), [g + ':' + v]: 1 }; persist(); syncCoins(); t.classList.remove('lk'); t.removeAttribute('aria-disabled'); toast('Bought!', `Unlocked early for ${price.toLocaleString()} coins.`); tone(988, 0.12, 'triangle', 0.05);
-        } else { t.classList.remove('shake'); void t.offsetWidth; t.classList.add('shake'); toast('Locked', BUYABLE.has(g) ? `Unlocks at level ${t.dataset.lv}, or buy it now for ${price.toLocaleString()} coins (you have ${coinsOf().toLocaleString()}).` : `Unlocks at level ${t.dataset.lv}. You're level ${lvlInfo().L}. Keep playing to level up!`); tone(220, 0.08, 'square', 0.03); return; }
+        } else { t.classList.remove('shake'); void t.offsetWidth; t.classList.add('shake'); toast('Not yours yet', BUYABLE.has(g) ? `Buy it for ${price.toLocaleString()} coins (you have ${coinsOf().toLocaleString()}). Coins come from every game.` : `Unlocks at level ${t.dataset.lv}. You're level ${lvlInfo().L}. Keep playing to level up!`); tone(220, 0.08, 'square', 0.03); return; }
       }
       if (g === 'colour') { SV.team.c = +v; if (SV.rollTeams !== false && !SV.useMine) SV.useMine = true; applyTeam(); }
       else if (g === 'outfit') SV.outfit = v;
@@ -10735,7 +10873,8 @@ $('bLocker').addEventListener('click', () => openLocker());
 // ---- tournament: round cutscenes (quarters, semis, final) and the podium finish ----
 const CUP_SCENE = { 3: 'Quarterfinal', 4: 'Semifinal', 5: 'The Final' };
 const TROPHY_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v3h3v3a5 5 0 0 1-5 5 6 6 0 0 1-3 2.6V19h4v2H7v-2h4v-2.4A6 6 0 0 1 8 14a5 5 0 0 1-5-5V6h3zm0 5H5v1a3 3 0 0 0 1.6 2.6A9 9 0 0 1 6 8zm12 0a9 9 0 0 1-.6 3.6A3 3 0 0 0 19 9V8z"/></svg>';
-const cupEsc = s => String(s).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
+function cupEsc(s) { return cupEsc0(s); }
+const cupEsc0 = s => String(s).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
 function cupLayer(id) { let el = $(id); if (!el) { el = document.createElement('div'); el.id = id; el.dataset.keep = ''; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); $('wrap').appendChild(el); } return el; }
 const cupLayerUp = () => ['cupCut', 'cupPod'].some(id => { const el = $(id); return el && !el.hidden; });
 function cupCutscene(r, go) {
@@ -11179,8 +11318,12 @@ function drawTrailRibbon() {   // a soft tapered streak behind the ball, like a 
   ctx.globalCompositeOperation = gc; ctx.restore();
 }
 { const db0 = drawBall; drawBall = function () { drawTrailRibbon(); return db0.apply(this, arguments); }; }
-const GAME_VERSION = 166;
+const GAME_VERSION = 167;
 const UPDATES = [
+  [167, 'New home, Shop for everything', ['A brand new home screen: a big Play now button, Tournament, Multiplayer and Practice tiles, your level and the leaderboard at a glance.',
+    'Cosmetics are bought now: the Shop sells jerseys, sneakers, headbands, trails, score effects, colours and shot meters. Anything you had already unlocked is still yours, and every level up pays 100 coins.',
+    'The shot meter matches the grade card: the card\'s green window is drawn at its real size, segmented meters show exact window edges, and the window disappears when a green isn\'t possible.',
+    'A new loading screen with the logo, and the tournament cutscenes use the logo lettering.']],
   [166, 'Account sync', ['Signing in moves this device\'s progress onto your account: level, coins, bought meters, early unlocks and skills all come with you.', 'Signing out leaves this device as a fresh level 1 guest; your progress stays safe in your account.']],
   [165, 'Cleaner home and lettering', ['The home screen is tidier: team size and CPU level moved into a small Match setup chip under the Play buttons.', 'Big lettering is slimmer: thinner outlines and a softer shadow on court titles, score calls and panel titles, and score calls are a little smaller.']],
   [164, 'Coins, Shop and 2K shot meters', ['Coins: you earn them with every bit of XP, from games, trophies and challenges. You start with a purse based on your level.',
@@ -11362,7 +11505,7 @@ const UPDATES = [
   [47, 'Polish Drop', ['Custom title cards for every court, better blocks, behind-the-back passes, real power-up icons and ice blocks.']],
   [46, 'New Look', ['A full UI revamp, court celebrations, and baskets that always count.']],
 ];
-const UPD_DATES = {166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
+const UPD_DATES = {167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
 const updDate = v => { if (UPD_DATES[v]) return UPD_DATES[v]; if (v < 63) return ''; for (let x = v + 1; x <= GAME_VERSION; x++) if (UPD_DATES[x]) return UPD_DATES[x]; return ''; };
 const updFmt = iso => { if (!iso) return 'Before Nov 18, 2026'; const dt = new Date(iso + 'T12:00:00'), same = dt.toDateString() === new Date().toDateString(); return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + (same ? ' · Today' : ''); };
 function updCard([v, t, items], latest) {
