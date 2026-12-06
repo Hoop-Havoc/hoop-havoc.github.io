@@ -10031,9 +10031,9 @@ async function lbPush() {
 }
 function openLeaderboard() {
   openPanel('Leaderboard', `<div class="lbtabs" role="tablist">${LB_COLS.map(([k, n]) => `<button type="button" class="gtab" role="tab" data-lb="${k}" aria-selected="${k === lbTab}">${n}</button>`).join('')}</div><div class="lblist" aria-live="polite"><p class="lbmsg">Loading…</p></div>
-    <p class="lbfoot" data-keep>${acct && acct.id ? `You're on the board as <b>${cupEsc(SV.username || SV.pname || 'Player')}</b>. It updates a few seconds after each game.` : 'Sign in from Settings to get on the board.'}</p>`, [['Done', closePanel, 'red']]);
+    <p class="lbfoot" data-keep>${acct && acct.id ? `You're on the board as <b>${cupEsc(SV.username || SV.pname || 'Player')}</b>. It updates a few seconds after each game.` : `No account needed: play a game and you're on the board as <b>${cupEsc(SV.username || SV.pname || 'Player')}</b>. Sign in from Settings to keep your spot on every device.`}</p>`, [['Done', closePanel, 'red']]);
   document.querySelectorAll('#panel [data-lb]').forEach(b => b.addEventListener('click', () => { lbTab = b.dataset.lb; document.querySelectorAll('#panel [data-lb]').forEach(x => x.setAttribute('aria-selected', String(x === b))); lbLoad(); }));
-  if (acct && acct.id) lbPush(); lbLoad();
+  lbPush(); lbLoad();
 }
 async function lbLoad() {
   const box = document.querySelector('#panel .lblist'); if (!box) return; const tab = lbTab, col = LB_COLS.find(c => c[0] === tab) || LB_COLS[0];
@@ -10041,8 +10041,8 @@ async function lbLoad() {
   try {
     const rows = await sb(`/rest/v1/leaderboard?select=user_id,username,level,xp,wins,cups,greens,dunks&order=${tab}.desc,updated_at.asc&limit=50`, {}, false);
     if (lbTab !== tab) return;
-    if (!rows || !rows.length) { box.innerHTML = '<p class="lbmsg">No one on the board yet. Sign in and play a game to be first!</p>'; return; }
-    const me = acct && acct.id;
+    if (!rows || !rows.length) { box.innerHTML = '<p class="lbmsg">No one on the board yet. Play a game to be first!</p>'; return; }
+    const me = lbMe();
     box.innerHTML = `<ol class="lbrows">${rows.map((r, i) => `<li class="lbr${i < 3 ? ' top t' + (i + 1) : ''}${r.user_id === me ? ' me' : ''}"><span class="lbn">${i + 1}</span><b data-keep>${cupEsc(r.username || 'Player')}</b>${tab !== 'xp' ? `<small>Lv ${r.level}</small>` : ''}<span class="lbv">${col[2](r)}</span></li>`).join('')}</ol>${me && !rows.some(r => r.user_id === me) ? '<p class="lbmsg">You\'re not in the top 50 yet. Keep playing!</p>' : ''}`;
   } catch (e) { box.innerHTML = `<p class="lbmsg">${e && (e.status === 404 || /schema cache|does not exist/i.test(e.message)) ? 'The leaderboard is being set up. Check back soon!' : 'Couldn\'t load the leaderboard. Check your connection and try again.'}</p>`; }
 }
@@ -10452,8 +10452,8 @@ function homeX() {   // the home screen, rebuilt: a top bar, a big Play now tile
     $('hxTour').textContent = brkLive() ? `Up next: the ${BRK_RND[SV.brk.round].toLowerCase()}` : 'Eight teams · three rounds'; };
   sync(); setInterval(() => { if (!menu.hidden) sync(); }, 1000);
   const lb = async () => { const box = $('hxLb'); if (!box) return;
-    try { const rows = await sb('/rest/v1/leaderboard?select=user_id,username,level&order=xp.desc,updated_at.asc&limit=3', {}, false), me = typeof acct !== 'undefined' && acct && acct.id;
-      box.innerHTML = rows && rows.length ? rows.map((r, i) => `<li class="t${i + 1}${r.user_id === me ? ' me' : ''}"><span>${i + 1}</span><b data-keep>${cupEsc(r.username || 'Player')}</b><em>Lv ${r.level}</em></li>`).join('') : '<li class="hx-lbm">No one yet. Sign in and play to be first!</li>';
+    try { const rows = await sb('/rest/v1/leaderboard?select=user_id,username,level&order=xp.desc,updated_at.asc&limit=3', {}, false), me = lbMe();
+      box.innerHTML = rows && rows.length ? rows.map((r, i) => `<li class="t${i + 1}${r.user_id === me ? ' me' : ''}"><span>${i + 1}</span><b data-keep>${cupEsc(r.username || 'Player')}</b><em>Lv ${r.level}</em></li>`).join('') : '<li class="hx-lbm">No one yet. Play a game to be first!</li>';
     } catch (e) { box.innerHTML = '<li class="hx-lbm">Leaderboard is offline right now.</li>'; } };
   lb(); setInterval(() => { if (!menu.hidden) lb(); }, 60000);
 }
@@ -12508,8 +12508,82 @@ html body .hx-me{flex-shrink:0;gap:calc(var(--u)*6)}
 html body .hx-me #bAcct{max-width:calc(var(--u)*118)}
 html body .hx-me #acctLbl{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>`);
-const GAME_VERSION = 183;
+// ---- v184 guest leaderboard: you don't need an account to be on the board. A player who isn't signed in gets a quiet Supabase anonymous sign-in (kept in 'hh-guest', separate from the real account in 'hh-acct') used only to write their own leaderboard row. Signing in later retires the guest row
+let lbGuest = null; try { lbGuest = JSON.parse(localStorage.getItem('hh-guest') || 'null'); } catch (e) { lbGuest = null; }
+let lbGuestFail = 0, lbGuestTimer = null;
+function lbGuestSave() { try { lbGuest ? localStorage.setItem('hh-guest', JSON.stringify(lbGuest)) : localStorage.removeItem('hh-guest'); } catch (e) {} }
+function lbMe() { return (acct && acct.id) || (lbGuest && lbGuest.id) || null; }
+async function lbGuestAuth() {   // a fresh guest token, or null (offline, or anonymous sign-ins switched off in Supabase)
+  if (lbGuest && lbGuest.access_token && Date.now() < lbGuest.exp - 60000) return lbGuest;
+  const H = { apikey: SB_KEY, 'Content-Type': 'application/json' };
+  try {
+    let j = null;
+    if (lbGuest && lbGuest.refresh_token) {
+      const r = await fetch(SB_URL + '/auth/v1/token?grant_type=refresh_token', { method: 'POST', headers: H, body: JSON.stringify({ refresh_token: lbGuest.refresh_token }) });
+      if (r.ok) j = await r.json(); else if (r.status === 400 || r.status === 401) { lbGuest = null; lbGuestSave(); } else return null;
+    }
+    if (!j) {
+      if (Date.now() - lbGuestFail < 10 * 60000) return null;
+      const r = await fetch(SB_URL + '/auth/v1/signup', { method: 'POST', headers: H, body: JSON.stringify({ data: {} }) });
+      if (!r.ok) { lbGuestFail = Date.now(); return null; }
+      j = await r.json();
+    }
+    const id = (j.user && j.user.id) || (lbGuest && lbGuest.id);
+    if (!j.access_token || !id) return null;
+    lbGuest = { id, access_token: j.access_token, refresh_token: j.refresh_token, exp: Date.now() + (j.expires_in || 3600) * 1000 }; lbGuestSave();
+    return lbGuest;
+  } catch (e) { return null; }
+}
+const lbPushAcct = lbPush;
+lbPush = async function () {
+  if (acct && acct.id) {
+    if (lbGuest && lbGuest.id) {   // signed in now: take the guest row off the board and forget the guest
+      const g = await lbGuestAuth();
+      if (g) try { await fetch(SB_URL + '/rest/v1/leaderboard?user_id=eq.' + encodeURIComponent(g.id), { method: 'DELETE', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + g.access_token } }); } catch (e) {}
+      lbGuest = null; lbGuestSave();
+    }
+    return lbPushAcct();
+  }
+  if (!(SV.xp > 0)) return;   // only players who have actually played go on the board
+  const g = await lbGuestAuth(); if (!g || acct) return;
+  const row = { user_id: g.id, username: String(SV.username || SV.pname || 'Player').replace(/[<>]/g, '').trim().slice(0, 20) || 'Player', level: lvlInfo().L, xp: Math.max(0, Math.floor(SV.xp || 0)), wins: car('wins'), cups: car('cups'), greens: car('greens'), dunks: car('dunks') };
+  const key = JSON.stringify(row); if (key === lbLastPush) return;
+  try {
+    const r = await fetch(SB_URL + '/rest/v1/leaderboard?on_conflict=user_id', { method: 'POST', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + g.access_token, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ ...row, updated_at: new Date().toISOString() }) });
+    if (r.ok) lbLastPush = key;
+  } catch (e) {}
+};
+// guests: every local save also updates their board row (batched, a few seconds later). Signed-in players already push through acctPush
+{ const _p = persist; persist = function () { _p(); if (!(acct && acct.id)) { clearTimeout(lbGuestTimer); lbGuestTimer = setTimeout(() => lbPush(), 5000); } }; }
+setTimeout(() => { try { lbPush(); } catch (e) {} }, 3000);
+// ---- v184b guest usernames: a guest with no username is asked to pick one when they open the game, so they show by name (not Guest or Player) on the leaderboard and in Who's online
+onlineName = function () {
+  const n = acct && acct.id ? (SV.username || acct.user || 'Player') : (SV.username || '');
+  return String(n).replace(/[<>]/g, '').trim().slice(0, 20) || (acct && acct.id ? 'Player' : '');
+};
+function guestNameSave() {
+  const inp = $('gnIn'), msg = $('gnMsg'), v = String((inp || {}).value || '').trim();
+  if (!/^[A-Za-z0-9_]{3,16}$/.test(v)) { if (msg) msg.textContent = 'Usernames are 3 to 16 letters, numbers or underscores.'; if (inp) inp.focus(); return; }
+  SV.username = v; persist(); closePanel(true); lbLastPush = ''; lbPush();
+  toast('Username saved', `You're ${v} on the Leaderboard and in Who's online.`);
+}
+function guestNameAsk() {
+  openPanel('Pick a username', `<p style="margin:0 0 12px;text-align:center">You're playing as a guest. Pick a username so other players see you on the Leaderboard and in Who's online.</p>
+    <input class="namein" id="gnIn" maxlength="16" autocomplete="nickname" placeholder="Your username" style="width:100%;box-sizing:border-box" value="${/^[A-Za-z0-9_]{3,16}$/.test(SV.pname || '') ? SV.pname : ''}">
+    <p id="gnMsg" class="lbmsg" style="padding:8px 0 0;min-height:1em" aria-live="polite"></p><p class="lbfoot">Want to keep it on every device? Sign in from Settings.</p>`,
+    [['Save', guestNameSave, 'red'], ['Later', () => closePanel(true)]]);
+  const inp = $('gnIn'); if (inp) { inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') guestNameSave(); }); setTimeout(() => inp.focus({ preventScroll: true }), 50); }
+}
+{ let tries = 0; const t = setInterval(() => {   // once per visit, when the home screen is up and nothing else (What's new, tour, a panel) is open
+  if (++tries > 120 || (acct && acct.id) || SV.username) { clearInterval(t); return; }
+  if (!SV.onboarded) return;
+  const menu = $('menu'), P = $('panel'); if (!menu || menu.hidden || !$('hx') || !P || !P.hidden) return;
+  if ([...document.querySelectorAll('[aria-modal="true"]')].some(el => el.offsetParent && !el.closest('#panel'))) return;
+  clearInterval(t); guestNameAsk();
+}, 1500); }
+const GAME_VERSION = 184;
 const UPDATES = [
+  [184, 'Leaderboard for everyone', ['You no longer need an account to be on the Leaderboard. Play a game and you show up on it. Sign in to keep your spot on every device.', 'Playing as a guest? You\'re asked to pick a username when you open the game, so you show by name on the Leaderboard and in Who\'s online.']],
   [183, 'See who\'s online', ['Tap the online count at the top of the home screen to see who is playing right now, by username. Players who aren\'t signed in show as Guest.', 'The home top bar fits again: the sign-in button and your username no longer run off the right edge, on phones or with a long username.']],
   [181, 'Bots keep playing', ['Fixed CPU players sometimes standing still for a long time. It happened when a CPU was winding up a shot and lost the ball to a steal or block: it kept holding the shot instead of getting back on defense.']],
   [179, 'Who\'s online', ['The home screen shows how many people have Hoop Havoc open right now, live, next to What\'s new.']],
@@ -12723,7 +12797,7 @@ const UPDATES = [
   [47, 'Polish Drop', ['Custom title cards for every court, better blocks, behind-the-back passes, real power-up icons and ice blocks.']],
   [46, 'New Look', ['A full UI revamp, court celebrations, and baskets that always count.']],
 ];
-const UPD_DATES = {183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
+const UPD_DATES = {184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
 const updDate = v => { if (UPD_DATES[v]) return UPD_DATES[v]; if (v < 63) return ''; for (let x = v + 1; x <= GAME_VERSION; x++) if (UPD_DATES[x]) return UPD_DATES[x]; return ''; };
 const updFmt = iso => { if (!iso) return 'Before Nov 18, 2026'; const dt = new Date(iso + 'T12:00:00'), same = dt.toDateString() === new Date().toDateString(); return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + (same ? ' · Today' : ''); };
 function updCard([v, t, items], latest) {
