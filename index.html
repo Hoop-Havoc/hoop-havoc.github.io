@@ -10803,7 +10803,7 @@ let netLastArr = 0, netGap = 40, netJit = 10, netDelay = 90;
 let net = null, netIn = { press: false }, netSfx = [], netBuf = [], netOff = Infinity, netLastSend = 0, netHoopKey = '', netHpT = 0, netGPress = false, netOverShown = false, netGC = '';
 const netHost = () => !!(net && net.host && net.ready), netGuest = () => !!(net && !net.host && net.ready);
 const NET_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const netCode = () => Array.from({ length: 4 }, () => NET_ABC[Math.floor(Math.random() * NET_ABC.length)]).join('');
+const netCode = () => { let c = ''; for (let k = 0; k < 30; k++) { c = Array.from({ length: 4 }, () => NET_ABC[Math.floor(Math.random() * NET_ABC.length)]).join(''); try { if (!(lobbyChat && lobbyChat.badWord(c))) break; } catch (e) { break; } } return c; };   // v203: codes get shared in chat, so no rude ones
 const NET_OPTS = { config: { iceServers: [
   { urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] } ] } };   // TURN relay logins are added by netLoadTurn (Cloudflare, short-lived). 5 addresses at most: more makes browsers slower to connect
 const netRelayOpts = () => ({ ...NET_OPTS, config: { ...NET_OPTS.config, iceTransportPolicy: 'relay' } });   // the relay only carries the game when a direct link fails; built at connect time so it has the fresh logins
@@ -12848,69 +12848,101 @@ let lobbyChat = null;
     const id = clean(m.id, 24), u = clean(m.u, 42), t = tidy(m.t), at = +m.at || Date.now();
     if (!id || !u || !t || seen.has(id)) return null;
     if (!old) { const now = Date.now(), r = (rate[u] = (rate[u] || []).filter(x => now - x < 20000)); if (r.length >= 6 || (r.length && now - r[r.length - 1] < 900)) return null; r.push(now); }
-    return { id, u, n: tidyName(m.n) || (m.g ? 'Guest' : 'Player'), g: !!m.g, t, at: old ? Math.min(at, Date.now()) : Date.now() };
+    const rc = typeof m.rc === 'string' && /^[A-HJ-NP-Z2-9]{4}$/.test(m.rc) && !badWord(m.rc) ? m.rc : '';   // v203: a room code to join
+    return { id, u, n: tidyName(m.n) || (m.g ? 'Guest' : 'Player'), g: !!m.g, t, at: old ? Math.min(at, Date.now()) : Date.now(), rc };
   };
   const add = m => { seen.add(m.id); log.push(m); log.sort((a, b) => a.at - b.at); if (log.length > KEEP) log = log.slice(-KEEP); };
-  // ---- the card: Leaderboard and Chat tabs
-  let card = null, pane, ul, inp, btn, foot, tabs;
+  // ---- views: the home card's Chat tab, plus (v203) a chat box under the Play Online and Online room panels. They all show the same messages.
+  let card = null, home = null, tabs, views = [];
+  const PH = 'Say something to everyone online';
   const tab = () => LS('hh-hx-tab', 'chat') === 'lb' ? 'lb' : 'chat';
+  const RC = /^[A-HJ-NP-Z2-9]{4}$/;   // a room code (NET_ABC letters)
+  const inRoom = () => typeof net !== 'undefined' && net && net.code && (net.host ? !!net.room : !!net.inRoom) ? net.code : '';
+  const wire = v => {   // hook up one view's box, form and buttons
+    for (const ev of ['keydown', 'keyup', 'keypress']) v.inp.addEventListener(ev, e => { e.stopPropagation(); if (ev === 'keydown' && e.key === 'Escape') v.inp.blur(); });
+    for (const ev of ['pointerdown', 'touchstart']) v.pane.addEventListener(ev, e => e.stopPropagation(), { passive: true });
+    v.pane.querySelector('form').addEventListener('submit', e => { e.preventDefault(); e.stopPropagation(); say(v); });
+    v.pane.addEventListener('click', e => { e.stopPropagation();
+      const nm = e.target.closest('[data-u]'), mu = e.target.closest('[data-mute]'), un = e.target.closest('[data-unmute]'), jn = e.target.closest('[data-join]'), sh = e.target.closest('[data-share]');
+      if (sh) { shareCode(); }
+      else if (jn) { joinCode(jn.dataset.join); }
+      else if (mu) { const u = mu.dataset.mute; if (!muted.includes(u)) muted = [...muted, u].slice(-200); LSset('hh-chat-mute', muted); ask = ''; flash('Muted. You won\'t see their messages.'); render(); }
+      else if (un) { muted = []; LSset('hh-chat-mute', muted); flash('Everyone is unmuted.'); render(); }
+      else if (nm) { ask = ask === nm.dataset.id ? '' : nm.dataset.id; render(); }
+      else if (ask) { ask = ''; render(); } });
+    views.push(v); return v;
+  };
   const build = () => {
     card = document.querySelector('#hx .hx-lbc'); if (!card || card.dataset.chat) return !!card; card.dataset.chat = '1';
     const ch = card.querySelector('.hx-ch'), title = ch.querySelector('b'), see = ch.querySelector('.hx-link'), lb = card.querySelector('#hxLb');
     tabs = document.createElement('div'); tabs.className = 'hx-tabs'; tabs.setAttribute('role', 'tablist');
     tabs.innerHTML = '<button type="button" role="tab" data-tab="chat" id="hxTabChat">Chat<i class="hx-dot" hidden></i></button><button type="button" role="tab" data-tab="lb" id="hxTabLb">Leaderboard</button>';
     title.replaceWith(tabs); lb.setAttribute('role', 'tabpanel');
-    pane = document.createElement('div'); pane.className = 'hx-chat'; pane.setAttribute('role', 'tabpanel');
-    pane.innerHTML = `<ul class="hx-msgs" aria-live="polite" data-keep></ul><form class="hx-say" autocomplete="off"><input type="text" maxlength="${MAX}" enterkeyhint="send" aria-label="Message everyone online" placeholder="Say something to everyone online"><button type="submit">Send</button></form><div class="hx-cfoot"></div>`;
-    lb.after(pane); ul = pane.querySelector('ul'); inp = pane.querySelector('input'); btn = pane.querySelector('button[type=submit]'); foot = pane.querySelector('.hx-cfoot');
+    const pane = document.createElement('div'); pane.className = 'hx-chat'; pane.setAttribute('role', 'tabpanel');
+    pane.innerHTML = `<ul class="hx-msgs" aria-live="polite" data-keep></ul><form class="hx-say" autocomplete="off"><input type="text" maxlength="${MAX}" enterkeyhint="send" aria-label="Message everyone online" placeholder="${PH}"><button type="submit">Send</button></form><div class="hx-cfoot"></div>`;
+    lb.after(pane); home = wire({ pane, ul: pane.querySelector('ul'), inp: pane.querySelector('input'), btn: pane.querySelector('button[type=submit]'), foot: pane.querySelector('.hx-cfoot') });
     const set = k => { LSset('hh-hx-tab', k); for (const b of tabs.children) { const on = b.dataset.tab === k; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); }
       lb.hidden = k !== 'lb'; if (see) see.hidden = k !== 'lb'; pane.hidden = k !== 'chat'; if (k === 'chat') { unread = 0; render(); } dot(); };
     tabs.addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (!b) return; e.stopPropagation(); set(b.dataset.tab); try { tone(700, 0.04, 'triangle', 0.025); } catch (er) {} });
-    for (const ev of ['keydown', 'keyup', 'keypress']) inp.addEventListener(ev, e => { e.stopPropagation(); if (ev === 'keydown' && e.key === 'Escape') inp.blur(); });
-    for (const ev of ['pointerdown', 'touchstart']) { pane.addEventListener(ev, e => e.stopPropagation(), { passive: true }); tabs.addEventListener(ev, e => e.stopPropagation(), { passive: true }); }
-    pane.querySelector('form').addEventListener('submit', e => { e.preventDefault(); e.stopPropagation(); say(); });
-    pane.addEventListener('click', e => { e.stopPropagation();
-      const nm = e.target.closest('[data-u]'), mu = e.target.closest('[data-mute]'), un = e.target.closest('[data-unmute]');
-      if (mu) { const u = mu.dataset.mute; if (!muted.includes(u)) muted = [...muted, u].slice(-200); LSset('hh-chat-mute', muted); ask = ''; flash('Muted. You won\'t see their messages.'); render(); }
-      else if (un) { muted = []; LSset('hh-chat-mute', muted); flash('Everyone is unmuted.'); render(); }
-      else if (nm) { ask = ask === nm.dataset.id ? '' : nm.dataset.id; render(); }
-      else if (ask) { ask = ''; render(); } });
+    for (const ev of ['pointerdown', 'touchstart']) tabs.addEventListener(ev, e => e.stopPropagation(), { passive: true });
     set(tab()); return true;
   };
+  const mount = box => {   // v203: a chat box at the bottom of a panel (Play Online, Online room)
+    if (!box) return null; build(); views = views.filter(v => v === home || v.pane.isConnected);
+    let v = views.find(x => x.pane.parentNode === box); if (v) { render(); return v; }
+    const pane = document.createElement('div'); pane.className = 'hx-chat hx-pchat';
+    pane.innerHTML = `<div class="hx-ph"><b>Lobby chat</b><small>Everyone online sees this</small><button type="button" class="hx-share" data-share data-keep hidden>Share room code</button></div><ul class="hx-msgs" aria-live="polite" data-keep></ul><form class="hx-say" autocomplete="off"><input type="text" maxlength="${MAX}" enterkeyhint="send" aria-label="Message everyone online" placeholder="${PH}"><button type="submit">Send</button></form><div class="hx-cfoot" data-keep></div>`;
+    box.appendChild(pane); v = wire({ pane, ul: pane.querySelector('ul'), inp: pane.querySelector('input'), btn: pane.querySelector('button[type=submit]'), foot: pane.querySelector('.hx-cfoot'), share: pane.querySelector('[data-share]') });
+    unread = 0; dot(); render(); return v;
+  };
+  const live = () => { views = views.filter(v => v === home || v.pane.isConnected); return views; };
+  const shown = () => live().some(v => v !== home && !$('panel').hidden) || (card && tab() === 'chat' && !$('menu').hidden && $('panel').hidden);
   const dot = () => { const d = tabs && tabs.querySelector('.hx-dot'); if (d) d.hidden = !unread || tab() === 'chat'; };
-  const flash = t => { note = t; clearTimeout(noteT); noteT = setTimeout(() => { note = ''; foot && paint(); }, 3500); paint(); };
-  const paint = () => { if (!foot) return; const ok = onlineBus && onlineBus.ok();
-    inp.disabled = btn.disabled = !ok; inp.placeholder = ok ? 'Say something to everyone online' : 'Chat is connecting…';
-    foot.innerHTML = note ? esc(note) : `Be nice. Chat as <b data-keep>${esc(myName())}</b>${muted.length ? ' · <button type="button" class="hx-link" data-unmute>Unmute all</button>' : ''}`; };
+  const flash = t => { note = t; clearTimeout(noteT); noteT = setTimeout(() => { note = ''; paint(); }, 3500); paint(); };
+  const paint = () => { const ok = onlineBus && onlineBus.ok(), code = inRoom();
+    for (const v of live()) { v.inp.disabled = v.btn.disabled = !ok; v.inp.placeholder = ok ? PH : 'Chat is connecting…';
+      if (v.share) { v.share.hidden = !code; v.share.disabled = !ok; v.share.textContent = code ? `Share code ${code}` : 'Share room code'; }
+      v.foot.innerHTML = note ? esc(note) : `Be nice. Chat as <b data-keep>${esc(myName())}</b>${muted.length ? ' · <button type="button" class="hx-link" data-unmute>Unmute all</button>' : ''}`; } };
   const myName = () => (typeof onlineName === 'function' && onlineName()) || guestName;
-  const render = () => { if (!ul) return; const me = myId(), atEnd = ul.scrollHeight - ul.scrollTop - ul.clientHeight < 30;
+  const render = () => { const me = myId(), code = inRoom();
     const rows = log.filter(m => !muted.includes(m.u)).map(m => { const mine = m.u === me, tm = new Date(m.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-      return `<li class="${mine ? 'me' : ''}${m.g ? ' g' : ''}" title="${esc(tm)}"><button type="button" class="hx-nm"${mine ? ' disabled' : ` data-u="${esc(m.u)}" data-id="${esc(m.id)}"`} style="color:hsl(${hue(m.u)},85%,70%)">${esc(m.n)}</button><span>${esc(m.t)}</span>${ask === m.id && !mine ? `<button type="button" class="hx-mute" data-mute="${esc(m.u)}">Mute ${esc(m.n)}</button>` : ''}</li>`; });
-    ul.innerHTML = rows.join('') || '<li class="hx-c0">No messages yet. Say hi to everyone online!</li>';
-    if (atEnd || !ul.dataset.r) ul.scrollTop = ul.scrollHeight; ul.dataset.r = '1'; paint(); };
-  const say = () => { const raw = inp.value; if (!raw.trim()) return; if (!onlineBus || !onlineBus.ok()) { flash('Chat is offline right now. Try again in a moment.'); return; }
+      const join = m.rc && !mine && m.rc !== code ? `<button type="button" class="hx-join" data-keep data-join="${esc(m.rc)}">Join ${esc(m.rc)}</button>` : '';
+      return `<li class="${mine ? 'me' : ''}${m.g ? ' g' : ''}" title="${esc(tm)}"><button type="button" class="hx-nm"${mine ? ' disabled' : ` data-u="${esc(m.u)}" data-id="${esc(m.id)}"`} style="color:hsl(${hue(m.u)},85%,70%)">${esc(m.n)}</button><span>${esc(m.t)}</span>${join}${ask === m.id && !mine ? `<button type="button" class="hx-mute" data-mute="${esc(m.u)}">Mute ${esc(m.n)}</button>` : ''}</li>`; });
+    const html = rows.join('') || '<li class="hx-c0">No messages yet. Say hi to everyone online!</li>';
+    for (const v of live()) { const ul = v.ul, atEnd = ul.scrollHeight - ul.scrollTop - ul.clientHeight < 30;
+      ul.innerHTML = html; if (atEnd || !ul.dataset.r) ul.scrollTop = ul.scrollHeight; ul.dataset.r = '1'; }
+    paint(); };
+  const send = (raw, rc, v) => {   // every message goes through here: cooldown, repeat check, word filter, length limit
+    if (!raw.trim()) return false; if (!onlineBus || !onlineBus.ok()) { flash('Chat is offline right now. Try again in a moment.'); return false; }
     const now = Date.now(); sentAt = sentAt.filter(x => now - x < 30000);
     const last = sentAt[sentAt.length - 1] || 0, wait = Math.max(last + 2000 - now, sentAt.length >= 5 ? sentAt[0] + 30000 - now : 0);
-    if (wait > 0) { flash(`Slow down a bit. You can send again in ${Math.ceil(wait / 1000)}s.`); return; }
-    const t = tidy(raw); if (!t) return;
-    if (t.toLowerCase() === lastText && now - last < 30000) { flash('You just said that.'); return; }
+    if (wait > 0) { flash(`Slow down a bit. You can send again in ${Math.ceil(wait / 1000)}s.`); return false; }
+    const t = tidy(raw); if (!t) return false;
+    if (t.toLowerCase() === lastText && now - last < 30000) { flash('You just said that.'); return false; }
     const nm = (typeof onlineName === 'function' && onlineName()) || '', m = { id: (Math.random().toString(36).slice(2, 10) + now.toString(36)).slice(0, 20), u: myId(), n: nm || guestName, g: !nm, t, at: now };
-    if (!onlineBus.say('chat', m)) { flash('Chat is offline right now. Try again in a moment.'); return; }
-    sentAt.push(now); lastText = t.toLowerCase(); add(m); inp.value = ''; ul && (ul.dataset.r = ''); render(); try { tone(980, 0.05, 'triangle', 0.03); } catch (e) {} };
+    if (rc) m.rc = rc;
+    if (!onlineBus.say('chat', m)) { flash('Chat is offline right now. Try again in a moment.'); return false; }
+    sentAt.push(now); lastText = t.toLowerCase(); add(m); for (const x of live()) x.ul.dataset.r = ''; render(); try { tone(980, 0.05, 'triangle', 0.03); } catch (e) {} return true; };
+  const say = v => { if (send(v.inp.value, '', v)) v.inp.value = ''; };
+  const shareCode = () => { const code = inRoom(); if (!code || !RC.test(code)) { flash('Host or join a room first.'); return; }
+    const R = net.host ? net.room : net.rpub, n = R && R.mem ? R.mem.length : 1, md = R ? ({ '1v1': '1v1', '2v2': '2v2', tour: 'tournament' }[R.mode] || '') : '';
+    if (send(`Join my ${md ? md + ' ' : ''}room! Code ${code} (${n} of 4 in)`, code)) flash('Code shared. Others can tap Join on your message.'); };
+  const joinCode = code => { if (!RC.test(code)) return; if (inRoom()) { flash('Leave your room first, then tap Join.'); return; }
+    try { tone(700, 0.04, 'triangle', 0.025); } catch (e) {} openOnline(); const c = $('nCode'); if (c) { c.value = code; netJoinGame(); } };
   lobbyChat = {
     in(ev, p) {
       if (ev === 'joined') { paint(); if (!gotHist && onlineBus) onlineBus.say('chat-hi', { k: onlineBus.me }); return; }
-      if (ev === 'chat') { const m = fromNet(p, false); if (!m) return; add(m); if (!muted.includes(m.u) && !(card && tab() === 'chat' && !$('menu').hidden)) unread++; render(); dot(); if (!muted.includes(m.u) && tab() === 'chat' && !$('menu').hidden && !document.body.classList.contains('ingame')) try { tone(1180, 0.035, 'triangle', 0.018); } catch (e) {} return; }
+      if (ev === 'chat') { const m = fromNet(p, false); if (!m) return; add(m); const see = shown(); if (!muted.includes(m.u) && !see) unread++; render(); dot(); if (!muted.includes(m.u) && see && !document.body.classList.contains('ingame')) try { tone(1180, 0.035, 'triangle', 0.018); } catch (e) {} return; }
       if (ev === 'chat-hi') { const k = clean(p.k, 40); if (!k || !onlineBus || k === onlineBus.me) return; const recent = log.filter(m => Date.now() - m.at < HIST_AGE);
         if (!recent.length) return; clearTimeout(histWait[k]); histWait[k] = setTimeout(() => { delete histWait[k]; onlineBus.say('chat-hist', { to: k, m: recent.slice(-HIST) }); }, 150 + Math.random() * 900); return; }   // whoever answers first, the rest stand down
       if (ev === 'chat-hist') { const to = clean(p.to, 40); clearTimeout(histWait[to]); delete histWait[to];
         if (!onlineBus || to !== onlineBus.me || gotHist || !Array.isArray(p.m)) return; gotHist = true;
         for (const x of p.m.slice(-HIST)) { const m = fromNet(x, true); if (m && Date.now() - m.at < HIST_AGE) add(m); } render(); }
     },
-    filter: tidy, badWord, open: () => { if (build()) { LSset('hh-hx-tab', 'chat'); const b = $('hxTabChat'); b && b.click(); } }
+    filter: tidy, badWord, mount, share: shareCode, open: () => { if (build()) { LSset('hh-hx-tab', 'chat'); const b = $('hxTabChat'); b && b.click(); } }
   };
   const boot = setInterval(() => { if (build()) { clearInterval(boot); render(); } }, 400);
-  setInterval(() => { if (foot) paint(); }, 2000);
+  setInterval(() => { if (live().length) paint(); }, 2000);
 }
 addCSS(`<style id="hhChat">
 html body .hx-right{min-height:0;overflow:hidden}
@@ -12941,9 +12973,23 @@ html body .hx-lbc{flex:1 1 0;min-height:0;overflow:hidden}
 .hx-cfoot{font:500 calc(var(--u)*10.5)/1.2 var(--text);color:#8f84a3;min-height:calc(var(--u)*13)}
 .hx-cfoot b{color:#bdb0cf}
 .hx-cfoot .hx-link{font-size:calc(var(--u)*10.5)}
+.hx-pchat{margin-top:calc(var(--u)*14);padding:calc(var(--u)*10);border-radius:calc(var(--u)*12);background:rgba(10,6,16,.35);border:1px solid rgba(255,240,207,.1);gap:calc(var(--u)*6);text-align:left}
+.hx-pchat .hx-msgs{flex:none;height:calc(var(--u)*130);min-height:0}
+.hx-ph{display:flex;align-items:baseline;gap:calc(var(--u)*8);flex-wrap:wrap}
+.hx-ph b{font:400 calc(var(--u)*15)/1 var(--display);color:var(--cream,#fff0cf)}
+.hx-ph small{font:500 calc(var(--u)*10.5)/1 var(--text);color:#8f84a3}
+.hx-share,.hx-join{border:0;border-radius:999px;background:#ffbe2e;color:#1a1020;font:700 calc(var(--u)*11.5)/1 var(--text);padding:calc(var(--u)*6) calc(var(--u)*11);cursor:pointer}
+.hx-share{margin-left:auto}
+.hx-share[hidden]{display:none}
+.hx-share:disabled{opacity:.5;cursor:default}
+.hx-join{margin-left:calc(var(--u)*6);vertical-align:middle;padding:calc(var(--u)*4) calc(var(--u)*9);background:#3ecf6a}
 </style>`);
-const GAME_VERSION = 202;
+// ---- v203: the lobby chat sits at the bottom of Play Online and of the Online room, with a Share code button, so a host can post their room code and others tap Join
+{ const _oo = openOnline; openOnline = function () { _oo.apply(this, arguments); try { lobbyChat && lobbyChat.mount($('panelBody')); } catch (e) {} }; }
+{ const _rr = renderRoom; renderRoom = function () { _rr.apply(this, arguments); try { if ($('roomBody') && lobbyChat) lobbyChat.mount($('panelBody')); } catch (e) {} }; }
+const GAME_VERSION = 203;
 const UPDATES = [
+  [203, 'Chat in online rooms', ['The lobby chat is now on the Play Online screen and inside online rooms, so you can tell people your room code while you wait.', 'In a room, tap Share code to post your code in chat. Anyone can tap Join on that message to hop straight into your room.', 'Same chat rules as before: 120 characters, a short cooldown, swear words starred out, links removed, and Mute on every name.']],
   [202, 'Same version online', ['Online: both players now need the same version of the game. If one of you is out of date, the game says who and offers an Update now button, instead of starting a match where one screen freezes.']],
   [201, 'Smooth online games', ['Online: the player who joins no longer gets stuck on a frozen screen. Busy moments sent more than the connection could carry in one go; they now go in pieces.', 'If someone\'s connection hiccups, the game waits for them and picks back up without a bot taking their spot or the match restarting.', '"Reconnecting" and "Back online" notes no longer pile up and keep popping up after a game ends.']],
   [200, 'Accurate online count', ['The online count now matches the Who\'s online list: each player counts once, even with the game open in two tabs or on two devices, and players who haven\'t picked a username yet aren\'t counted.']],
@@ -13171,7 +13217,7 @@ const UPDATES = [
   [47, 'Polish Drop', ['Custom title cards for every court, better blocks, behind-the-back passes, real power-up icons and ice blocks.']],
   [46, 'New Look', ['A full UI revamp, court celebrations, and baskets that always count.']],
 ];
-const UPD_DATES = {202: '2026-12-07', 201: '2026-12-07', 200: '2026-12-07', 199: '2026-12-07', 198: '2026-12-07', 197: '2026-12-07', 195: '2026-12-07', 194: '2026-12-07', 192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
+const UPD_DATES = {203: '2026-12-07', 202: '2026-12-07', 201: '2026-12-07', 200: '2026-12-07', 199: '2026-12-07', 198: '2026-12-07', 197: '2026-12-07', 195: '2026-12-07', 194: '2026-12-07', 192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
 const updDate = v => { if (UPD_DATES[v]) return UPD_DATES[v]; if (v < 63) return ''; for (let x = v + 1; x <= GAME_VERSION; x++) if (UPD_DATES[x]) return UPD_DATES[x]; return ''; };
 const updFmt = iso => { if (!iso) return 'Before Nov 18, 2026'; const dt = new Date(iso + 'T12:00:00'), same = dt.toDateString() === new Date().toDateString(); return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + (same ? ' · Today' : ''); };
 function updCard([v, t, items], latest) {
