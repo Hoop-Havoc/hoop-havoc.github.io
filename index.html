@@ -933,9 +933,18 @@ const wrap = document.getElementById('wrap');
 const $ = id => document.getElementById(id);
 const addCSS = html => { const m = document.getElementById('hhMain'); if (m) m.insertAdjacentHTML('beforebegin', html); else document.head.insertAdjacentHTML('beforeend', html); };
 // ---- save file: XP, career, trophies, your team, house rules, court lock ----
-const SV = (() => { let d = null; try { d = JSON.parse(localStorage.getItem('hh-save') || 'null'); } catch (e) {}
-  return Object.assign({ xp: 0, car: {}, ach: {}, team: { name: 'HOT DOGS', c: 0 }, rules: {}, lock: null, maps: [], dunks: [], voice: true, daily: {}, best: {} }, d || {}); })();
-function persist() { try { localStorage.setItem('hh-save', JSON.stringify(SV)); } catch (e) {} }
+// v192: progress lives on the server (Supabase), which checks every save. Only device settings stay on this device ('hh-dev').
+// An old on-device save ('hh-save') is read once, handed to the server to import, then deleted.
+const DEVICE_KEYS = ['vol', 'voice', 'noVib', 'replays', 'onboarded', 'toured', 'seenVer', 'seenVerPrev', 'btn', 'tutRepeat', 'tutMini', 'tourNext', 'fps', 'study'];
+const SV_NEW = () => ({ xp: 0, car: {}, ach: {}, team: { name: 'HOT DOGS', c: 0 }, rules: {}, lock: null, maps: [], dunks: [], voice: true, daily: {}, best: {} });
+let SV_OLD = null; try { SV_OLD = JSON.parse(localStorage.getItem('hh-save') || 'null'); if (!SV_OLD || typeof SV_OLD !== 'object') SV_OLD = null; } catch (e) {}
+const SV = (() => { let dev = null; try { dev = JSON.parse(localStorage.getItem('hh-dev') || 'null'); } catch (e) {}
+  const src = dev && typeof dev === 'object' ? dev : SV_OLD || {}, mine = {}; for (const k of DEVICE_KEYS) if (k in src) mine[k] = src[k];   // device settings only, whatever else is in there
+  return Object.assign(SV_NEW(), mine); })();
+function devSave() { try { const d = {}; for (const k of DEVICE_KEYS) if (k in SV) d[k] = SV[k]; localStorage.setItem('hh-dev', JSON.stringify(d)); } catch (e) {} }
+var cloud = null;   // set up with the account code below
+const realName = n => /^[A-Za-z0-9_]{3,16}$/.test(String(n || '')) && !/^(player|guest)$/i.test(String(n));   // v192: what it takes to be on the leaderboard
+function persist() { devSave(); if (cloud) cloud.push(); }
 if (!SV.lvReset1) { SV.xp = 0; SV.lvReset1 = true; persist(); }
 if (!SV.cosReset1) { delete SV.style; delete SV.outfit; delete SV.kits; SV.cosReset1 = true; persist(); }
 const car = k => SV.car[k] || 0, carAdd = (k, n = 1) => { SV.car[k] = car(k) + n; };
@@ -7225,7 +7234,7 @@ function drawOopCues() {
 /* ---------- Canvas UI kit: jersey-twill lettering, ink tags, keycaps ---------- */
 const RAWNAMES = new Map();   // names people typed themselves: shown exactly as typed
 const rawName = n => { if (n) RAWNAMES.set(String(n).toUpperCase(), String(n)); };
-{ const T = x => String(x).toLowerCase().replace(/(^|[\s.'&-])([a-z])/g, (m, a, b) => a + b.toUpperCase()); if (!SV.pnCase) { if (SV.pname && SV.pname === SV.pname.toUpperCase()) SV.pname = T(SV.pname); (SV.kits || []).forEach(k => { if (k && k.pname && k.pname === k.pname.toUpperCase()) k.pname = T(k.pname); }); SV.pnCase = 1; try { localStorage.setItem('hh-save', JSON.stringify(SV)); } catch (e) {} } }
+{ const T = x => String(x).toLowerCase().replace(/(^|[\s.'&-])([a-z])/g, (m, a, b) => a + b.toUpperCase()); if (!SV.pnCase) { if (SV.pname && SV.pname === SV.pname.toUpperCase()) SV.pname = T(SV.pname); (SV.kits || []).forEach(k => { if (k && k.pname && k.pname === k.pname.toUpperCase()) k.pname = T(k.pname); }); SV.pnCase = 1; persist(); } }
 rawName(SV.pname); rawName(SV.pname2); rawName(SV.username);
 const niceName = n => { const k = String(n).toUpperCase(); if (RAWNAMES.has(k)) return RAWNAMES.get(k); return String(n).toLowerCase().replace(/(^|[\s.'&-])([a-z])/g, (m, a, b) => a + b.toUpperCase()); };
 const sentence = n => { const l = String(n).toLowerCase(); return l.charAt(0).toUpperCase() + l.slice(1); };
@@ -9890,9 +9899,8 @@ function showOver(w) {
     rows.map(([label, k]) => { const a = teams[0].stats[k] || 0, b = teams[1].stats[k] || 0, m = Math.max(a, b, 1);
       return `<div role="row" style="display:contents"><span role="cell" class="v l">${a}</span><span class="bar l" aria-hidden="true"><i style="width:${a / m * 100}%"></i></span><span role="rowheader" class="k">${tc(label)}</span><span class="bar r" aria-hidden="true"><i style="width:${b / m * 100}%"></i></span><span role="cell" class="v r">${b}</span></div>`; }).join('');
   if (mode === 1) {   // your record against the CPU at this difficulty
-    let rec = {}; try { rec = JSON.parse(localStorage.getItem('hh-record') || '{}') || {}; } catch (e) {}
-    const r = rec[diff] || { w: 0, l: 0 }; if (w === 0) r.w++; else r.l++; rec[diff] = r;
-    try { localStorage.setItem('hh-record', JSON.stringify(rec)); } catch (e) {}
+    if (!SV.rec) { let old = {}; try { old = JSON.parse(localStorage.getItem('hh-record') || '{}') || {}; } catch (e) {} SV.rec = old; }   // v192: kept in your save now
+    const rec = SV.rec, r = rec[diff] || { w: 0, l: 0 }; if (w === 0) r.w++; else r.l++; rec[diff] = r; persist();
 
   }
   tone(98, 0.9, 'sawtooth', 0.05); tone(104, 0.9, 'square', 0.03);   // the horn
@@ -9957,7 +9965,9 @@ applyBtnSize();
 // ---- accounts: Supabase sign-in (Google or email) + a cloud copy of your save ----
 const SB_URL = 'https://sylhrqjtktxifjkptvdm.supabase.co', SB_KEY = 'sb_publishable_rJ7tVF_1V18zEhMaewgsSQ_jEUhDXAl';
 const SITE_URL = 'https://hoop-havoc.github.io/hoop-havoc/';
-let acct = null, acctSyncT = 0, acctPushTimer = null, acctState = '';
+let acct = null, acctSyncT = 0, acctState = '';
+let lbGuest = null; try { lbGuest = JSON.parse(localStorage.getItem('hh-guest') || 'null'); } catch (e) { lbGuest = null; }
+let lbGuestFail = 0;
 function acctLoad() { try { acct = JSON.parse(localStorage.getItem('hh-acct') || 'null'); } catch (e) { acct = null; } }
 function acctSave() { try { acct ? localStorage.setItem('hh-acct', JSON.stringify(acct)) : localStorage.removeItem('hh-acct'); } catch (e) {} }
 async function sb(path, opt = {}, auth = true) {
@@ -9978,38 +9988,101 @@ async function acctFresh() {
   catch (e) { if (e.status === 400 || e.status === 401) { acct = null; acctSave(); acctUI(); } return false; }
 }
 async function acctUser() { const u = await sb('/auth/v1/user'); acct.id = u.id; acct.email = u.email || acct.email; try { acct.pw = (u.identities || []).some(x => x.provider === 'email') || (u.app_metadata && (u.app_metadata.providers || []).includes('email')); const un = u.user_metadata && u.user_metadata.username; if (un) { acct.user = un; if (!SV.username) SV.username = un; } } catch (e) {} acct.name = (u.user_metadata && (u.user_metadata.full_name || u.user_metadata.name)) || acct.name; acctSave(); }
-const DEVICE_KEYS = ['cosReset1', 'vol', 'voice', 'noVib', 'replays', 'onboarded', 'toured', 'seenVer', 'btn', 'tutRepeat', 'tutMini', 'tourNext', 'lvReset1', 'pnCase', 'achReset1'];
-function saveMerge(a, b) {   // a = account, b = this device
-  const ax = a.xp || 0, bx = b.xp || 0, base = JSON.parse(JSON.stringify(ax >= bx ? a : b)), o = ax >= bx ? b : a;
-  base.xp = Math.max(ax, bx);
-  base.ach = { ...(o.ach || {}), ...(base.ach || {}) };
-  const mx = k => { base[k] = { ...(base[k] || {}) }; for (const [x, v] of Object.entries(o[k] || {})) if (typeof v === 'number') base[k][x] = Math.max(base[k][x] || 0, v); else if (!(x in base[k])) base[k][x] = v; };
-  mx('car'); mx('best');
-  for (const k of ['maps', 'dunks']) base[k] = [...new Set([...(base[k] || []), ...(o[k] || [])])];
-  const ks = [0, 1, 2].map(i => (base.kits || [])[i] || null), extra = (o.kits || []).filter(k => k && !ks.some(m => m && JSON.stringify(m) === JSON.stringify(k)));
-  for (let i = 0; i < 3 && extra.length; i++) if (!ks[i]) ks[i] = extra.shift(); if (ks.some(Boolean)) base.kits = ks;
-  base.gauntBest = Math.max(a.gauntBest || 0, b.gauntBest || 0) || undefined;
-  if (typeof a.coins === 'number' || typeof b.coins === 'number') base.coins = Math.max(a.coins || 0, b.coins || 0);   // the bigger purse, never the sum (no coin doubling by signing in and out)
-  for (const k of ['meters', 'bought']) { const u = { ...(o[k] || {}), ...(base[k] || {}) }; if (Object.keys(u).length) base[k] = u; }   // things bought on either side stay bought
-  for (const k of DEVICE_KEYS) if (k in b) base[k] = b[k];
-  return base;
-}
-// pull the cloud save and merge this device's progress into it
+// ---- v192 cloud saves: the server holds your progress and checks every save (supabase/secure-saves.sql).
+// Signed in, your account owns the save. Not signed in, a quiet guest sign-in owns it (see lbGuestAuth below).
+// Nothing is written up until the server's copy has loaded, so a blank or offline save can never replace it.
+cloud = {
+  ready: false, uid: null, sent: '', timer: 0, busy: false, again: false, warned: false, retry: 0,
+  me() { return (acct && acct.id) || (lbGuest && lbGuest.id) || null; },
+  async token() {   // the current owner's token, making a guest only when there's progress worth keeping
+    if (acct && acct.id) return (await acctFresh()) ? acct.access_token : null;
+    if (lbGuest || SV.xp > 0 || (SV_OLD && SV_OLD.xp > 0)) { const g = await lbGuestAuth(); return g && !acct ? g.access_token : null; }
+    return null;
+  },
+  async rpc(fn, args, tok, keep) {
+    const body = JSON.stringify(args || {});
+    const r = await fetch(SB_URL + '/rest/v1/rpc/' + fn, { method: 'POST', keepalive: !!keep && body.length < 60000, headers: { apikey: SB_KEY, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body });
+    const txt = await r.text(); let j = null; try { j = txt ? JSON.parse(txt) : null; } catch (e) {}
+    if (!r.ok) { const err = new Error((j && (j.message || j.msg)) || ('Error ' + r.status)); err.status = r.status; throw err; }
+    return j;
+  },
+  apply(d) {   // swap the whole save for the server's copy, keeping this device's settings
+    const keep = {}; for (const k of DEVICE_KEYS) if (k in SV) keep[k] = SV[k];
+    Object.keys(SV).forEach(k => delete SV[k]); Object.assign(SV, SV_NEW(), d && typeof d === 'object' ? d : {}, keep);
+    if (!SV.username && acct && acct.user) SV.username = acct.user;
+    this.sent = JSON.stringify(SV); devSave();
+    try { syncLevel(); syncSettingsUI(); syncCoins(); lockerDot(); } catch (e) {}
+  },
+  fix(d) {   // the server trimmed what it couldn't believe: take its numbers for the checked parts
+    if (!d || typeof d !== 'object') return false; let changed = false;
+    const num = (o, k, v) => { if (typeof v === 'number' && (o[k] || 0) > v) { o[k] = v; changed = true; } };
+    num(SV, 'xp', d.xp); num(SV, 'coins', d.coins);
+    const car = d.car || {}; for (const k of ['wins', 'cups', 'greens', 'dunks']) num(SV.car, k, car[k]);
+    for (const g of ['ach', 'bought', 'meters']) { const keep = d[g] || {}; if (SV[g]) for (const k of Object.keys(SV[g])) if (!(k in keep)) { delete SV[g][k]; changed = true; } }
+    if (changed) try { syncLevel(); syncCoins(); } catch (e) {}
+    return changed;
+  },
+  push(now) {
+    if (!this.ready) return;
+    if (!now) { clearTimeout(this.timer); this.timer = setTimeout(() => this.push(true), 3000); return; }
+    clearTimeout(this.timer); return this.save();
+  },
+  async save(keep) {
+    if (!this.ready) return;
+    if (this.busy) { this.again = true; return; }
+    const body = JSON.stringify(SV); if (body === this.sent) return;
+    if (!this.me() && !(SV.xp > 0)) return;   // a brand new player with nothing earned yet: no sign-in needed
+    this.busy = true;
+    try {
+      const tok = await this.token(), me = this.me();
+      if (!tok || !me || (this.uid && this.uid !== me)) throw new Error('offline');   // never write one player's save onto another
+      const d = await this.rpc('hh_save', { p: JSON.parse(body) }, tok, keep);
+      this.uid = me; this.sent = body; if (this.fix(d)) this.sent = '';
+      acctSyncT = Date.now(); acctState = ''; if (acct) acctUI();
+    } catch (e) { if (acct && e.message !== 'offline') { acctState = `Couldn't save to your account just now (${String(e.message || e.status || 'unknown').slice(0, 120)}). It'll try again.`; acctUI(); } clearTimeout(this.timer); this.timer = setTimeout(() => this.push(true), 20000); }
+    finally { this.busy = false; if (this.again) { this.again = false; this.push(); } }
+  },
+  async load() {   // fetch the current owner's save; the first time ever, hand over this device's old save to import
+    clearTimeout(this.timer); this.ready = false;
+    const fresh = !(acct && acct.id) && !lbGuest && !(SV_OLD && SV_OLD.xp > 0);
+    if (fresh) { this.uid = null; this.ready = true; this.dropOld(); return true; }   // new player: nothing on the server yet
+    try {
+      const tok = await this.token(), me = this.me(); if (!tok || !me) throw new Error('offline');
+      let d = await this.rpc('hh_load', {}, tok);
+      if (!d) d = await this.rpc('hh_save', { p: SV_OLD || SV }, tok);
+      this.apply(d); this.uid = me; this.ready = true; this.dropOld(); this.retry = 0;
+      return true;
+    } catch (e) {
+      if (!this.warned) { this.warned = true; setTimeout(() => toast('Playing offline', "Can't reach the save server, so progress won't save right now. It'll keep trying."), 1500); }
+      clearTimeout(this.retry); this.retry = setTimeout(() => this.load(), 30000);
+      return false;
+    }
+  },
+  dropOld() { if (SV_OLD) { SV_OLD = null; try { const rec = JSON.parse(localStorage.getItem('hh-record') || 'null'); if (rec && !SV.rec) { SV.rec = rec; this.push(); } localStorage.removeItem('hh-save'); localStorage.removeItem('hh-record'); } catch (e) {} } }
+};
+addEventListener('pagehide', () => { try { if (cloud.ready) cloud.save(true); } catch (e) {} });
+document.addEventListener('visibilitychange', () => { if (document.hidden) try { if (cloud.ready) cloud.save(true); } catch (e) {} });
+// signing in: bring this device's guest progress onto the account (the server merges, bigger of each, never the sum), then load the account
 async function acctPull(first) {
   if (!(await acctFresh())) return;
+  const lv0 = lvlInfo().L;
   try {
-    const rows = await sb(`/rest/v1/saves?select=data,updated_at&user_id=eq.${acct.id}`);
-    const cloud = rows && rows[0] && rows[0].data;
-    if (!cloud || typeof cloud !== 'object') { await acctPush(true); if (first) toast('Signed in', 'Your progress now saves to your account.'); return; }
-    if (!cloud.lvReset1) { cloud.xp = 0; cloud.lvReset1 = true; }
-    if (!cloud.cosReset1) { delete cloud.style; delete cloud.outfit; delete cloud.kits; cloud.cosReset1 = true; }
-    const before = JSON.stringify(SV), m = saveMerge(cloud, SV), lv0 = lvlInfo(cloud.xp || 0).L;
-    Object.keys(SV).forEach(k => delete SV[k]); Object.assign(SV, m); SV.onboarded = true; persist(); try { syncLevel(); syncSettingsUI(); } catch (e) {}
-    if (JSON.stringify(m) !== JSON.stringify(cloud)) await acctPush(true);
-    if (first) toast('Signed in', lvlInfo().L > lv0 ? `This device's progress moved onto your account. You're level ${lvlInfo().L}.` : `Your account is loaded: level ${lvlInfo().L}.`);
-    if (acctGift()) await acctPush(true);
-    acctSyncT = Date.now(); acctUI();
-  } catch (e) { acctState = `Couldn't reach your account (${String(e.message || e.status || 'unknown').slice(0, 120)}). Progress is still saved on this device.`; acctUI(); }
+    cloud.ready = false; clearTimeout(cloud.timer);
+    let d = null;
+    if (lbGuest && lbGuest.id && lbGuest.id !== acct.id) {
+      const g = await lbGuestAuth();
+      if (g) {
+        if (cloud.uid === g.id && JSON.stringify(SV) !== cloud.sent) try { await cloud.rpc('hh_save', { p: SV }, g.access_token); } catch (e) {}   // the guest's last few seconds of progress first
+        try { const code = await cloud.rpc('hh_handoff', {}, g.access_token); d = await cloud.rpc('hh_merge_guest', { code }, acct.access_token); } catch (e) { d = null; }
+      }
+      lbGuest = null; lbGuestSave();
+    }
+    if (!d) d = await cloud.rpc('hh_load', {}, acct.access_token);
+    if (!d) d = await cloud.rpc('hh_save', { p: SV_OLD || SV }, acct.access_token);
+    cloud.apply(d); cloud.uid = acct.id; cloud.ready = true; cloud.dropOld(); SV.onboarded = true; devSave();
+    if (first) toast('Signed in', lvlInfo().L > lv0 ? `Your progress is on your account. You're level ${lvlInfo().L}.` : `Your account is loaded: level ${lvlInfo().L}.`);
+    acctSyncT = Date.now(); acctState = ''; acctUI();
+  } catch (e) { acctState = `Couldn't reach your account (${String(e.message || e.status || 'unknown').slice(0, 120)}). Your progress isn't saving until it's back.`; acctUI(); clearTimeout(cloud.retry); cloud.retry = setTimeout(() => acctPull(false), 30000); }
 }
 const MAXED = [];   // the level 100 gift is off: every account restarted at level 1 in v144
 function acctGift() {   // these accounts are always level 100
@@ -10023,15 +10096,11 @@ setTimeout(() => { try { if (acctGift()) acctPush(true); } catch (e) {} }, 1500)
 // ---- leaderboard: your row is updated whenever your account saves; anyone can read the top 50 ----
 const LB_COLS = [['xp', 'Level', r => `Lv ${r.level}`], ['wins', 'Wins', r => r.wins], ['cups', 'Cups', r => r.cups], ['greens', 'Greens', r => r.greens], ['dunks', 'Dunks', r => r.dunks]];
 let lbTab = 'xp', lbLastPush = '';
-async function lbPush() {
-  if (!acct || !acct.id) return;
-  const row = { user_id: acct.id, username: String(SV.username || SV.pname || 'Player').replace(/[<>]/g, '').trim().slice(0, 20) || 'Player', level: lvlInfo().L, xp: Math.max(0, Math.floor(SV.xp || 0)), wins: car('wins'), cups: car('cups'), greens: car('greens'), dunks: car('dunks') };
-  const key = JSON.stringify(row); if (key === lbLastPush) return;
-  try { await sb('/rest/v1/leaderboard?on_conflict=user_id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ ...row, updated_at: new Date().toISOString() }) }); lbLastPush = key; } catch (e) {}   // no table yet, or offline: try again next save
-}
+function lbPush() { return cloud.push(true); }   // v192: the server writes your board row from your checked save
 function openLeaderboard() {
   openPanel('Leaderboard', `<div class="lbtabs" role="tablist">${LB_COLS.map(([k, n]) => `<button type="button" class="gtab" role="tab" data-lb="${k}" aria-selected="${k === lbTab}">${n}</button>`).join('')}</div><div class="lblist" aria-live="polite"><p class="lbmsg">Loading…</p></div>
-    <p class="lbfoot" data-keep>${acct && acct.id ? `You're on the board as <b>${cupEsc(SV.username || SV.pname || 'Player')}</b>. It updates a few seconds after each game.` : `No account needed: play a game and you're on the board as <b>${cupEsc(SV.username || SV.pname || 'Player')}</b>. Sign in from Settings to keep your spot on every device.`}</p>`, [['Done', closePanel, 'red']]);
+    <p class="lbfoot" data-keep>${!realName(SV.username) ? `Pick a username to show up on the board. <button type="button" class="linkb" id="lbName">Pick one</button>` : acct && acct.id ? `You're on the board as <b>${cupEsc(SV.username)}</b>. It updates a few seconds after each game.` : `No account needed: play a game and you're on the board as <b>${cupEsc(SV.username)}</b>. Sign in from Settings to keep your spot on every device.`}</p>`, [['Done', closePanel, 'red']]);
+  { const nb = $('lbName'); if (nb) nb.addEventListener('click', () => { closePanel(true); setTimeout(guestNameAsk, 60); }); }
   document.querySelectorAll('#panel [data-lb]').forEach(b => b.addEventListener('click', () => { lbTab = b.dataset.lb; document.querySelectorAll('#panel [data-lb]').forEach(x => x.setAttribute('aria-selected', String(x === b))); lbLoad(); }));
   lbPush(); lbLoad();
 }
@@ -10061,15 +10130,7 @@ addCSS(`<style id="hhLb">
 #panel .lbmsg{text-align:center;opacity:.8;padding:24px 8px;margin:0}
 #panel .lbfoot{text-align:center;font-size:13px;opacity:.75;margin:12px 0 0}
 </style>`);
-async function acctPush(now) {
-  if (!acct || !acct.id) return;
-  if (!now) { clearTimeout(acctPushTimer); acctPushTimer = setTimeout(() => acctPush(true), 4000); return; }
-  if (!(await acctFresh())) return;
-  try { await sb('/rest/v1/saves?on_conflict=user_id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ user_id: acct.id, data: SV, updated_at: new Date().toISOString() }) }); acctSyncT = Date.now(); acctState = ''; acctUI(); lbPush(); }
-  catch (e) { acctState = `Couldn't save to your account just now (${String(e.message || e.status || 'unknown').slice(0, 120)}). It'll try again.`; acctUI(); }
-}
-// every local save also goes up to the cloud (a few seconds later, batched)
-{ const _p = persist; persist = function () { _p(); if (acct && acct.id) acctPush(); }; }
+function acctPush(now) { return cloud.push(now); }
 async function acctEmail(mode) {
   const em = ($('acEmail') || {}).value || '', pw = ($('acPass') || {}).value || '';
   if (!/^\S+@\S+\.\S+$/.test(em)) { acctState = 'Type your email address.'; acctUI(); return; }
@@ -10090,7 +10151,7 @@ function acctGoogle() {
 }
 async function acctSaveUser() {
   const v = String(($('acUser') || {}).value || '').trim();
-  if (!/^[A-Za-z0-9_]{3,16}$/.test(v)) { acctState = 'Usernames are 3 to 16 letters, numbers or underscores.'; acctUI(); return; }
+  if (!realName(v)) { acctState = /^(player|guest)$/i.test(v) ? 'Pick your own name, not ' + v + '.' : 'Usernames are 3 to 16 letters, numbers or underscores.'; acctUI(); return; }
   SV.username = v; persist(); acct.user = v; acctSave();
   try { await sb('/auth/v1/user', { method: 'PUT', body: JSON.stringify({ data: { username: v } }) }); acctState = `Username saved: ${v}.`; } catch (e) { acctState = `Saved on this device. Couldn't reach your account (${String(e.message || '').slice(0, 80)}).`; }
   acctUI();
@@ -10098,11 +10159,9 @@ async function acctSaveUser() {
 let acctOutArm = 0;
 async function acctOut() {
   if (Date.now() - acctOutArm > 4000) { acctOutArm = Date.now(); const b = $('acOut'); if (b) b.textContent = 'Tap again to sign out'; setTimeout(() => { const b2 = $('acOut'); if (b2 && Date.now() - acctOutArm >= 4000) b2.textContent = 'Sign out'; }, 4100); return; }
-  acctOutArm = 0; clearTimeout(acctPushTimer); try { await acctPush(true); } catch (e) {}
+  acctOutArm = 0; try { await cloud.push(true); } catch (e) {}
   try { await sb('/auth/v1/logout', { method: 'POST' }); } catch (e) {} acct = null; acctSave();
-  const keep = {}; for (const k of DEVICE_KEYS) if (k in SV) keep[k] = SV[k];
-  Object.keys(SV).forEach(k => delete SV[k]); Object.assign(SV, { xp: 0, car: {}, ach: {}, team: { name: 'HOT DOGS', c: 0 }, rules: {}, lock: null, maps: [], dunks: [], voice: true, daily: {}, best: {} }, keep); persist();
-  try { syncLevel(); syncSettingsUI(); } catch (e) {}
+  cloud.ready = false; cloud.apply({}); cloud.uid = null; cloud.ready = true;   // a fresh guest save from here on
   acctState = 'Signed out. This device is back to a fresh level 1 save. Sign in again to get your progress back.'; acctUI();
 }
 function acctHTML() {
@@ -10143,7 +10202,8 @@ async function acctBoot() {
     if (q.error_description) { setTimeout(() => toast("Couldn't sign in", q.error_description), 800); }
     else if (q.access_token) { acct = { access_token: q.access_token, refresh_token: q.refresh_token, exp: Date.now() + (+q.expires_in || 3600) * 1000 }; acctSave();
       try { await acctUser(); if (q.type === 'recovery') setTimeout(() => acctNewPassword(), 600); await acctPull(true); } catch (e) { acct = null; acctSave(); } }
-  } else if (acct && acct.id) acctPull(false);
+  } else if (acct && acct.id) cloud.loading = acctPull(false);
+  if (!(acct && acct.id)) cloud.loading = cloud.load();   // guests (and brand new players)
 }
 function acctNewPassword() {
   openPanel('Password', `<p style="margin:0 0 10px">Pick a password for your account. Then you can sign in with Google or by typing your email and this password.</p><input id="acNew" type="password" autocomplete="new-password" placeholder="New password (6 or more characters)" style="width:100%"><p id="acNewMsg" class="acct-s"></p>`,
@@ -10549,7 +10609,8 @@ html body .cc-team{border-width:calc(var(--u,1px)*2)!important;box-shadow:0 calc
 </style>`);
 { const bt = $('boot'); if (bt) { try { $('btPl').innerHTML = lookPreview(); } catch (e) {}
   const rm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  setTimeout(() => { bt.classList.add('go'); setTimeout(() => bt.remove(), 1100); }, rm ? 300 : 1150); } }
+  const go = () => { bt.classList.add('go'); setTimeout(() => bt.remove(), 1100); };   // v192: wait for your save to load (up to 5 seconds) so the home screen opens on your real level
+  setTimeout(() => Promise.race([cloud && cloud.loading, new Promise(r => setTimeout(r, 5000))]).then(go, go), rm ? 300 : 1150); } }
 function lockerDot() { const b = $('bLocker'); if (!b) return; const on = SV.garSeenL !== undefined && lvlInfo().L > SV.garSeenL && unlocksBetween(SV.garSeenL, lvlInfo().L); b.classList.toggle('newdot', !!on); }
 function unlocksBetween(a, b) { for (let l = a + 1; l <= b; l++) if (unlocksAt(l).length) return true; return false; }
 setTimeout(() => { try { if (SV.garSeenL === undefined) { SV.garSeenL = lvlInfo().L; persist(); } lockerDot(); } catch (e) {} }, 300);
@@ -12526,8 +12587,6 @@ html body .hx-me #bAcct{max-width:calc(var(--u)*118)}
 html body .hx-me #acctLbl{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>`);
 // ---- v184 guest leaderboard: you don't need an account to be on the board. A player who isn't signed in gets a quiet Supabase anonymous sign-in (kept in 'hh-guest', separate from the real account in 'hh-acct') used only to write their own leaderboard row. Signing in later retires the guest row
-let lbGuest = null; try { lbGuest = JSON.parse(localStorage.getItem('hh-guest') || 'null'); } catch (e) { lbGuest = null; }
-let lbGuestFail = 0, lbGuestTimer = null;
 function lbGuestSave() { try { lbGuest ? localStorage.setItem('hh-guest', JSON.stringify(lbGuest)) : localStorage.removeItem('hh-guest'); } catch (e) {} }
 function lbMe() { return (acct && acct.id) || (lbGuest && lbGuest.id) || null; }
 async function lbGuestAuth() {   // a fresh guest token, or null (offline, or anonymous sign-ins switched off in Supabase)
@@ -12551,28 +12610,6 @@ async function lbGuestAuth() {   // a fresh guest token, or null (offline, or an
     return lbGuest;
   } catch (e) { return null; }
 }
-const lbPushAcct = lbPush;
-lbPush = async function () {
-  if (acct && acct.id) {
-    if (lbGuest && lbGuest.id) {   // signed in now: take the guest row off the board and forget the guest
-      const g = await lbGuestAuth();
-      if (g) try { await fetch(SB_URL + '/rest/v1/leaderboard?user_id=eq.' + encodeURIComponent(g.id), { method: 'DELETE', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + g.access_token } }); } catch (e) {}
-      lbGuest = null; lbGuestSave();
-    }
-    return lbPushAcct();
-  }
-  if (!(SV.xp > 0)) return;   // only players who have actually played go on the board
-  const g = await lbGuestAuth(); if (!g || acct) return;
-  const row = { user_id: g.id, username: String(SV.username || SV.pname || 'Player').replace(/[<>]/g, '').trim().slice(0, 20) || 'Player', level: lvlInfo().L, xp: Math.max(0, Math.floor(SV.xp || 0)), wins: car('wins'), cups: car('cups'), greens: car('greens'), dunks: car('dunks') };
-  const key = JSON.stringify(row); if (key === lbLastPush) return;
-  try {
-    const r = await fetch(SB_URL + '/rest/v1/leaderboard?on_conflict=user_id', { method: 'POST', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + g.access_token, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ ...row, updated_at: new Date().toISOString() }) });
-    if (r.ok) lbLastPush = key;
-  } catch (e) {}
-};
-// guests: every local save also updates their board row (batched, a few seconds later). Signed-in players already push through acctPush
-{ const _p = persist; persist = function () { _p(); if (!(acct && acct.id)) { clearTimeout(lbGuestTimer); lbGuestTimer = setTimeout(() => lbPush(), 5000); } }; }
-setTimeout(() => { try { lbPush(); } catch (e) {} }, 3000);
 // ---- v184b guest usernames: a guest with no username is asked to pick one when they open the game, so they show by name (not Guest or Player) on the leaderboard and in Who's online
 onlineName = function () {
   const n = acct && acct.id ? (SV.username || acct.user || 'Player') : (SV.username || '');
@@ -12580,19 +12617,20 @@ onlineName = function () {
 };
 function guestNameSave() {
   const inp = $('gnIn'), msg = $('gnMsg'), v = String((inp || {}).value || '').trim();
-  if (!/^[A-Za-z0-9_]{3,16}$/.test(v)) { if (msg) msg.textContent = 'Usernames are 3 to 16 letters, numbers or underscores.'; if (inp) inp.focus(); return; }
-  SV.username = v; persist(); closePanel(true); lbLastPush = ''; lbPush();
+  if (!realName(v)) { if (msg) msg.textContent = /^(player|guest)$/i.test(v) ? 'Pick your own name, not ' + v + '.' : 'Usernames are 3 to 16 letters, numbers or underscores.'; if (inp) inp.focus(); return; }
+  SV.username = v; persist(); closePanel(true); cloud.push(true);
+  if (acct && acct.id) { acct.user = v; acctSave(); sb('/auth/v1/user', { method: 'PUT', body: JSON.stringify({ data: { username: v } }) }).catch(() => {}); }
   toast('Username saved', `You're ${v} on the Leaderboard and in Who's online.`);
 }
 function guestNameAsk() {
-  openPanel('Pick a username', `<p style="margin:0 0 12px;text-align:center">You're playing as a guest. Pick a username so other players see you on the Leaderboard and in Who's online.</p>
-    <input class="namein" id="gnIn" maxlength="16" autocomplete="nickname" placeholder="Your username" style="width:100%;box-sizing:border-box" value="${/^[A-Za-z0-9_]{3,16}$/.test(SV.pname || '') ? SV.pname : ''}">
-    <p id="gnMsg" class="lbmsg" style="padding:8px 0 0;min-height:1em" aria-live="polite"></p><p class="lbfoot">Want to keep it on every device? Sign in from Settings.</p>`,
+  openPanel('Pick a username', `<p style="margin:0 0 12px;text-align:center">${acct && acct.id ? 'Your account needs a username.' : "You're playing as a guest."} Pick a username to show up on the Leaderboard and in Who's online.</p>
+    <input class="namein" id="gnIn" maxlength="16" autocomplete="nickname" placeholder="Your username" style="width:100%;box-sizing:border-box" value="${realName(SV.pname) ? SV.pname : ''}">
+    <p id="gnMsg" class="lbmsg" style="padding:8px 0 0;min-height:1em" aria-live="polite"></p>${acct && acct.id ? '' : '<p class="lbfoot">Want to keep it on every device? Sign in from Settings.</p>'}`,
     [['Save', guestNameSave, 'red'], ['Later', () => closePanel(true)]]);
   const inp = $('gnIn'); if (inp) { inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') guestNameSave(); }); setTimeout(() => inp.focus({ preventScroll: true }), 50); }
 }
 { let tries = 0; const t = setInterval(() => {   // once per visit, when the home screen is up and nothing else (What's new, tour, a panel) is open
-  if (++tries > 120 || (acct && acct.id) || SV.username) { clearInterval(t); return; }
+  if (++tries > 120 || realName(SV.username)) { clearInterval(t); return; }
   if (!SV.onboarded) return;
   const menu = $('menu'), P = $('panel'); if (!menu || menu.hidden || !$('hx') || !P || !P.hidden) return;
   if ([...document.querySelectorAll('[aria-modal="true"]')].some(el => el.offsetParent && !el.closest('#panel'))) return;
@@ -12736,8 +12774,9 @@ html body .hx-lbc{flex:1 1 0;min-height:0;overflow:hidden}
 .hx-cfoot b{color:#bdb0cf}
 .hx-cfoot .hx-link{font-size:calc(var(--u)*10.5)}
 </style>`);
-const GAME_VERSION = 191;
+const GAME_VERSION = 192;
 const UPDATES = [
+  [192, 'Saves on the server', ['Your level, coins, stats, trophies and gear now save on the Hoop Havoc server instead of in your browser, whether you\'re signed in or playing as a guest. Your progress from before comes across automatically the first time you open this version.', 'The server checks every save, so the Leaderboard only shows progress that was really earned.', 'To be on the Leaderboard you need a username of your own (not Player). Pick one when the game asks, or from the Leaderboard.', 'Progress made while you\'re offline won\'t save. Sound, difficulty and other settings still stay on this device.']],
   [191, 'Update alerts', ['When a new version of Hoop Havoc comes out while you have the game open, a popup asks you to update. Tap Update now to reload into the new version, or Later to keep playing.', 'It never interrupts a match or an online game: it waits until you\'re back on the home screen.']],
   [190, 'Lobby chat', ['New Chat tab on the home screen, next to the Leaderboard: talk live with everyone who has Hoop Havoc open. When you open the game you see the last few messages from people already online.', 'Messages are up to 120 characters, with a short cooldown between them. Swear words are starred out and links are removed.', 'Tap a name in chat to mute that player. Unmute everyone from the line under the chat box.']],
   [189, 'Trails fixed', ['Ball trails show up properly on bright courts like Candy Land, Snow Day, Beach Court and Cloud Kingdom, instead of washing out to white', 'A trail no longer streaks back across the court from where the ball was caught: every throw starts its own trail']],
@@ -12956,7 +12995,7 @@ const UPDATES = [
   [47, 'Polish Drop', ['Custom title cards for every court, better blocks, behind-the-back passes, real power-up icons and ice blocks.']],
   [46, 'New Look', ['A full UI revamp, court celebrations, and baskets that always count.']],
 ];
-const UPD_DATES = {191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
+const UPD_DATES = {192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
 const updDate = v => { if (UPD_DATES[v]) return UPD_DATES[v]; if (v < 63) return ''; for (let x = v + 1; x <= GAME_VERSION; x++) if (UPD_DATES[x]) return UPD_DATES[x]; return ''; };
 const updFmt = iso => { if (!iso) return 'Before Nov 18, 2026'; const dt = new Date(iso + 'T12:00:00'), same = dt.toDateString() === new Date().toDateString(); return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + (same ? ' · Today' : ''); };
 function updCard([v, t, items], latest) {
