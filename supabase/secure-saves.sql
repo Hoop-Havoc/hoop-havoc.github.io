@@ -1,5 +1,5 @@
 -- Hoop Havoc v192: saves live on the server, and the server checks them.
--- Paste into Supabase → SQL Editor → New query → Run (once). Safe to run again.
+-- Open https://supabase.com/dashboard/project/sylhrqjtktxifjkptvdm/sql/new (the game's project), paste, Run. Safe to run again.
 --
 -- Players can no longer write the saves or leaderboard tables directly. The game calls
 --   hh_load()                 your save
@@ -233,6 +233,11 @@ begin
   perform public.hh_board(uid, d);
   return d;
 end $$;
+
+-- existing cloud saves were never checked: nothing past level 100 (160,950 XP), then rebuild the whole board from the saves
+update public.saves set data = data || jsonb_build_object('xp', 160950) where public.hh_n(data, 'xp') > 160950;
+delete from public.leaderboard;
+do $$ declare r record; begin for r in select user_id, data from public.saves loop perform public.hh_board(r.user_id, r.data); end loop; end $$;
 
 -- only the four game calls are open to players
 revoke execute on function public.hh_n(jsonb, text), public.hh_obj(jsonb, text), public.hh_level(numeric), public.hh_board(uuid, jsonb),
