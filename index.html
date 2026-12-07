@@ -944,7 +944,55 @@ const SV = (() => { let dev = null; try { dev = JSON.parse(localStorage.getItem(
   return Object.assign(SV_NEW(), mine); })();
 function devSave() { try { const d = {}; for (const k of DEVICE_KEYS) if (k in SV) d[k] = SV[k]; localStorage.setItem('hh-dev', JSON.stringify(d)); } catch (e) {} }
 var cloud = null;   // set up with the account code below
-const realName = n => /^[A-Za-z0-9_]{3,16}$/.test(String(n || '')) && !/^(player|guest)$/i.test(String(n));   // v192: what it takes to be on the leaderboard
+// ---- v198 username filter: curses, slurs, sexual words and staff names, also as leetspeak, with symbols or spaces between letters, repeated letters or common misspellings.
+// The server has the same lists (supabase/username-moderation.sql, hh_name_bad): keep the two the same.
+const NAME_LEET = { '0': 'o', '1': 'i', '2': 'z', '3': 'e', '4': 'a', '5': 's', '6': 'g', '7': 't', '8': 'b', '9': 'g', '@': 'a', '$': 's', '!': 'i', '|': 'i', '+': 't', '€': 'e', '£': 'l' };
+const NAME_LOOK = { 'ı': 'i', 'і': 'i', 'а': 'a', 'е': 'e', 'о': 'o', 'р': 'p', 'с': 'c', 'у': 'y', 'х': 'x', 'к': 'k', 'м': 'm', 'т': 't', 'н': 'h', 'в': 'b' };   // look-alike letters
+// innocent words that contain a blocked root: taken out before matching
+const NAME_SAFE = ['peacock', 'hancock', 'babcock', 'woodcock', 'shuttlecock', 'cockpit', 'cocktail', 'cockatoo', 'cockatiel', 'cockroach', 'cockney', 'cocky', 'nigeria', 'hitchcock', 'dickens', 'dickinson', 'dickson', 'grape', 'drape', 'scrape', 'therap', 'parapet', 'trapeze', 'rapeseed', 'raccoon', 'racoon', 'cocoon', 'tycoon', 'scrap', 'swank', 'basemen', 'casemen', 'pakistan', 'sexton', 'shitake', 'shiitake', 'scunthorpe', 'cumber', 'cumul', 'circum', 'document', 'snigger', 'class', 'glass', 'grass', 'brass', 'bass', 'pass', 'mass', 'lass', 'sass', 'assassin', 'assist', 'assum', 'assault', 'asset', 'assemb', 'assign', 'assert', 'assess', 'associat', 'assort', 'assur', 'cassie', 'cassid', 'embarrass', 'harass', 'compass', 'jackassin'];
+// blocked anywhere in the name (after leetspeak, spacing and repeated letters are folded)
+const NAME_ROOTS = ['fuck', 'fuk', 'fuq', 'fck', 'fcuk', 'fvck', 'fxck', 'fuxk', 'fukk', 'fking', 'fkin', 'motherf', 'shit', 'shyt', 'bitch', 'biatch', 'biotch', 'btch', 'cunt', 'kunt', 'nigg', 'nigga', 'niglet', 'reggin', 'faggot', 'fagg', 'fagot', 'whore', 'slut', 'skank', 'twat', 'wank', 'retard', 'rtard', 'retrd', 'dildo', 'porn', 'pussy', 'pusy', 'penis', 'vagina', 'vagene', 'boob', 'titty', 'titties', 'tits', 'cumshot', 'cumslut', 'jizz', 'semen', 'horny', 'milf', 'hentai', 'nude', 'naked', 'sexy', 'xxx', 'orgasm', 'blowjob', 'handjob', 'rimjob', 'bdsm', 'rape', 'rapist', 'molest', 'pedo', 'incest', 'nazi', 'hitler', 'heilhit', 'siegheil', 'swastika', 'kkk', 'chink', 'gook', 'kike', 'wetback', 'beaner', 'coon', 'raghead', 'towelhead', 'tranny', 'dyke', 'paki', 'lesbo', 'mongoloid', 'negroid', 'damn', 'goddam', 'piss', 'crap', 'bastard', 'bollock', 'asshole', 'ashole', 'azzhole', 'asshat', 'asswipe', 'arsehole', 'dick', 'dck', 'cock', 'kock', 'boner', 'erection', 'testicle', 'scrotum', 'killyourself', 'hoophavoc', 'moderator'];
+// blocked when they are the whole name
+const NAME_WHOLE = ['ass', 'asses', 'arse', 'sht', 'cnt', 'fgt', 'fag', 'fags', 'cum', 'cums', 'sex', 'kys', 'kms', 'stfu', 'wtf', 'gtfo', 'fu', 'fk', 'dik', 'diks', 'homo', 'homos', 'spic', 'spics', 'hoe', 'hoes', 'thot', 'nig', 'nigs', 'negro', 'anal', 'anus', 'admin', 'mod', 'mods', 'staff', 'owner', 'dev', 'official'];
+const NAME_RX = [
+  /n[iy]+g(a|ah|uh|er|r|az|uz|ez|ers)/,      // niga, niger, nigr, nigaz
+  /n[aeiyl]*g[aeiouy]*g[aeiouy]*(a|er|r|uh|ah|az|as|uz)/,   // ngiga, nigga, neega, niqqa
+  /n(ee|ii|ea)+g+(a|ah|uh|er|r|az)/,          // neega
+  /n[iy]+(kk|bb|qq|cc)(a|er|uh|r|as)/,       // nikka, nibba
+  /^(ass|arse)(es|hat|face|clown|kiss|lick|munch|wipe)/,
+  /(dumb|jack|bad|smart|fat|lard|kiss|kick|my|your|big|wise|half|lazy|hard)(ass|arse)/,
+  /^cum(s|shot|slut|dump|bucket|lord)/, /^sex(y|ual|toy|slave|god)?/, /^spick?s?$/, /^homos?(exual)?$/, /^admin|admin$/, /^(the)?(real)?(admin|owner|staff|moderator|developer)/,
+];
+function nameFolds(n) {
+  const base = String(n || '').toLowerCase().replace(/[\u0131\u0456\u0430-\u044f\u0451]/g, c => NAME_LOOK[c] || c).normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
+  const out = [];
+  for (const one of ['i', 'l']) {   // a 1 or | can stand for i or l
+    const r0 = base.replace(/[0-9@$!|+€£]/g, c => (c === '1' || c === '|') ? one : NAME_LEET[c] || c).replace(/[^a-z]/g, '');
+    for (let r of [r0, r0.replace(/ph/g, 'f')]) {
+      out.push('=' + r);   // as typed, for the patterns
+      for (const s of NAME_SAFE) r = r.split(s).join('_');
+      out.push(r, r.replace(/(.)\1+/g, '$1'), r.replace(/ck|c|q/g, 'k'));
+    }
+  }
+  return [...new Set(out)];
+}
+function nameBad(n) {
+  const raw = String(n || '');
+  if (/1488/.test(raw) || /^(hh|heil|sieg)[a-z_]*88$/i.test(raw)) return true;
+  for (const f of nameFolds(raw)) {
+    if (f[0] === '=') { if (NAME_RX.some(x => x.test(f.slice(1)))) return true; continue; }
+    const w = f.replace(/_/g, '');
+    if (!w) continue;
+    if (NAME_WHOLE.includes(w)) return true;
+    for (const piece of [f.replace(/_/g, ''), ...f.split('_')]) {
+      if (!piece) continue;
+      if (NAME_ROOTS.some(x => piece.includes(x))) return true;
+      if (NAME_RX.some(x => x.test(piece))) return true;
+    }
+  }
+  return false;
+}
+const realName = n => /^[A-Za-z0-9_]{3,16}$/.test(String(n || '')) && !/^(player|guest)$/i.test(String(n)) && !nameBad(n);   // v192: what it takes to be on the leaderboard (v198: and nothing offensive)
 function persist() { devSave(); if (cloud) cloud.push(); }
 if (!SV.lvReset1) { SV.xp = 0; SV.lvReset1 = true; persist(); }
 if (!SV.cosReset1) { delete SV.style; delete SV.outfit; delete SV.kits; SV.cosReset1 = true; persist(); }
@@ -9936,9 +9984,9 @@ function openP2SetupOld() {
     <div><h3 class="h3" style="color:${TEAM_COLORS[myColorIdx()][0]}">Player 1 (left)</h3><label>Team name</label><input id="p1n" maxlength="14" value="${niceName(T.name || 'Hot Dogs').replace(/"/g, '')}"><label>Jersey colour</label><select id="p1c">${cols(myColorIdx())}</select><label>Jersey design</label><select id="p1p">${pats(st.pattern)}</select><label>Sneakers</label><select id="p1s">${shoes(st.shoes)}</select><label>Ball trail</label><select id="p1t">${trails(st.trail)}</select></div>
     <div><h3 class="h3" style="color:var(--blue,#3f8cff)">Player 2 (right)</h3><label>Team name</label><input id="p2n" maxlength="14" value="${(p2.name || 'Ice Pops').replace(/"/g, '')}"><label>Jersey colour</label><select id="p2c">${cols(p2.c ?? (() => { const L2 = lvlInfo().L, a = TEAM_COLORS[myColorIdx()][0], j = TEAM_COLORS.findIndex(c => (c[2] || 0) <= L2 && farApart(a, c[0])); return j < 0 ? 1 : j; })())}</select><label>Jersey design</label><select id="p2p">${pats(s2.pattern)}</select><label>Sneakers</label><select id="p2s">${shoes(s2.shoes)}</select><label>Ball trail</label><select id="p2t">${trails(s2.trail)}</select></div></div>`,
     [['Play', () => { const v = id => ($(id) || {}).value || '';
-      SV.team = { ...(SV.team || {}), name: v('#p1n'.slice(1)) ? v('p1n').trim() || 'Hot Dogs' : 'Hot Dogs', c: +v('p1c') || 0 }; SV.useMine = true;
+      SV.team = { ...(SV.team || {}), name: v('#p1n'.slice(1)) ? (nameBad(v('p1n')) ? '' : v('p1n').trim()) || 'Hot Dogs' : 'Hot Dogs', c: +v('p1c') || 0 }; SV.useMine = true;
       SV.style = { ...(SV.style || {}), pattern: v('p1p'), shoes: v('p1s'), trail: v('p1t') };
-      SV.p2 = { on: true, name: v('p2n').trim() || 'Ice Pops', c: +v('p2c') || 0, style: { pattern: v('p2p'), shoes: v('p2s'), trail: v('p2t') } }; persist(); applyTeam(); closePanel(true); startGame(2); }, 'red'],
+      SV.p2 = { on: true, name: (nameBad(v('p2n')) ? '' : v('p2n').trim()) || 'Ice Pops', c: +v('p2c') || 0, style: { pattern: v('p2p'), shoes: v('p2s'), trail: v('p2t') } }; persist(); applyTeam(); closePanel(true); startGame(2); }, 'red'],
      ['Skip', () => { SV.p2 = { ...(SV.p2 || {}), on: false }; persist(); closePanel(true); startGame(2); }], ['Back', closePanel]]);
 }
 $('bPr').addEventListener('click', () => startGame(3));
@@ -9993,7 +10041,7 @@ async function acctFresh() {
   try { const j = await sb('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: JSON.stringify({ refresh_token: acct.refresh_token }) }, false); acctFromToken(j); return true; }
   catch (e) { if (e.status === 400 || e.status === 401) { acct = null; acctSave(); acctUI(); } return false; }
 }
-async function acctUser() { const u = await sb('/auth/v1/user'); acct.id = u.id; acct.email = u.email || acct.email; try { acct.pw = (u.identities || []).some(x => x.provider === 'email') || (u.app_metadata && (u.app_metadata.providers || []).includes('email')); const un = u.user_metadata && u.user_metadata.username; if (un) { acct.user = un; if (!SV.username) SV.username = un; } } catch (e) {} acct.name = (u.user_metadata && (u.user_metadata.full_name || u.user_metadata.name)) || acct.name; acctSave(); }
+async function acctUser() { const u = await sb('/auth/v1/user'); acct.id = u.id; acct.email = u.email || acct.email; try { acct.pw = (u.identities || []).some(x => x.provider === 'email') || (u.app_metadata && (u.app_metadata.providers || []).includes('email')); const un = u.user_metadata && u.user_metadata.username; if (un && !nameBad(un)) { acct.user = un; if (!SV.username) SV.username = un; } } catch (e) {} acct.name = (u.user_metadata && (u.user_metadata.full_name || u.user_metadata.name)) || acct.name; acctSave(); }
 // ---- v192 cloud saves: the server holds your progress and checks every save (supabase/secure-saves.sql).
 // Signed in, your account owns the save. Not signed in, a quiet guest sign-in owns it (see lbGuestAuth below).
 // Nothing is written up until the server's copy has loaded, so a blank or offline save can never replace it.
@@ -10015,6 +10063,8 @@ cloud = {
   apply(d) {   // swap the whole save for the server's copy, keeping this device's settings
     const keep = {}; for (const k of DEVICE_KEYS) if (k in SV) keep[k] = SV[k];
     Object.keys(SV).forEach(k => delete SV[k]); Object.assign(SV, SV_NEW(), d && typeof d === 'object' ? d : {}, keep);
+    if (acct && acct.user && nameBad(acct.user)) { acct.user = ''; acctSave(); }
+    if (SV.username && nameBad(SV.username)) SV.username = '';   // v198: a name that isn't allowed is dropped, and the game asks for a new one
     if (!SV.username && acct && acct.user) SV.username = acct.user;
     this.sent = JSON.stringify(SV); devSave(); this.devName();
     try { syncLevel(); syncSettingsUI(); syncCoins(); lockerDot(); } catch (e) {}
@@ -10128,7 +10178,7 @@ async function lbLoad() {
     let rows = await sb(`/rest/v1/leaderboard?select=user_id,username,level,xp,wins,cups,greens,dunks&order=${tab}.desc,updated_at.asc&limit=60`, {}, false);
     if (lbTab !== tab) return;
     if (!rows || !rows.length) { box.innerHTML = '<p class="lbmsg">No one on the board yet. Play a game to be first!</p>'; return; }
-    const me = lbMe(); rows = lbUniq(rows, me).slice(0, 50);
+    const me = lbMe(); rows = lbUniq(rows.filter(r => !nameBad(r.username)), me).slice(0, 50);
     box.innerHTML = `<ol class="lbrows">${rows.map((r, i) => `<li class="lbr${i < 3 ? ' top t' + (i + 1) : ''}${r.user_id === me ? ' me' : ''}"><span class="lbn">${i + 1}</span><b data-keep>${cupEsc(r.username || 'Player')}</b>${tab !== 'xp' ? `<small>Lv ${r.level}</small>` : ''}<span class="lbv">${col[2](r)}</span></li>`).join('')}</ol>${me && !rows.some(r => r.user_id === me) ? '<p class="lbmsg">You\'re not in the top 50 yet. Keep playing!</p>' : ''}`;
   } catch (e) { box.innerHTML = `<p class="lbmsg">${e && (e.status === 404 || /schema cache|does not exist/i.test(e.message)) ? 'The leaderboard is being set up. Check back soon!' : 'Couldn\'t load the leaderboard. Check your connection and try again.'}</p>`; }
 }
@@ -10168,8 +10218,10 @@ function acctGoogle() {
 }
 async function acctSaveUser() {
   const v = String(($('acUser') || {}).value || '').trim();
-  if (!realName(v)) { acctState = /^(player|guest)$/i.test(v) ? 'Pick your own name, not ' + v + '.' : 'Usernames are 3 to 16 letters, numbers or underscores.'; acctUI(); return; }
+  if (!realName(v)) { acctState = nameMsg(v); acctUI(); return; }
   if (v.toLowerCase() !== String(SV.username || '').toLowerCase() && await nameTaken(v)) { acctState = `${v} is taken. Pick another username.`; acctUI(); return; }   // v197
+  acctState = 'Checking that username…'; acctUI();
+  const ai = await nameAI(v); if (!ai.ok) { acctState = ai.why; acctUI(); return; }
   SV.username = v; persist(); acct.user = v; acctSave();
   try { await sb('/auth/v1/user', { method: 'PUT', body: JSON.stringify({ data: { username: v } }) }); acctState = `Username saved: ${v}.`; } catch (e) { acctState = `Saved on this device. Couldn't reach your account (${String(e.message || '').slice(0, 80)}).`; }
   acctUI();
@@ -10530,7 +10582,7 @@ function homeX() {   // the home screen, rebuilt: a top bar, a big Play now tile
     $('hxTour').textContent = brkLive() ? `Up next: the ${BRK_RND[SV.brk.round].toLowerCase()}` : 'Eight teams · three rounds'; };
   sync(); setInterval(() => { if (!menu.hidden) sync(); }, 1000);
   const lb = async () => { const box = $('hxLb'); if (!box) return;
-    try { const me = lbMe(), rows = lbUniq(await sb('/rest/v1/leaderboard?select=user_id,username,level&order=xp.desc,updated_at.asc&limit=8', {}, false), me).slice(0, 3);
+    try { const me = lbMe(), rows = lbUniq((await sb('/rest/v1/leaderboard?select=user_id,username,level&order=xp.desc,updated_at.asc&limit=8', {}, false) || []).filter(r => !nameBad(r.username)), me).slice(0, 3);
       box.innerHTML = rows && rows.length ? rows.map((r, i) => `<li class="t${i + 1}${r.user_id === me ? ' me' : ''}"><span>${i + 1}</span><b data-keep>${cupEsc(r.username || 'Player')}</b><em>Lv ${r.level}</em></li>`).join('') : '<li class="hx-lbm">No one yet. Play a game to be first!</li>';
     } catch (e) { box.innerHTML = '<li class="hx-lbm">Leaderboard is offline right now.</li>'; } };
   lb(); setInterval(() => { if (!menu.hidden) lb(); }, 60000);
@@ -10848,14 +10900,14 @@ const netErr = e => e && (e.type === 'network' || e.type === 'server-error' || e
 function netMe() { const c = TEAM_COLORS[myColorIdx()], st0 = SV.style || {}, plain = SV.outfit === 'plain'; return { st: { pattern: plain ? 'solid' : st0.pattern || 'solid', shoes: plain ? 'classic' : st0.shoes || 'classic', band: plain ? 0 : +st0.band || 0, trail: st0.trail || 'none', scorefx: st0.scorefx || 'none' }, tnSet: !!(SV.team && SV.team.name), ult: (SV.style || {}).ult || 'green', name: ((SV.team || {}).name || 'HOT DOGS').toUpperCase().slice(0, 14), color: c[0], dark: c[1], pn: (SV.pname || '').slice(0, 12), un: String(SV.username || '').replace(/[^A-Za-z0-9_]/g, '').slice(0, 16) }; }
 function netSetTeam(i, me) {
   if (!me || !teams[i]) return; const t = teams[i], o = teams[1 - i];
-  const pn0 = String(me.pn || '').replace(/[^A-Z .'-]/gi, '').toUpperCase().slice(0, 12), tn0 = String(me.name || t.name).replace(/[^A-Z .'-]/gi, '').toUpperCase().slice(0, 14) || t.name;
+  let tn0 = String(me.name || t.name).replace(/[^A-Z .'-]/gi, '').toUpperCase().slice(0, 14) || t.name; if (nameBad(tn0)) tn0 = i ? 'ICE POPS' : 'HOT DOGS';   // v198: no offensive names from the other player either
   t.name = tn0; if (i === 1 && o && o.name === t.name) { const alt = (typeof TEAM_NAMES !== 'undefined' ? TEAM_NAMES : ['FIRE ANTS', 'SKY SHARKS', 'NIGHT OWLS']).map(n => String(n).toUpperCase()).find(n => n !== o.name); if (alt) t.name = alt; }   // same name as the host: the guest takes another
   let col = /^#[0-9a-f]{6}$/i.test(me.color) ? me.color : t.color, dk = /^#[0-9a-f]{6}$/i.test(me.dark) ? me.dark : t.dark;
   if (i === 1 && o && !farApart(o.color, col)) { const alt = TEAM_COLORS.find(c => farApart(o.color, c[0])) || TEAM_COLORS[0]; col = alt[0]; dk = alt[1]; }   // a clash: the guest swaps to an away kit
-  t.color = col; t.dark = dk; t.user = String(me.un || '').replace(/[^A-Za-z0-9_]/g, '').slice(0, 16);
+  t.color = col; t.dark = dk; t.user = String(me.un || '').replace(/[^A-Za-z0-9_]/g, '').slice(0, 16); if (nameBad(t.user)) t.user = '';
   if (i === 1 && t.user && net && net.host) toast('Connected', `You're playing ${t.user}.`);
   if (ULTS.some(u => u[0] === me.ult)) t.ultId = me.ult;
-  const pn = String(me.pn || '').replace(/[^A-Z .'-]/gi, '').slice(0, 12); t.pnRaw = pn; rawName(pn); rawName(t.user);
+  let pn = String(me.pn || '').replace(/[^A-Z .'-]/gi, '').slice(0, 12); if (nameBad(pn)) pn = ''; t.pnRaw = pn; rawName(pn); rawName(t.user);
   if (pn) { (t.roster || []).forEach(r => r.pname = pn); players.filter(q => q.team === i).forEach(q => q.pname = pn); }   // both of your players wear your username
   if (typeof refreshKeep === 'function') refreshKeep();
 }
@@ -11791,9 +11843,9 @@ function garage(room) {
   const hop = () => { side.classList.remove('eq'); void side.offsetWidth; side.classList.add('eq'); };
   const refresh = (all) => { side.innerHTML = garSide(); kits.innerHTML = garKits(); if (all) { pane.innerHTML = garPane(); pane.querySelectorAll('canvas[data-pv]').forEach(c2 => meterPreview(c2.dataset.pv, c2)); wireInputs(); } else pane.querySelectorAll('.gt').forEach(b => { const it = garItems(b.dataset.g).find(x => String(x[0]) === b.dataset.v); if (it) b.setAttribute('aria-pressed', String(!!it[4])); }); };
   const wireInputs = () => {
-    const ni = $('gNameIn'); if (ni) { ni.addEventListener('keydown', e => e.stopPropagation()); ni.addEventListener('change', () => { const v = ni.value.replace(/[^A-Za-z ]/g, '').trim().slice(0, 14); if (v) { SV.team.name = v.toUpperCase(); SV.useMine = true; persist(); applyTeam(); refresh(true); } }); }
+    const ni = $('gNameIn'); if (ni) { ni.addEventListener('keydown', e => e.stopPropagation()); ni.addEventListener('change', () => { const v = ni.value.replace(/[^A-Za-z ]/g, '').trim().slice(0, 14); if (nameBad(v)) { ni.value = niceName(SV.team.name || ''); toast('Pick another name', "That team name isn't allowed."); return; } if (v) { SV.team.name = v.toUpperCase(); SV.useMine = true; persist(); applyTeam(); refresh(true); } }); }
     const pi2 = $('gPname2In'); if (pi2) { pi2.addEventListener('keydown', e => e.stopPropagation()); pi2.addEventListener('change', () => { const v = pi2.value.replace(/[^A-Za-z .'-]/g, '').trim().slice(0, 12); SV.pname2 = v; rawName(v); persist(); refresh(); toast(v ? 'Name saved' : 'Name cleared', v ? `Player 2 is now ${niceName(v)}.` : 'Player 2 gets a random name again.'); }); }
-    const pi = $('gPnameIn'); if (pi) { pi.addEventListener('keydown', e => e.stopPropagation()); pi.addEventListener('change', () => { const v = pi.value.replace(/[^A-Za-z .'-]/g, '').trim().slice(0, 12); SV.pname = v; rawName(v); persist(); refresh(); toast(v ? 'Name saved' : 'Name cleared', v ? `Player 1 is now ${niceName(SV.pname)}.` : 'Player 1 gets a random name again.'); }); }
+    const pi = $('gPnameIn'); if (pi) { pi.addEventListener('keydown', e => e.stopPropagation()); pi.addEventListener('change', () => { const v = pi.value.replace(/[^A-Za-z .'-]/g, '').trim().slice(0, 12); if (nameBad(v)) { pi.value = SV.pname ? niceName(SV.pname) : ''; toast('Pick another name', "That name isn't allowed."); return; } SV.pname = v; rawName(v); persist(); refresh(); toast(v ? 'Name saved' : 'Name cleared', v ? `Player 1 is now ${niceName(SV.pname)}.` : 'Player 1 gets a random name again.'); }); }
   };
   wireInputs();
   G.addEventListener('click', e => {
@@ -11894,8 +11946,8 @@ function openLocker0(tab) {
   P.querySelectorAll('[data-tr]').forEach(b => b.onclick = () => { SV.style = { ...(SV.style || {}), trail: b.dataset.tr }; persist(); openLocker('style'); });
   P.querySelectorAll('[data-hb]').forEach(b => b.onclick = () => { SV.style = { ...(SV.style || {}), band: +b.dataset.hb }; persist(); openLocker('style'); });
   const inp = $('nameIn');
-  { const pi = $('pnameIn'); if (pi) { pi.addEventListener('keydown', e => e.stopPropagation()); pi.addEventListener('change', () => { const v = pi.value.replace(/[^A-Za-z .'-]/g, '').trim().slice(0, 12); SV.pname = v; rawName(v); persist(); toast(v ? 'Name saved' : 'Name cleared', v ? `Your player is now ${niceName(SV.pname)}.` : 'Your player gets a random name again.'); }); } }
-  if (inp) { inp.addEventListener('keydown', e => e.stopPropagation()); inp.addEventListener('change', () => { const v = inp.value.replace(/[^A-Za-z ]/g, '').trim().slice(0, 14); if (v) { SV.team.name = v.toUpperCase(); persist(); applyTeam(); openLocker(); } }); }
+  { const pi = $('pnameIn'); if (pi) { pi.addEventListener('keydown', e => e.stopPropagation()); pi.addEventListener('change', () => { const v = pi.value.replace(/[^A-Za-z .'-]/g, '').trim().slice(0, 12); if (nameBad(v)) { pi.value = SV.pname ? niceName(SV.pname) : ''; toast('Pick another name', "That name isn't allowed."); return; } SV.pname = v; rawName(v); persist(); toast(v ? 'Name saved' : 'Name cleared', v ? `Your player is now ${niceName(SV.pname)}.` : 'Your player gets a random name again.'); }); } }
+  if (inp) { inp.addEventListener('keydown', e => e.stopPropagation()); inp.addEventListener('change', () => { const v = inp.value.replace(/[^A-Za-z ]/g, '').trim().slice(0, 14); if (nameBad(v)) { inp.value = niceName(SV.team.name || ''); toast('Pick another name', "That team name isn't allowed."); return; } if (v) { SV.team.name = v.toUpperCase(); persist(); applyTeam(); openLocker(); } }); }
 }
 $('bModes').addEventListener('click', openModes);
 $('bCourt').addEventListener('click', openCourts);
@@ -12545,7 +12597,7 @@ function onlineNow() {
   const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const list = () => { const pop = $('hxWho'); if (!pop) return;
     const now = live(), named = [], mine = now[me] && now[me].length; let guests = 0;
-    for (const [k, metas] of Object.entries(now)) { const n = metas.map(x => String((x && x.name) || '').replace(/[<>]/g, '').trim().slice(0, 20)).find(Boolean); if (k === me) continue; if (n) { if (!named.some(m => m.toLowerCase() === n.toLowerCase())) named.push(n); } else guests++; }   // v197: one row per name; guests without a username aren't listed (they still count)
+    for (const [k, metas] of Object.entries(now)) { const n = metas.map(x => String((x && x.name) || '').replace(/[<>]/g, '').trim().slice(0, 20)).find(x => x && !nameBad(x)); if (k === me) continue; if (n) { if (!named.some(m => m.toLowerCase() === n.toLowerCase())) named.push(n); } else guests++; }   // v197: one row per name; guests without a username aren't listed (they still count)
     named.sort((x, y) => x.localeCompare(y, undefined, { sensitivity: 'base' }));
     const myName = mine ? (onlineName() || 'Guest') : '';
     const rows = [];
@@ -12659,9 +12711,13 @@ onlineName = function () {
   const n = acct && acct.id ? (SV.username || acct.user || 'Player') : (SV.username || '');
   return String(n).replace(/[<>]/g, '').trim().slice(0, 20) || (acct && acct.id ? 'Player' : '');
 };
-function guestNameSave() {
+async function guestNameSave() {
   const inp = $('gnIn'), msg = $('gnMsg'), v = String((inp || {}).value || '').trim();
-  if (!realName(v)) { if (msg) msg.textContent = /^(player|guest)$/i.test(v) ? 'Pick your own name, not ' + v + '.' : 'Usernames are 3 to 16 letters, numbers or underscores.'; if (inp) inp.focus(); return; }
+  if (!realName(v)) { if (msg) msg.textContent = nameMsg(v); if (inp) inp.focus(); return; }
+  if (guestNameSave.busy) return; guestNameSave.busy = true; if (msg) msg.textContent = 'Checking that username…';
+  const ai = await nameAI(v); guestNameSave.busy = false;
+  if (!ai.ok) { if (msg) msg.textContent = ai.why; if (inp) inp.focus(); return; }
+  if ($('gnIn') !== inp) return;   // the panel was closed meanwhile
   SV.username = v; persist(); closePanel(true); cloud.push(true);
   if (acct && acct.id) { acct.user = v; acctSave(); sb('/auth/v1/user', { method: 'PUT', body: JSON.stringify({ data: { username: v } }) }).catch(() => {}); }
   toast('Username saved', `You're ${v} on the Leaderboard and in Who's online.`);
@@ -12732,7 +12788,7 @@ let lobbyChat = null;
   };
   const clean = (t, n) => String(t == null ? '' : t).normalize('NFC').replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁯﻿]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
   const tidy = t => { t = clean(t, MAX); const L = t.replace(/[^A-Za-z]/g, ''); if (L.length > 8 && L.replace(/[^A-Z]/g, '').length / L.length > 0.7) t = t.toLowerCase(); t = t.replace(/(.)\1{5,}/g, '$1$1$1$1$1'); return filter(t); };
-  const tidyName = n => { n = clean(n, 20).replace(/[<>]/g, ''); return !n || badWord(n.replace(/\s+/g, '')) ? '' : n; };
+  const tidyName = n => { n = clean(n, 20).replace(/[<>]/g, ''); return !n || badWord(n.replace(/\s+/g, '')) || nameBad(n) ? '' : n; };
   const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const hue = s => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % 360; };
   // ---- state
@@ -12837,8 +12893,9 @@ html body .hx-lbc{flex:1 1 0;min-height:0;overflow:hidden}
 .hx-cfoot b{color:#bdb0cf}
 .hx-cfoot .hx-link{font-size:calc(var(--u)*10.5)}
 </style>`);
-const GAME_VERSION = 197;
+const GAME_VERSION = 198;
 const UPDATES = [
+  [198, 'Clean usernames', ['Usernames are checked before they show up anywhere. Curses, slurs and rude names are blocked, even when they\'re spelled with numbers, symbols, spaces or on purpose wrong.', 'Names that slip past the word list are checked once more by an AI on the Hoop Havoc server.', 'Already picked a name that breaks the rules? It comes off the Leaderboard and you\'re asked for a new one.', 'Team names and player names in the Locker follow the same rules, and online you never see a rude name from the other player.']],
   [197, 'One name, one player', ['Playing as a guest? Your username now stays on this device, so you keep the same name instead of being asked again or showing up twice on the Leaderboard.', 'A username someone else already has on the Leaderboard can\'t be picked, and the Leaderboard shows each name only once.', 'Who\'s online lists players by name and no longer shows a Guest row for players without a username.', 'The green outline on the Arc and Halo Ring shot meters now follows the meter instead of floating beside it, in games and in the Shop preview.']],
   [195, 'Safety and fixes', ['Safer online play: names, notes and scores sent by other players can no longer slip code into your game.', 'Starting an online room match after waiting in the lobby no longer ends it straight away, and a bot that takes over for a player who left now finishes the game.', 'Reset trophies and Set password now show their buttons on the Settings page.', 'Level-up rewards show the real number of coins you get.', 'Back on Play Online returns to Multiplayer.', 'Pop-up notes (like Bought!, Level up and Not enough coins) show up again in the top corner.']],
   [194, 'Who\'s online is accurate', ['The online count and the Who\'s online list now only show people who are actually playing. Players drop off as soon as they close the game or switch away from it, or after 5 minutes without touching anything, and come back the moment they return.']],
@@ -13061,7 +13118,7 @@ const UPDATES = [
   [47, 'Polish Drop', ['Custom title cards for every court, better blocks, behind-the-back passes, real power-up icons and ice blocks.']],
   [46, 'New Look', ['A full UI revamp, court celebrations, and baskets that always count.']],
 ];
-const UPD_DATES = {197: '2026-12-07', 195: '2026-12-07', 194: '2026-12-07', 192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
+const UPD_DATES = {198: '2026-12-07', 197: '2026-12-07', 195: '2026-12-07', 194: '2026-12-07', 192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
 const updDate = v => { if (UPD_DATES[v]) return UPD_DATES[v]; if (v < 63) return ''; for (let x = v + 1; x <= GAME_VERSION; x++) if (UPD_DATES[x]) return UPD_DATES[x]; return ''; };
 const updFmt = iso => { if (!iso) return 'Before Nov 18, 2026'; const dt = new Date(iso + 'T12:00:00'), same = dt.toDateString() === new Date().toDateString(); return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + (same ? ' · Today' : ''); };
 function updCard([v, t, items], latest) {
@@ -13315,6 +13372,37 @@ function drawChart() {
     if (s.made) { g.fill(); g.strokeStyle = '#fff0cf'; g.lineWidth = 1.5; g.stroke(); } else g.stroke();
   }
 }
+// ---- v198 username moderation: the word list (nameBad, near the top) runs as you type a name, then the server's AI check (Edge Function hh-name) has the last word.
+// The server enforces both (supabase/username-moderation.sql): a name that isn't allowed is never saved or shown on the leaderboard.
+function nameMsg(v) {
+  v = String(v || '').trim();
+  if (/^(player|guest)$/i.test(v)) return 'Pick your own name, not ' + v + '.';
+  if (!/^[A-Za-z0-9_]{3,16}$/.test(v)) return 'Usernames are 3 to 16 letters, numbers or underscores.';
+  return "That username isn't allowed. Pick another one.";
+}
+async function nameAI(v) {   // { ok, why }; if the check can't be reached the name goes through and the server judges it on the next save
+  try {
+    const tok = cloud && await cloud.token(); if (!tok) return { ok: true };
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null; const t = ctl && setTimeout(() => ctl.abort(), 9000);
+    const r = await fetch(SB_URL + '/functions/v1/hh-name', { method: 'POST', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ name: v }), signal: ctl ? ctl.signal : undefined });
+    clearTimeout(t);
+    if (!r.ok) return { ok: true };
+    const j = await r.json();
+    return j && j.ok === false ? { ok: false, why: String(j.why || '') || nameMsg('x_x_bad') } : { ok: true };
+  } catch (e) { return { ok: true }; }
+}
+{ const prev = onlineName; onlineName = function () { const n = prev(); return n && nameBad(n) ? (acct && acct.id ? 'Player' : '') : n; }; }
+{ let tries = 0; const t = setInterval(async () => {   // once per visit: a name chosen before v198 (or turned down since) gets checked, and if it isn't allowed the player picks a new one
+  if (++tries > 60) { clearInterval(t); return; }
+  if (!cloud || !cloud.ready || !realName(SV.username)) return;
+  clearInterval(t);
+  const v = SV.username, ai = await nameAI(v);
+  if (ai.ok || SV.username !== v) return;
+  SV.username = ''; if (acct && acct.user === v) { acct.user = ''; acctSave(); } if (devName() === v) devNameSet(''); persist();
+  toast('Pick a new username', `"${v}" isn't allowed, so it was taken off the Leaderboard.`);
+  try { acctLabel(); } catch (e) {}
+  const menu = $('menu'), P = $('panel'); if (menu && !menu.hidden && P && P.hidden) guestNameAsk();
+}, 2000); }
 // ---- v191: "Update available" popup. Polls the live index.html and asks to reload when a newer GAME_VERSION is out ----
 addCSS(`<style id="hhUpdate">
 #hhUpd{position:absolute;inset:0;z-index:500;display:flex;align-items:center;justify-content:center;background:rgba(10,6,20,.62);animation:hhUpdIn .2s ease both}
