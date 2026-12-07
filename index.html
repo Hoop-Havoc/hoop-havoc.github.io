@@ -10447,10 +10447,14 @@ setTimeout(syncReplays, 0);
 function syncVoice() { $('pVoice').setAttribute('aria-checked', String(!!SV.voice)); }
 $('pVoice').addEventListener('click', () => { SV.voice = !SV.voice; persist(); syncVoice(); if (!SV.voice) sub = null; });
 // ---- toasts ----
-const toastQ = []; let toastBusy = false;
-function toast(head, body) { toastQ.push([head, body]); if (!toastBusy) nextToast(); }
+const toastQ = []; let toastBusy = false, toastCur = null;
+function toast(head, body, key) {   // v201: the same note twice in a row shows once, and the queue never grows past 6
+  if (toastQ.some(t => t[0] === head && t[1] === body) || (toastCur && toastCur[0] === head && toastCur[1] === body && !toastQ.length)) return;
+  toastQ.push([head, body, key]); while (toastQ.length > 6) toastQ.shift(); if (!toastBusy) nextToast(); }
+function netToast(head, body) { for (let i = toastQ.length - 1; i >= 0; i--) if (toastQ[i][2] === 'net') toastQ.splice(i, 1); toast(head, body, 'net'); }   // connection notes: only the newest one matters
+function netToastClear() { for (let i = toastQ.length - 1; i >= 0; i--) if (toastQ[i][2] === 'net') toastQ.splice(i, 1); if (toastCur && toastCur[2] === 'net') { const el = $('toast'); if (el) el.classList.remove('on'); } }
 function nextToast() {
-  const t = toastQ.shift(); if (!t) { toastBusy = false; return; } toastBusy = true;
+  const t = toastQ.shift(); toastCur = t || null; if (!t) { toastBusy = false; return; } toastBusy = true;
   const el = $('toast'); el.textContent = ''; { const hb = document.createElement('b'); hb.textContent = String(t[0] == null ? '' : t[0]); el.append(hb, String(t[1] == null ? '' : t[1])); } el.classList.toggle('top', true); el.classList.add('on');   // always the top-right corner: clear of subtitles, sheets and the action
   try { tone(784, 0.12, 'triangle', 0.05); setTimeout(() => tone(1175, 0.2, 'triangle', 0.05), 110); } catch (e) {}
   setTimeout(() => { el.classList.remove('on'); setTimeout(nextToast, 380); }, 2600);
@@ -10835,30 +10839,50 @@ function netLoadPeer() {
   if (window.Peer) return netLoadTurn();
   return new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'; s.onload = ok; s.onerror = () => no(new Error('load')); document.head.appendChild(s); }).then(netLoadTurn);
 }
+// v201: PeerJS refuses JSON messages of 16 KB or more (it drops them and raises an error), and a busy game frame can be that big.
+// Big messages go out in pieces and are put back together on the other side.
+const NET_CK = 5000; let netCkId = 0;
+function netSendObj(send, o) {
+  let s; try { s = JSON.stringify(o); } catch (e) { return; } if (s === undefined) return;
+  if (s.length <= NET_CK) { send(o); return; }
+  const id = ++netCkId, n = Math.ceil(s.length / NET_CK);
+  for (let i = 0; i < n; i++) send({ t: 'ck', id, i, n, d: s.slice(i * NET_CK, (i + 1) * NET_CK) });
+}
+function netCkIn(w, d) {   // returns the whole message, or null while pieces are still coming
+  if (!d || d.t !== 'ck') return d;
+  if (d.i === 0) w.ck = { id: d.id, p: [] };
+  if (!w.ck || w.ck.id !== d.id || w.ck.p.length !== d.i) { w.ck = null; return null; }
+  w.ck.p.push(String(d.d)); if (w.ck.p.length < d.n) return null;
+  const s = w.ck.p.join(''); w.ck = null; try { return JSON.parse(s); } catch (e) { return null; }
+}
+const netBusy = c => { try { const dc = c.dataChannel; return !!(dc && dc.bufferedAmount > 256000) || (c.bufferSize || 0) > 8; } catch (e) { return false; } };   // the link is backed up
 // a tiny wrapper so the game doesn't care whether it's PeerJS or the local test channel
-function netWrapPeer(c) { const w = { send: o => { try { if (c.open) c.send(o); } catch (e) {} }, close: () => { try { c.close(); } catch (e) {} } }; c.on('data', d => { if (net && net.conn === w) netRecv(d); }); c.on('close', () => { if (net && net.conn === w) netDrop(); }); c.on('error', () => { if (net && net.conn === w) netDrop(); }); return w; }
+function netWrapPeer(c) { const w = { send: o => { try { if (c.open) netSendObj(x => c.send(x), o); } catch (e) {} }, close: () => { try { c.close(); } catch (e) {} }, busy: () => netBusy(c) }; c.on('data', d => { d = netCkIn(w, d); if (d && net && net.conn === w) netRecv(d); }); c.on('close', () => { if (net && net.conn === w) netDrop(); }); c.on('error', () => { if (net && net.conn === w && !c.open) netDrop(); }); return w; }
 function netDrop() {   // the link dropped: keep the game, and try to get it back for up to 12 seconds
   if (!net) return; if (!net.ready) { netLost(); return; }
-  if (net.dropAt) return; net.dropAt = performance.now(); toast('Reconnecting…', 'Hang on, trying to get your friend back.');
+  if (net.dropAt) return; net.dropAt = performance.now(); net.lagShown = true; netToast('Reconnecting…', 'Hang on, trying to get back into the game.');
   if (!net.host) netRejoin(0);
   setTimeout(() => { if (net && net.dropAt && performance.now() - net.dropAt >= 19900) { net.dropAt = 0; netLost(); } }, 20000);
 }
 function netRejoin(n) {
   if (!net || net.host || !net.dropAt || !net.peer || n > 9) return;
   const pr = net.peer; try { if (pr.disconnected && !pr.destroyed) pr.reconnect(); } catch (e) {}
-  setTimeout(() => { if (!net || !net.dropAt) return; try { const c = pr.connect('hoophavoc-' + net.code.toLowerCase(), { reliable: true, serialization: 'json' }); c.on('open', () => { if (!net) return; net.conn = netWrapPeer(c); net.dropAt = 0; net.rxAt = performance.now(); net.conn.send({ t: 'hello', me: netMe(), re: 1, gid: net.gid }); toast('Back online', 'You\'re reconnected.'); }); } catch (e) {} setTimeout(() => netRejoin(n + 1), 2000); }, 700);
+  setTimeout(() => { if (!net || !net.dropAt) return; const me = net; try { if (me.reTry) me.reTry.close(); } catch (e) {}   // one attempt at a time
+    try { const c = pr.connect('hoophavoc-' + net.code.toLowerCase(), { reliable: true, serialization: 'json' }); me.reTry = c;
+      c.on('open', () => { if (net !== me || !me.dropAt) { try { c.close(); } catch (e) {} return; } me.reTry = null; const old = net.conn; net.conn = netWrapPeer(c); try { old && old.close(); } catch (e) {} net.dropAt = 0; net.rxAt = performance.now(); net.lagShown = false; netFull = null; net.conn.send({ t: 'hello', me: netMe(), re: 1, gid: net.gid }); netToast('Back online', 'You\'re reconnected.'); }); } catch (e) {}
+    setTimeout(() => netRejoin(n + 1), 2500); }, 700);
 }
 function netWrapTest(code, host) {
   const bc = new BroadcastChannel('hh-net-' + code), me = host ? 'h' : 'g' + Math.random().toString(36).slice(2, 7); bc.me = me;
-  if (host) { const ws = new Map(); bc.onmessage = e => { const m = e.data; if (!m || m.from === 'h' || !net || !net.host) return; let w = ws.get(m.from); if (!w) { const to = m.from; w = { send: o => bc.postMessage({ from: 'h', to, d: o }), close: () => {}, id: null }; ws.set(to, w); } if (m.d && m.d.t === 'bye') { if (w.id) netGuestGone(w.id, true); ws.delete(m.from); return; } netHostRecv(w, m.d); }; }
-  else bc.onmessage = e => { const m = e.data; if (!m || m.from !== 'h' || (m.to && m.to !== me)) return; if (m.d && m.d.t === 'bye') { netLost(); return; } netRecv(m.d); };
+  if (host) { const ws = new Map(); bc.onmessage = e => { const m = e.data; if (!m || m.from === 'h' || !net || !net.host) return; let w = ws.get(m.from); if (!w) { const to = m.from; w = { send: o => netSendObj(x => bc.postMessage({ from: 'h', to, d: x }), o), close: () => {}, id: null }; ws.set(to, w); } const d = netCkIn(w, m.d); if (!d) return; if (d.t === 'bye') { if (w.id) netGuestGone(w.id, true); ws.delete(m.from); return; } netHostRecv(w, d); }; }
+  else bc.onmessage = e => { const m = e.data; if (!m || m.from !== 'h' || (m.to && m.to !== me)) return; const d = netCkIn(bc, m.d); if (!d) return; if (d.t === 'bye') { netLost(); return; } netRecv(d); };
   return bc;
 }
-function netWrapTestConn(bc, me) { return { send: o => bc.postMessage({ from: bc.me || me, d: o }), close: () => { try { bc.postMessage({ from: me, d: { t: 'bye' } }); bc.close(); } catch (e) {} } }; }
+function netWrapTestConn(bc, me) { return { send: o => netSendObj(x => bc.postMessage({ from: bc.me || me, d: x }), o), close: () => { try { bc.postMessage({ from: me, d: { t: 'bye' } }); bc.close(); } catch (e) {} } }; }
 function netMsg(t) { const m = $('nMsg'); if (m) m.innerHTML = t; }
 function netClose(quiet) {
   if (!net) return;
-  netPing = 0; const n = net; net = null; netBuf = []; netLast = null; netFull = null; netOff = Infinity; netIn.press = false; netOverShown = false;
+  netPing = 0; const n = net; net = null; netBuf = []; try { netToastClear(); } catch (e) {} netLast = null; netFull = null; netOff = Infinity; netIn.press = false; netOverShown = false;
   document.body.classList.remove('net', 'netH', 'netG'); if (n.prevSize !== undefined) teamSize = n.prevSize; teams.forEach(t => { t.seats = null; }); { const mb = $('bMenu') && $('bMenu').querySelector('b'); if (mb) mb.textContent = 'Menu'; }
   try { n.conn && n.conn.send({ t: 'bye' }); } catch (e) {}
   setTimeout(() => { try { n.conn && n.conn.close(); } catch (e) {} try { n.peer && n.peer.destroy(); } catch (e) {} try { n.bc && n.bc.close(); } catch (e) {} }, 150);
@@ -10951,7 +10975,7 @@ const okCol = c => /^#[0-9a-f]{6}$/i.test(c || '') ? c : '#8a8a8a';
 let netGid = 0;
 function netCleanMe(me) { me = me || {}; const st = me.st || {}, w = v => String(v || '').replace(/[^a-z0-9_-]/gi, '').slice(0, 20); return { st: { pattern: w(st.pattern) || 'solid', shoes: w(st.shoes) || 'classic', band: clamp(Math.floor(+st.band || 0), 0, 99), trail: w(st.trail) || 'none', scorefx: w(st.scorefx) || 'none' }, tnSet: !!me.tnSet, ult: ULTS.some(u => u[0] === me.ult) ? me.ult : 'green', name: String(me.name || 'HOT DOGS').replace(/[^A-Z .'-]/gi, '').toUpperCase().slice(0, 14) || 'HOT DOGS', color: okCol(me.color), dark: okCol(me.dark), pn: String(me.pn || '').replace(/[^A-Z .'-]/gi, '').slice(0, 12), un: String(me.un || '').replace(/[^A-Za-z0-9_]/g, '').slice(0, 16) }; }
 function memName(m) { if (!m) return 'Someone'; return m.me.un || (m.me.pn ? niceName(m.me.pn) : m.id === 'h' ? 'Host' : 'Player ' + m.id.slice(1)); }
-function netBroadcast(gs) { return { send: o => { for (const g of gs.values()) g.conn.send(o); }, close: () => { for (const g of gs.values()) g.conn.close(); } }; }
+function netBroadcast(gs) { return { send: o => { for (const g of gs.values()) g.conn.send(o); }, close: () => { for (const g of gs.values()) g.conn.close(); }, busy: () => { for (const g of gs.values()) if (g.conn.busy && g.conn.busy()) return true; return false; } }; }
 function netRoomNew() { return { mode: '2v2', pts: 21, mem: [{ id: 'h', me: netCleanMe(netMe()), team: 0, ci: -1 }], tc: [{ ci: -1, nm: null, tn: null }, { ci: -1, nm: null, tn: null }], rn: (() => { const a = pick(TEAM_NAMES); let b = pick(TEAM_NAMES); for (let k = 0; k < 20 && b === a; k++) b = pick(TEAM_NAMES); return [String(a).toUpperCase(), String(b).toUpperCase()]; })(), phase: 'lobby', tour: null, match: null }; }
 const roomCap = R => R.mode === '1v1' ? 1 : 2;
 function netTeamLook(i) {   // a team's kit: a colour someone on it picked (or the captain's own), and whose team name it wears
@@ -10976,16 +11000,16 @@ function netRoomSync() {
 }
 netShowCode = function () { netRoomSync(); };
 function netWrapGuest(c) {
-  const w = { send: o => { try { if (c.open) c.send(o); } catch (e) {} }, close: () => { try { c.close(); } catch (e) {} }, id: null };
-  c.on('data', d => { if (net && net.host) netHostRecv(w, d); });
+  const w = { send: o => { try { if (c.open) netSendObj(x => c.send(x), o); } catch (e) {} }, close: () => { try { c.close(); } catch (e) {} }, busy: () => netBusy(c), id: null };
+  c.on('data', d => { d = netCkIn(w, d); if (d && net && net.host) netHostRecv(w, d); });
   const gone = () => { if (net && net.host && w.id && net.guests.get(w.id) && net.guests.get(w.id).conn === w) netGuestGone(w.id, false); };
-  c.on('close', gone); c.on('error', gone); return w;
+  c.on('close', gone); c.on('error', () => { if (!c.open) gone(); }); return w;
 }
 function netRoomHello(w, m) {
   const R = net.room;
   if (m.gid && net.guests.has(m.gid)) {   // back after a drop: same seat
-    const g = net.guests.get(m.gid), mm = R.mem.find(x => x.id === m.gid); g.conn = w; w.id = m.gid; g.rx = performance.now(); if (mm) mm.gone = false; netLast = null; netHoopKey = '';
-    w.send({ t: 'room', r: netRoomPub(), you: m.gid }); if (net.ready) w.send(netGoMsg(m.gid)); toast('Back online', `${memName(mm)} reconnected.`); return; }
+    const g = net.guests.get(m.gid), mm = R.mem.find(x => x.id === m.gid), old = g.conn; g.conn = w; w.id = m.gid; g.rx = performance.now(); if (old && old !== w) { try { old.close(); } catch (e) {} } const was = mm && mm.gone; if (mm) mm.gone = false; netLast = null; netHoopKey = '';
+    w.send({ t: 'room', r: netRoomPub(), you: m.gid }); if (net.ready) w.send({ ...netGoMsg(m.gid), re: 1 }); if (was) netToast('Back online', `${memName(mm)} reconnected.`); return; }
   if (R.phase !== 'lobby' || net.guests.size >= 3) { w.send({ t: 'full', why: R.phase !== 'lobby' ? 'That room is in the middle of a game. Try again when it ends.' : 'That room is full: 4 players max.' }); setTimeout(() => w.close(), 400); return; }
   const id = 'g' + (++netGid); w.id = id; net.guests.set(id, { conn: w, inp: { press: false, steer: 0, latch: false }, rx: performance.now() });
   const me = netCleanMe(m.me), cap = roomCap(R), T = R.mode === 'tour' ? -1 : [0, 1].sort((a, b) => R.mem.filter(x => x.team === a).length - R.mem.filter(x => x.team === b).length).find(t => R.mem.filter(x => x.team === t).length < cap);
@@ -11008,9 +11032,10 @@ function netGuestGone(id, quit) {
   if (!net || !net.host || !net.room) return; const g = net.guests.get(id), m = net.room.mem.find(x => x.id === id); if (!g) return;
   const drop = () => { net.guests.delete(id); net.room.mem = net.room.mem.filter(x => x.id !== id); };
   if (!net.ready) { drop(); if (net.room.tour && !net.room.tour.champ) net.room.tour = null; toast('Left', `${memName(m)} left the room.`); netRoomSync(); return; }
-  if (m) m.gone = true; g.inp = { press: false, steer: 0, latch: false };
-  toast(quit ? 'Left' : 'Reconnecting…', `${memName(m)} ${quit ? 'left the game.' : 'lost connection.'}`);
-  const end = () => { if (!net || !net.guests.has(id) || !(m && m.gone)) return; const T = netSeatTeam(id); drop(); if (net.ready && T >= 0) netBotFill(T, id, m); };   // the game goes on: a bot fills their spot
+  if (m && m.gone && !quit) return;   // already waiting on them
+  const at = performance.now(); if (m) { m.gone = true; m.goneAt = at; } g.inp = { press: false, steer: 0, latch: false };
+  if (quit) toast('Left', `${memName(m)} left the game.`); else netToast('Reconnecting…', `${memName(m)} lost connection.`);
+  const end = () => { if (!net || !net.guests.has(id) || !(m && m.gone && m.goneAt === at)) return; const T = netSeatTeam(id); drop(); if (net.ready && T >= 0) netBotFill(T, id, m); };   // the game goes on: a bot fills their spot
   if (quit) end(); else setTimeout(end, 20000);
 }
 function netHostRecv(w, m) {
@@ -11018,7 +11043,9 @@ function netHostRecv(w, m) {
   if (m.t === 'hello') { netRoomHello(w, m); return; }
   const id = w.id, g = id && net.guests.get(id); if (!g || g.conn !== w) return;
   g.rx = net.rxAt = performance.now(); if (net.lagShown) net.lagShown = false;
+  { const mm = net.room && net.room.mem.find(x => x.id === id); if (mm && mm.gone && net.ready) { mm.gone = false; netLast = null; netToast('Back online', `${memName(mm)} is back.`); } }   // a stall, not a drop: they never left
   if (m.t === 'ping') { w.send({ t: 'pong', c: m.c }); return; }
+  if (m.t === 'kf') { netLast = null; netHoopKey = ''; return; }   // they're missing the full picture: the next frame carries everything
   if (m.t === 'pong') { const r = performance.now() - m.c; netPing = netPing ? netPing * 0.7 + r * 0.3 : r; return; }
   if (m.t === 'rq') { netRoomReq(id, m); return; }
   if (m.t === 'bye') { netGuestGone(id, true); return; }
@@ -11073,7 +11100,7 @@ function netTourAdvance() { const T = net.room.tour; if (T.cur >= T.ms.length - 
 function netRoomPlay(tm, size) {
   const R = net.room; R.phase = 'game'; R.match = { t: tm, size }; net.rxAt = performance.now(); net.lagShown = false;   // fresh clock: lobby silence isn't a dropped friend
   if (net.prevSize === undefined) net.prevSize = teamSize; teamSize = size;
-  for (const g of net.guests.values()) g.inp = { press: false, steer: 0, latch: false };
+  for (const g of net.guests.values()) { g.inp = { press: false, steer: 0, latch: false }; g.rx = performance.now(); }
   net.ready = true; closePanel(true);
   startGame(2, R.pts, 'online');
   document.body.classList.add('net', 'netH');
@@ -11263,8 +11290,7 @@ function netRefs(snapPlayers) {
 }
 function netTick(now) {
   if (now - netLastSend < 40) return;
-  const dc = net && net.conn && (net.conn.dataChannel || (net.conn.raw && net.conn.raw.dataChannel));
-  if (dc && dc.bufferedAmount > 60000) return;   // the link is backed up: skip this frame instead of piling it on
+  if (net && net.conn && net.conn.busy && net.conn.busy()) return;   // the link is backed up: skip this frame instead of piling it on
   netLastSend = now;
   const sn = state === 'replay' && replay && rec.length ? replayFrame() : snap();
   sn.parts = sn.parts.slice(-40).map(q => ({ ...q, x: Math.round(q.x), y: Math.round(q.y), vx: Math.round(q.vx || 0), vy: Math.round(q.vy || 0) }));
@@ -11288,20 +11314,25 @@ function netTick(now) {
 let netSeq = 0, netTrail = [];
 let netLast = null, netFull = null;
 // host: what the guest pressed
-setInterval(() => { if (!net || !net.ready || !net.rxAt) return; if (net.host && net.room && net.guests && net.guests.size === 0) return;   // everyone left and bots took over: the game goes on
-  const q = performance.now() - net.rxAt; if (q > 6000 && !net.dropAt && !net.host && net.peer) { netDrop(); return; } if (q > 20000) netLost(); else if (q > 3500 && !net.lagShown) { net.lagShown = true; toast('Reconnecting…', 'Waiting to hear from your friend.'); } }, 1000);   // quiet for 3s: hang on; 12s: they're gone
+setInterval(() => { if (!net || !net.ready || !net.rxAt) return; const now = performance.now();
+  if (net.host && net.room) {   // v201: the host watches each player on their own; the game never ends because one went quiet (a bot steps in after 20 s)
+    for (const [id, g] of net.guests) { const m = net.room.mem.find(x => x.id === id); if (m && !m.gone && now - (g.rx || now) > 8000) netGuestGone(id, false); } return; }
+  const q = now - net.rxAt;
+  if (q > 3500 && !net.lagShown) { net.lagShown = true; netToast('Reconnecting…', 'Waiting to hear from the host.'); }
+  if (q > 6000 && !net.dropAt && !net.host && net.peer) { netDrop(); return; }
+  if (q > 26000) netLost(); }, 1000);   // quiet for 3.5 s: hang on; 6 s: reconnect; nothing after that: the game is over
 addEventListener('pagehide', () => { try { net && net.conn && net.conn.send({ t: 'bye' }); } catch (e) {} });
 let netAwayPaused = false;
 function netAwayMsg(on) {   // the other player left the app (or came back): everyone waits together
   let b = $('netAway'); if (!b) { b = document.createElement('div'); b.id = 'netAway'; b.setAttribute('role', 'status'); b.dataset.keep = ''; b.innerHTML = '<i aria-hidden="true"></i><span><b>Paused</b><small>Your friend left the app. The game carries on when they\'re back.</small></span>'; $('wrap').appendChild(b); }
   b.hidden = !on;
   if (net && net.host) { if (on) { if (!paused) { paused = true; netAwayPaused = true; } } else if (netAwayPaused) { netAwayPaused = false; if ($('pause').hidden && !htOpen) paused = false; } }
-  if (!on && net && net.ready) toast('Back on', 'Your friend is back in the game.');
+  if (!on && net && net.ready) netToast('Back on', 'Your friend is back in the game.');
 }
 document.addEventListener('visibilitychange', () => { try { if (net && net.ready && net.conn) net.conn.send({ t: 'away', on: document.hidden }); } catch (e) {} });
 addCSS('<style>#netAway{position:absolute;z-index:30;left:50%;top:calc(var(--u,1px)*96);transform:translateX(-50%);display:flex;align-items:center;gap:calc(var(--u,1px)*12);padding:calc(var(--u,1px)*12) calc(var(--u,1px)*18);border-radius:calc(var(--u,1px)*14);background:rgba(20,13,31,.94);border:2px solid #ffbe2e;box-shadow:0 10px 30px rgba(0,0,0,.5);color:#fff0cf;pointer-events:none}#netAway[hidden]{display:none}#netAway i{width:calc(var(--u,1px)*26);height:calc(var(--u,1px)*26);border-radius:50%;background:#ffbe2e;position:relative;flex:none;animation:nAw 1.4s ease-in-out infinite}#netAway i::before,#netAway i::after{content:"";position:absolute;top:28%;width:14%;height:44%;background:#1b1226;border-radius:2px}#netAway i::before{left:32%}#netAway i::after{right:32%}#netAway span{display:flex;flex-direction:column;gap:2px}#netAway b{font:calc(var(--u,1px)*18)/1 var(--display)}#netAway small{font:600 calc(var(--u,1px)*12)/1.3 var(--text);color:#cfc4df}@keyframes nAw{50%{transform:scale(.88)}}@media (prefers-reduced-motion:reduce){#netAway i{animation:none}}</style>');
 function netRecv(m) {
-  if (net) { net.rxAt = performance.now(); if (net.lagShown) { net.lagShown = false; toast('Back online', 'Your friend is back.'); } }
+  if (net) { net.rxAt = performance.now(); if (net.dropAt && !net.host) { net.dropAt = 0; try { net.reTry && net.reTry.close(); } catch (e) {} net.reTry = null; } if (net.lagShown) { net.lagShown = false; netToast('Back online', 'The game is moving again.'); } }   // the link came back by itself
   if (!m || !net) return;
   if (m.t === 'ping') { net.conn.send({ t: 'pong', c: m.c }); return; }
   if (m.t === 'hello') { if (net.host && m.me && !m.re) { net.guest = m.me; netApplyTeams(); } if (m.re) { net.dropAt = 0; netLast = null; netHoopKey = ''; } return; }
@@ -11311,7 +11342,7 @@ function netRecv(m) {
     if (m.t === 'room') { try { netGuestRoom(m); } catch (e) {} return; }
     if (m.t === 'emo') { const T = +m.T; if (T === 0 || T === 1) { emoteCD[T] = 0; emoteFor(T, String(m.k || ''), true); } return; }
     if (m.t === 'note') { toast(String(m.h || '').slice(0, 40), String(m.b || '').slice(0, 160)); return; }
-    if (m.t === 'go') { net.side = m.side === 0 || m.side === 1 ? m.side : -1; netGuestGo(); return; }
+    if (m.t === 'go') { const sd = m.side === 0 || m.side === 1 ? m.side : -1; if (m.re && net.ready && net.side === sd) return; net.side = sd; netGuestGo(); return; }   // back after a drop: keep playing, no restart
     if (m.t === 'full') { const why = String(m.why || 'That room is full.').slice(0, 90); netClose(true); if ($('nMsg')) netMsg(escH(why)); else openPanel('Online', `<p style="margin:0">${escH(why)}</p>`, [['OK', closePanel, 'red']]); return; }
   }
   if (net.host) {
@@ -11355,6 +11386,7 @@ function netGuestFrame(now) {
   const pr = !!(keys.KeyW || keys.Space || keys.ArrowUp || touchL || touchR || padHeld[0] || padHeld[1]);
   if (pr !== netGPress) { netGPress = pr; net.conn.send({ t: 'in', p: pr ? 1 : 0 }); }
   { const sg = clamp((keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + (padSteer[0] || 0) + (touchSteer[0] || 0), -1, 1); if (sg !== (net.gSteer || 0)) { net.gSteer = sg; net.conn.send({ t: 'st', s: sg }); } }
+  if (!netFull && now - (net.kfAsk || 0) > 1000) { net.kfAsk = now; net.conn.send({ t: 'kf' }); }   // v201: joined mid-stream or lost a frame: ask for everything
   if (!netBuf.length) return;
   const rt = now - netOff - netDelay;
   while (netBuf.length > 2 && netBuf[1].n <= rt) netBuf.shift();
@@ -12901,8 +12933,9 @@ html body .hx-lbc{flex:1 1 0;min-height:0;overflow:hidden}
 .hx-cfoot b{color:#bdb0cf}
 .hx-cfoot .hx-link{font-size:calc(var(--u)*10.5)}
 </style>`);
-const GAME_VERSION = 200;
+const GAME_VERSION = 201;
 const UPDATES = [
+  [201, 'Smooth online games', ['Online: the player who joins no longer gets stuck on a frozen screen. Busy moments sent more than the connection could carry in one go; they now go in pieces.', 'If someone\'s connection hiccups, the game waits for them and picks back up without a bot taking their spot or the match restarting.', '"Reconnecting" and "Back online" notes no longer pile up and keep popping up after a game ends.']],
   [200, 'Accurate online count', ['The online count now matches the Who\'s online list: each player counts once, even with the game open in two tabs or on two devices, and players who haven\'t picked a username yet aren\'t counted.']],
   [199, 'Your name up top', ['Playing as a guest with a username? Your name now shows in the top right instead of Sign in. Tap it to sign in and keep your progress on every device.']],
   [198, 'Clean usernames', ['Usernames are checked before they show up anywhere. Curses, slurs and rude names are blocked, even when they\'re spelled with numbers, symbols, spaces or on purpose wrong.', 'Names that slip past the word list are checked once more by an AI on the Hoop Havoc server.', 'Already picked a name that breaks the rules? It comes off the Leaderboard and you\'re asked for a new one.', 'Team names and player names in the Locker follow the same rules, and online you never see a rude name from the other player.']],
@@ -13128,7 +13161,7 @@ const UPDATES = [
   [47, 'Polish Drop', ['Custom title cards for every court, better blocks, behind-the-back passes, real power-up icons and ice blocks.']],
   [46, 'New Look', ['A full UI revamp, court celebrations, and baskets that always count.']],
 ];
-const UPD_DATES = {200: '2026-12-07', 199: '2026-12-07', 198: '2026-12-07', 197: '2026-12-07', 195: '2026-12-07', 194: '2026-12-07', 192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
+const UPD_DATES = {201: '2026-12-07', 200: '2026-12-07', 199: '2026-12-07', 198: '2026-12-07', 197: '2026-12-07', 195: '2026-12-07', 194: '2026-12-07', 192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
 const updDate = v => { if (UPD_DATES[v]) return UPD_DATES[v]; if (v < 63) return ''; for (let x = v + 1; x <= GAME_VERSION; x++) if (UPD_DATES[x]) return UPD_DATES[x]; return ''; };
 const updFmt = iso => { if (!iso) return 'Before Nov 18, 2026'; const dt = new Date(iso + 'T12:00:00'), same = dt.toDateString() === new Date().toDateString(); return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + (same ? ' · Today' : ''); };
 function updCard([v, t, items], latest) {
