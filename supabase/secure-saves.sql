@@ -72,6 +72,7 @@ begin
 end $$;
 
 -- the checked save becomes the player's leaderboard row
+-- (username-moderation.sql replaces this with a version that also blocks offensive names: if you run this file again, run that one after it)
 create or replace function public.hh_board(p_uid uuid, d jsonb) returns void
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare nm text := coalesce(d ->> 'username', ''); car jsonb := public.hh_obj(d, 'car');
