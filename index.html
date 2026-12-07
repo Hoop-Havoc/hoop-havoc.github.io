@@ -12492,7 +12492,14 @@ function onlineName() { return typeof acct !== 'undefined' && acct && acct.id ? 
 function onlineNow() {
   const WS = SB_URL.replace(/^http/, 'ws') + '/realtime/v1/websocket?apikey=' + encodeURIComponent(SB_KEY) + '&vsn=1.0.0', TOPIC = 'realtime:hh-online';
   const me = Math.random().toString(36).slice(2) + Date.now().toString(36);
-  let ws = null, ref = 0, beat = 0, wait = 2000, state = {}, joined = false, sent = null;
+  let retry = 0, ws = null, ref = 0, beat = 0, wait = 2000, state = {}, joined = false, sent = null;
+  // v194: only people actually here count. A copy leaves the list as soon as its tab is hidden or closed, after 5 minutes with no input,
+  // and anyone whose copy stops checking in (it re-announces itself every minute) drops off after 2.5 minutes, so dead phones and old tabs don't linger
+  const IDLE = 5 * 60000, REFRESH = 60000, STALE = 150000;
+  let here = !document.hidden, tracked = false, lastTrack = 0, lastInput = Date.now();
+  const seen = {};   // phx_ref -> when this copy last heard that entry announced (local clock, so other people's clocks don't matter)
+  const stamp = metas => { const t = Date.now(); for (const x of metas || []) if (x && x.phx_ref) seen[x.phx_ref] = t; };
+  const live = () => { const t = Date.now(), out = {}; for (const [k, metas] of Object.entries(state)) { const ok = metas.filter(x => x && t - (seen[x.phx_ref] || 0) < STALE); if (ok.length) out[k] = ok; } return out; };
   const pill = () => { let p = $('hxOn'); if (p) return p; const v = document.querySelector('#hx .hx-ver'); if (!v) return null;
     p = document.createElement('button'); p.type = 'button'; p.id = 'hxOn'; p.className = 'hx-on'; p.hidden = true;  p.setAttribute('aria-haspopup', 'dialog'); p.setAttribute('aria-expanded', 'false');
     p.innerHTML = '<i aria-hidden="true"></i><b>0</b><span>online</span>'; v.appendChild(p);
@@ -12517,8 +12524,8 @@ function onlineNow() {
     const w = Math.min(pop.offsetWidth || 240, H.width - 16); pop.style.left = Math.max(8, Math.min(r.left - H.left, H.width - w - 8)) + 'px'; pop.style.top = (r.bottom - H.top + 6 * u) + 'px'; };
   const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const list = () => { const pop = $('hxWho'); if (!pop) return;
-    const named = [], mine = state[me] && state[me].length; let guests = 0;
-    for (const [k, metas] of Object.entries(state)) { const n = metas.map(x => String((x && x.name) || '').replace(/[<>]/g, '').trim().slice(0, 20)).find(Boolean); if (k === me) continue; if (n) named.push(n); else guests++; }
+    const now = live(), named = [], mine = now[me] && now[me].length; let guests = 0;
+    for (const [k, metas] of Object.entries(now)) { const n = metas.map(x => String((x && x.name) || '').replace(/[<>]/g, '').trim().slice(0, 20)).find(Boolean); if (k === me) continue; if (n) named.push(n); else guests++; }
     named.sort((x, y) => x.localeCompare(y, undefined, { sensitivity: 'base' }));
     const myName = mine ? (onlineName() || 'Guest') : '';
     const rows = [];
@@ -12526,29 +12533,36 @@ function onlineNow() {
     for (const n of named) rows.push(`<li><i aria-hidden="true"></i><b data-keep>${esc(n)}</b></li>`);
     if (guests) rows.push(`<li class="g"><i aria-hidden="true"></i><b>Guest</b>${guests > 1 ? `<em>×${guests.toLocaleString()}</em>` : ''}</li>`);
     pop.innerHTML = `<div class="hx-who-h"><b>Online now</b><small>${onlineN.toLocaleString()}</small></div><ul>${rows.join('') || '<li class="g"><b>Just you</b></li>'}</ul>${myName === 'Guest' ? '<p>Sign in from Settings to show your username here.</p>' : ''}`; };
-  const show = () => { const p = pill(); if (!p) return; onlineN = Object.keys(state).length; p.querySelector('b').textContent = onlineN.toLocaleString(); p.setAttribute('aria-label', `${onlineN.toLocaleString()} online right now. Tap to see who`); p.hidden = !onlineN; const pop = $('hxWho'); if (pop && !pop.hidden) list(); };
+  const show = () => { const p = pill(); if (!p) return; onlineN = Object.keys(live()).length; p.querySelector('b').textContent = onlineN.toLocaleString(); p.setAttribute('aria-label', `${onlineN.toLocaleString()} online right now. Tap to see who`); p.hidden = !onlineN; const pop = $('hxWho'); if (pop && !pop.hidden) list(); };
   const send = (topic, event, payload) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ topic, event, payload, ref: String(++ref), join_ref: '1' })); };
-  onlineBus = { me, ok: () => joined, keys: () => Object.keys(state), say: (event, payload) => { if (!joined) return false; send(TOPIC, 'broadcast', { type: 'broadcast', event, payload }); return true; } };   // v190 lobby chat rides on this channel
+  onlineBus = { me, ok: () => joined, keys: () => Object.keys(live()), say: (event, payload) => { if (!joined) return false; send(TOPIC, 'broadcast', { type: 'broadcast', event, payload }); return true; } };   // v190 lobby chat rides on this channel
   const busIn = (ev, p) => { try { if (typeof lobbyChat !== 'undefined' && lobbyChat) lobbyChat.in(ev, p); } catch (e) {} };
-  const track = () => { if (!joined) return; sent = onlineName(); send(TOPIC, 'presence', { type: 'presence', event: 'track', payload: { at: Date.now(), name: sent || null, guest: !sent } }); };
+  const track = () => { if (!joined) return;
+    if (!here) { if (tracked) { tracked = false; send(TOPIC, 'presence', { type: 'presence', event: 'untrack' }); } return; }
+    sent = onlineName(); tracked = true; lastTrack = Date.now(); send(TOPIC, 'presence', { type: 'presence', event: 'track', payload: { at: lastTrack, name: sent || null, guest: !sent } }); };
+  const away = () => { const h = !document.hidden && Date.now() - lastInput < IDLE; if (h !== here) { here = h; track(); show(); } };
   const connect = () => {
-    try { ws = new WebSocket(WS); } catch (e) { return; }
+    let sock; try { sock = ws = new WebSocket(WS); } catch (e) { return; }
     let joinRef = '';
-    ws.onopen = () => { wait = 2000; state = {}; ref = 0; joined = false; send(TOPIC, 'phx_join', { config: { broadcast: { self: false }, presence: { key: me }, private: false } }); joinRef = String(ref);
+    ws.onopen = () => { wait = 2000; state = {}; ref = 0; joined = false; tracked = false; send(TOPIC, 'phx_join', { config: { broadcast: { self: false }, presence: { key: me }, private: false } }); joinRef = String(ref);
       clearInterval(beat); beat = setInterval(() => send('phoenix', 'heartbeat', {}), 25000); };
     ws.onmessage = m => { let d; try { d = JSON.parse(m.data); } catch (e) { return; }
       if (d.topic !== TOPIC) return;
       if (d.event === 'phx_reply' && d.ref === joinRef && d.payload && d.payload.status === 'ok') { joined = true; track(); busIn('joined', {}); }
       else if (d.event === 'broadcast' && d.payload && typeof d.payload.event === 'string') busIn(d.payload.event, d.payload.payload || {});
-      else if (d.event === 'presence_state') { state = {}; for (const [k, v] of Object.entries(d.payload || {})) if (v && v.metas && v.metas.length) state[k] = v.metas.slice(); show(); }
+      else if (d.event === 'presence_state') { state = {}; for (const [k, v] of Object.entries(d.payload || {})) if (v && v.metas && v.metas.length) { state[k] = v.metas.slice(); stamp(v.metas); } show(); }
       else if (d.event === 'presence_diff') { const { joins = {}, leaves = {} } = d.payload || {};
-        for (const [k, v] of Object.entries(leaves)) { const gone = new Set((v.metas || []).map(x => x.phx_ref)); state[k] = (state[k] || []).filter(x => !gone.has(x.phx_ref)); if (!state[k].length) delete state[k]; }
-        for (const [k, v] of Object.entries(joins)) { const add = v.metas || [], refs = new Set(add.map(x => x.phx_ref)); state[k] = [...(state[k] || []).filter(x => !refs.has(x.phx_ref)), ...add]; }
+        for (const [k, v] of Object.entries(leaves)) { const gone = new Set((v.metas || []).map(x => x.phx_ref)); for (const r of gone) delete seen[r]; state[k] = (state[k] || []).filter(x => !gone.has(x.phx_ref)); if (!state[k].length) delete state[k]; }
+        for (const [k, v] of Object.entries(joins)) { const add = v.metas || []; stamp(add); const refs = new Set(add.map(x => x.phx_ref)); state[k] = [...(state[k] || []).filter(x => !refs.has(x.phx_ref)), ...add]; }
         show(); } };
-    ws.onclose = () => { clearInterval(beat); ws = null; joined = false; state = {}; show(); setTimeout(connect, wait); wait = Math.min(wait * 2, 60000); };
+    ws.onclose = () => { if (ws !== sock) return; clearInterval(beat); ws = null; joined = false; tracked = false; state = {}; show(); clearTimeout(retry); retry = setTimeout(connect, wait); wait = Math.min(wait * 2, 60000); };
     ws.onerror = () => { try { ws && ws.close(); } catch (e) {} };
   };
-  setInterval(() => { if (joined && onlineName() !== sent) track(); }, 3000);   // signed in, out, or changed username: update what others see
+  setInterval(() => { away(); if (joined && here && (onlineName() !== sent || Date.now() - lastTrack > REFRESH)) track(); show(); }, 3000);   // signed in, out, or changed username, or a minute passed: re-announce; and drop anyone gone quiet
+  for (const ev of ['pointerdown', 'pointermove', 'keydown', 'touchstart', 'wheel']) addEventListener(ev, () => { lastInput = Date.now(); if (!here) away(); }, { capture: true, passive: true });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) lastInput = Date.now(); away(); if (!document.hidden && !ws) { clearTimeout(retry); wait = 2000; connect(); } });
+  addEventListener('pagehide', () => { here = false; track(); try { ws && ws.close(); } catch (e) {} });   // closing the tab or app leaves the list right away instead of waiting for the server to time out
+  addEventListener('pageshow', e => { if (!e.persisted) return; lastInput = Date.now(); here = !document.hidden; if (!ws || ws.readyState > 1) { clearTimeout(retry); ws = null; wait = 2000; connect(); } });   // back from the browser's page cache
   connect();
 }
 setTimeout(() => { try { onlineNow(); } catch (e) { console.warn(e); } }, 50);
@@ -12774,8 +12788,9 @@ html body .hx-lbc{flex:1 1 0;min-height:0;overflow:hidden}
 .hx-cfoot b{color:#bdb0cf}
 .hx-cfoot .hx-link{font-size:calc(var(--u)*10.5)}
 </style>`);
-const GAME_VERSION = 192;
+const GAME_VERSION = 194;
 const UPDATES = [
+  [194, 'Who\'s online is accurate', ['The online count and the Who\'s online list now only show people who are actually playing. Players drop off as soon as they close the game or switch away from it, or after 5 minutes without touching anything, and come back the moment they return.']],
   [192, 'Saves on the server', ['Your level, coins, stats, trophies and gear now save on the Hoop Havoc server instead of in your browser, whether you\'re signed in or playing as a guest. Your progress from before comes across automatically the first time you open this version.', 'The server checks every save, so the Leaderboard only shows progress that was really earned.', 'To be on the Leaderboard you need a username of your own (not Player). Pick one when the game asks, or from the Leaderboard.', 'Progress made while you\'re offline won\'t save. Sound, difficulty and other settings still stay on this device.']],
   [191, 'Update alerts', ['When a new version of Hoop Havoc comes out while you have the game open, a popup asks you to update. Tap Update now to reload into the new version, or Later to keep playing.', 'It never interrupts a match or an online game: it waits until you\'re back on the home screen.']],
   [190, 'Lobby chat', ['New Chat tab on the home screen, next to the Leaderboard: talk live with everyone who has Hoop Havoc open. When you open the game you see the last few messages from people already online.', 'Messages are up to 120 characters, with a short cooldown between them. Swear words are starred out and links are removed.', 'Tap a name in chat to mute that player. Unmute everyone from the line under the chat box.']],
@@ -12995,7 +13010,7 @@ const UPDATES = [
   [47, 'Polish Drop', ['Custom title cards for every court, better blocks, behind-the-back passes, real power-up icons and ice blocks.']],
   [46, 'New Look', ['A full UI revamp, court celebrations, and baskets that always count.']],
 ];
-const UPD_DATES = {192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
+const UPD_DATES = {194: '2026-12-07', 192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
 const updDate = v => { if (UPD_DATES[v]) return UPD_DATES[v]; if (v < 63) return ''; for (let x = v + 1; x <= GAME_VERSION; x++) if (UPD_DATES[x]) return UPD_DATES[x]; return ''; };
 const updFmt = iso => { if (!iso) return 'Before Nov 18, 2026'; const dt = new Date(iso + 'T12:00:00'), same = dt.toDateString() === new Date().toDateString(); return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + (same ? ' · Today' : ''); };
 function updCard([v, t, items], latest) {
