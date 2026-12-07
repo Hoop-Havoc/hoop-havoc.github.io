@@ -9,6 +9,14 @@
 --   hh_merge_guest(code)      (account) merge that guest's progress into the account, then retire the guest
 -- and the leaderboard row is written by the server from the checked save.
 
+-- stop straight away if this isn't the game's database (wrong project, or a preview branch)
+do $$ begin
+  if to_regclass('public.leaderboard') is null then
+    raise exception 'WRONG PROJECT: this database has no leaderboard table. In the Supabase top bar pick the project whose URL has sylhrqjtktxifjkptvdm (and the main branch), then run this again. Tables here: %',
+      (select coalesce(string_agg(table_schema || '.' || table_name, ', '), 'none') from information_schema.tables where table_schema not in ('pg_catalog', 'information_schema') and table_schema not like 'pg_%' and table_schema in ('public', 'api'));
+  end if;
+end $$;
+
 -- ---------- tables ----------
 create table if not exists public.saves (
   user_id    uuid primary key references auth.users (id) on delete cascade,
