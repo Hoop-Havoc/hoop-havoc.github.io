@@ -3359,7 +3359,7 @@ function fxPreviewStart(o) {   // a little arena in the locker: a shot with your
     const T = 2.9, u0 = (st.t % T) / T, WU = 0.24, u = Math.max(0, (u0 - WU) / (1 - WU)), cyc = Math.floor(st.t / T), tr = fxPv.tr || (SV.style || {}).trail || 'none', fxk = fxPv.fx || (SV.style || {}).scorefx || 'none';
     if (cyc !== st.cyc) { st.cyc = cyc; st.fired = false; fb._rib = []; }
     const k = Math.min(1, u / 0.62), px = fb.x, py = fb.y;
-    const c0 = cvs.find(c => c.offsetParent) || cvs[0], W2 = c0.width / (c0.height / 120), hx = W2 * 0.78, sx = W2 * 0.14; st.hx = hx; st.W2 = W2;
+    const c0 = cvs.find(c => c.offsetParent) || cvs[0], W2 = c0.width / (c0.height / 120), hx = W2 * 0.78, sx = Math.max(W2 * 0.14, 48); st.hx = hx; st.W2 = W2;   // v197: sx leaves room for the meter (and its green outline) left of the shooter
     const jump = u0 < WU ? Math.sin(Math.PI * clamp((u0 - WU * 0.45) / (WU * 0.75), 0, 1)) * 14 : u < 0.12 ? (1 - u / 0.12) * 10 : 0; st.u0 = u0; st.WU = WU; st.jump = jump; st.sx = sx;
     if (u0 < WU) { fb.x = sx + 4; fb.y = 58 - jump; fb._rib = []; }
     else if (u < 0.62) { fb.x = lerp(sx + 4, hx, k); fb.y = lerp(58 - jump, 38, k) - Math.sin(Math.PI * k) * 44; } else { fb.x = hx; fb.y = 38 + (u - 0.62) * 200; }
@@ -7315,6 +7315,7 @@ function meterStyled(M, p, charge, need, res, a, lobOn, gw) {   // 2K-style: a s
   ctx.save(); ctx.globalAlpha = a; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   if (ex.glow) { ctx.shadowColor = ex.glow; ctx.shadowBlur = 12; }
   const track = 'rgba(12,8,19,.72)', edge = 'rgba(255,255,255,.88)';
+  let greenEdge = null;
   const lobBand = (xx, ww) => { if (!lobOn) return; ctx.fillStyle = 'rgba(255,200,61,.45)'; ctx.fillRect(xx, yAt(LOB_MAX), ww, mh * LOB_MAX); if (lobOn === 'glass') { ctx.fillStyle = 'rgba(127,227,255,.6)'; ctx.fillRect(xx, yAt(GLASS_MAX), ww, mh * GLASS_MAX); } };
   if (shape === 'capsule' || shape === 'tube' || shape === 'thermo') {
     const ww = shape === 'tube' ? 12 : w;
@@ -7346,6 +7347,7 @@ function meterStyled(M, p, charge, need, res, a, lobOn, gw) {   // 2K-style: a s
     if (need < 1 && gw > 0.001) { ctx.strokeStyle = 'rgba(93,255,122,.8)'; ctx.lineWidth = 7; arcSeg(lo, hi); }
     if (charge > 0.005) { ctx.lineWidth = 5; const n = col === 'rainbow' ? 12 : 1; for (let i = 0; i < n; i++) { const u0 = charge * i / n, u1 = charge * (i + 1) / n; ctx.strokeStyle = done || meterColour(col, u1); arcSeg(u0, u1); } }
     const ta = ang(charge); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(cx + Math.cos(ta) * R, cy + Math.sin(ta) * R, 4.5, 0, 7); ctx.fill();
+    greenEdge = () => { const a0 = Math.min(ang(0), ang(1)), a1 = Math.max(ang(0), ang(1)); ctx.beginPath(); ctx.arc(cx, cy, R + 8, a0, a1); ctx.arc(cx, cy, R - 8, a1, a0, true); ctx.closePath(); ctx.stroke(); };   // v197: the green outline follows the arc instead of a bar beside it
   } else if (shape === 'rails') {
     ctx.shadowBlur = 0; lobBand(x - 7, 14);
     for (const dx of [-5, 5]) { ctx.fillStyle = track; rr(x + dx - 2, top, 4, mh, 2); ctx.fill(); ctx.fillStyle = done || meterColour(col, charge); rr(x + dx - 2, yAt(charge), 4, mh * charge, 2); ctx.fill(); }
@@ -7355,7 +7357,7 @@ function meterStyled(M, p, charge, need, res, a, lobOn, gw) {   // 2K-style: a s
   if (need < 1 && gw > 0.001 && (shape === 'blocks' || shape === 'dots' || shape === 'chevrons' || shape === 'rails')) {   // exact window edges over segmented meters
     ctx.strokeStyle = '#5dff7a'; ctx.lineWidth = 2; for (const u of [lo, hi]) { ctx.beginPath(); ctx.moveTo(x - 12, yAt(u)); ctx.lineTo(x + 12, yAt(u)); ctx.stroke(); } }
   if (shape !== 'arc' && shape !== 'ring') { const ty = yAt(charge); ctx.fillStyle = '#ffffff'; rr(x - 13, ty - 1.5, 26, 3, 1.5); ctx.fill(); }   // the release tick
-  if (res === 'green') { ctx.strokeStyle = '#5dff7a'; ctx.lineWidth = 2.5; ctx.globalAlpha = a * 0.8; rr(x - 14, top - 8, 28, mh + 16, 12); ctx.stroke(); }
+  if (res === 'green') { ctx.strokeStyle = '#5dff7a'; ctx.lineWidth = 2.5; ctx.globalAlpha = a * 0.8; if (greenEdge) greenEdge(); else { rr(x - 14, top - 8, 28, mh + 16, 12); ctx.stroke(); } }
   ctx.restore(); ctx.globalAlpha = 1;
   return { x, top, mh };
 }
@@ -9969,6 +9971,9 @@ const SITE_URL = 'https://hoop-havoc.github.io/hoop-havoc/';
 let acct = null, acctSyncT = 0, acctState = '';
 let lbGuest = null; try { lbGuest = JSON.parse(localStorage.getItem('hh-guest') || 'null'); } catch (e) { lbGuest = null; }
 let lbGuestFail = 0;
+// v197: a guest's username is also kept on this device ('hh-name'), so a new guest sign-in here (cleared session, another tab's token mix-up) keeps the same name
+function devName() { try { return localStorage.getItem('hh-name') || ''; } catch (e) { return ''; } }
+function devNameSet(v) { try { v ? localStorage.setItem('hh-name', v) : localStorage.removeItem('hh-name'); } catch (e) {} }
 function acctLoad() { try { acct = JSON.parse(localStorage.getItem('hh-acct') || 'null'); } catch (e) { acct = null; } }
 function acctSave() { try { acct ? localStorage.setItem('hh-acct', JSON.stringify(acct)) : localStorage.removeItem('hh-acct'); } catch (e) {} }
 async function sb(path, opt = {}, auth = true) {
@@ -10011,7 +10016,7 @@ cloud = {
     const keep = {}; for (const k of DEVICE_KEYS) if (k in SV) keep[k] = SV[k];
     Object.keys(SV).forEach(k => delete SV[k]); Object.assign(SV, SV_NEW(), d && typeof d === 'object' ? d : {}, keep);
     if (!SV.username && acct && acct.user) SV.username = acct.user;
-    this.sent = JSON.stringify(SV); devSave();
+    this.sent = JSON.stringify(SV); devSave(); this.devName();
     try { syncLevel(); syncSettingsUI(); syncCoins(); lockerDot(); } catch (e) {}
   },
   fix(d) {   // the server trimmed what it couldn't believe: take its numbers for the checked parts
@@ -10046,18 +10051,23 @@ cloud = {
   async load() {   // fetch the current owner's save; the first time ever, hand over this device's old save to import
     clearTimeout(this.timer); this.ready = false;
     const fresh = !(acct && acct.id) && !lbGuest && !(SV_OLD && SV_OLD.xp > 0);
-    if (fresh) { this.uid = null; this.ready = true; this.dropOld(); return true; }   // new player: nothing on the server yet
+    if (fresh) { this.uid = null; this.ready = true; this.dropOld(); this.devName(); return true; }   // new player: nothing on the server yet
     try {
       const tok = await this.token(), me = this.me(); if (!tok || !me) throw new Error('offline');
       let d = await this.rpc('hh_load', {}, tok);
       if (!d) d = await this.rpc('hh_save', { p: SV_OLD || SV }, tok);
       this.apply(d); this.uid = me; this.ready = true; this.dropOld(); this.retry = 0;
+      if (JSON.stringify(SV) !== this.sent) this.push();   // v197: a username taken back from this device goes up to the server
       return true;
     } catch (e) {
       if (!this.warned) { this.warned = true; setTimeout(() => toast('Playing offline', "Can't reach the save server, so progress won't save right now. It'll keep trying."), 1500); }
       clearTimeout(this.retry); this.retry = setTimeout(() => this.load(), 30000);
       return false;
     }
+  },
+  devName() {   // v197: guests keep their username on this device; a guest save without one takes it back (and saves it to the server)
+    const dn = devName(); if (acct && acct.id) { if (dn) devNameSet(''); return; }
+    if (realName(SV.username)) { if (SV.username !== dn) devNameSet(SV.username); } else if (realName(dn)) SV.username = dn;
   },
   dropOld() { if (SV_OLD) { SV_OLD = null; try { const rec = JSON.parse(localStorage.getItem('hh-record') || 'null'); if (rec && !SV.rec) { SV.rec = rec; this.push(); } localStorage.removeItem('hh-save'); localStorage.removeItem('hh-record'); } catch (e) {} } }
 };
@@ -10076,7 +10086,7 @@ async function acctPull(first) {
         if (cloud.uid === g.id && JSON.stringify(SV) !== cloud.sent) try { await cloud.rpc('hh_save', { p: SV }, g.access_token); } catch (e) {}   // the guest's last few seconds of progress first
         try { const code = await cloud.rpc('hh_handoff', {}, g.access_token); d = await cloud.rpc('hh_merge_guest', { code }, acct.access_token); } catch (e) { d = null; }
       }
-      lbGuest = null; lbGuestSave();
+      lbGuest = null; lbGuestSave(); devNameSet('');
     }
     if (!d) d = await cloud.rpc('hh_load', {}, acct.access_token);
     if (!d) d = await cloud.rpc('hh_save', { p: SV_OLD || SV }, acct.access_token);
@@ -10105,14 +10115,20 @@ function openLeaderboard() {
   document.querySelectorAll('#panel [data-lb]').forEach(b => b.addEventListener('click', () => { lbTab = b.dataset.lb; document.querySelectorAll('#panel [data-lb]').forEach(x => x.setAttribute('aria-selected', String(x === b))); lbLoad(); }));
   lbPush(); lbLoad();
 }
+function lbUniq(rows, me) {   // v197: one row per username (a lost guest session can leave an old copy behind); your own row wins, else the best
+  const out = [], at = new Map();
+  for (const r of rows || []) { const k = String(r.username || '').toLowerCase(), i = at.get(k);
+    if (i == null) { at.set(k, out.length); out.push(r); } else if (me && r.user_id === me && out[i].user_id !== me) out[i] = r; }
+  return out;
+}
 async function lbLoad() {
   const box = document.querySelector('#panel .lblist'); if (!box) return; const tab = lbTab, col = LB_COLS.find(c => c[0] === tab) || LB_COLS[0];
   box.innerHTML = '<p class="lbmsg">Loading…</p>';
   try {
-    const rows = await sb(`/rest/v1/leaderboard?select=user_id,username,level,xp,wins,cups,greens,dunks&order=${tab}.desc,updated_at.asc&limit=50`, {}, false);
+    let rows = await sb(`/rest/v1/leaderboard?select=user_id,username,level,xp,wins,cups,greens,dunks&order=${tab}.desc,updated_at.asc&limit=60`, {}, false);
     if (lbTab !== tab) return;
     if (!rows || !rows.length) { box.innerHTML = '<p class="lbmsg">No one on the board yet. Play a game to be first!</p>'; return; }
-    const me = lbMe();
+    const me = lbMe(); rows = lbUniq(rows, me).slice(0, 50);
     box.innerHTML = `<ol class="lbrows">${rows.map((r, i) => `<li class="lbr${i < 3 ? ' top t' + (i + 1) : ''}${r.user_id === me ? ' me' : ''}"><span class="lbn">${i + 1}</span><b data-keep>${cupEsc(r.username || 'Player')}</b>${tab !== 'xp' ? `<small>Lv ${r.level}</small>` : ''}<span class="lbv">${col[2](r)}</span></li>`).join('')}</ol>${me && !rows.some(r => r.user_id === me) ? '<p class="lbmsg">You\'re not in the top 50 yet. Keep playing!</p>' : ''}`;
   } catch (e) { box.innerHTML = `<p class="lbmsg">${e && (e.status === 404 || /schema cache|does not exist/i.test(e.message)) ? 'The leaderboard is being set up. Check back soon!' : 'Couldn\'t load the leaderboard. Check your connection and try again.'}</p>`; }
 }
@@ -10153,6 +10169,7 @@ function acctGoogle() {
 async function acctSaveUser() {
   const v = String(($('acUser') || {}).value || '').trim();
   if (!realName(v)) { acctState = /^(player|guest)$/i.test(v) ? 'Pick your own name, not ' + v + '.' : 'Usernames are 3 to 16 letters, numbers or underscores.'; acctUI(); return; }
+  if (v.toLowerCase() !== String(SV.username || '').toLowerCase() && await nameTaken(v)) { acctState = `${v} is taken. Pick another username.`; acctUI(); return; }   // v197
   SV.username = v; persist(); acct.user = v; acctSave();
   try { await sb('/auth/v1/user', { method: 'PUT', body: JSON.stringify({ data: { username: v } }) }); acctState = `Username saved: ${v}.`; } catch (e) { acctState = `Saved on this device. Couldn't reach your account (${String(e.message || '').slice(0, 80)}).`; }
   acctUI();
@@ -10513,7 +10530,7 @@ function homeX() {   // the home screen, rebuilt: a top bar, a big Play now tile
     $('hxTour').textContent = brkLive() ? `Up next: the ${BRK_RND[SV.brk.round].toLowerCase()}` : 'Eight teams · three rounds'; };
   sync(); setInterval(() => { if (!menu.hidden) sync(); }, 1000);
   const lb = async () => { const box = $('hxLb'); if (!box) return;
-    try { const rows = await sb('/rest/v1/leaderboard?select=user_id,username,level&order=xp.desc,updated_at.asc&limit=3', {}, false), me = lbMe();
+    try { const me = lbMe(), rows = lbUniq(await sb('/rest/v1/leaderboard?select=user_id,username,level&order=xp.desc,updated_at.asc&limit=8', {}, false), me).slice(0, 3);
       box.innerHTML = rows && rows.length ? rows.map((r, i) => `<li class="t${i + 1}${r.user_id === me ? ' me' : ''}"><span>${i + 1}</span><b data-keep>${cupEsc(r.username || 'Player')}</b><em>Lv ${r.level}</em></li>`).join('') : '<li class="hx-lbm">No one yet. Play a game to be first!</li>';
     } catch (e) { box.innerHTML = '<li class="hx-lbm">Leaderboard is offline right now.</li>'; } };
   lb(); setInterval(() => { if (!menu.hidden) lb(); }, 60000);
@@ -12528,13 +12545,12 @@ function onlineNow() {
   const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const list = () => { const pop = $('hxWho'); if (!pop) return;
     const now = live(), named = [], mine = now[me] && now[me].length; let guests = 0;
-    for (const [k, metas] of Object.entries(now)) { const n = metas.map(x => String((x && x.name) || '').replace(/[<>]/g, '').trim().slice(0, 20)).find(Boolean); if (k === me) continue; if (n) named.push(n); else guests++; }
+    for (const [k, metas] of Object.entries(now)) { const n = metas.map(x => String((x && x.name) || '').replace(/[<>]/g, '').trim().slice(0, 20)).find(Boolean); if (k === me) continue; if (n) { if (!named.some(m => m.toLowerCase() === n.toLowerCase())) named.push(n); } else guests++; }   // v197: one row per name; guests without a username aren't listed (they still count)
     named.sort((x, y) => x.localeCompare(y, undefined, { sensitivity: 'base' }));
     const myName = mine ? (onlineName() || 'Guest') : '';
     const rows = [];
     if (myName) rows.push(`<li class="me"><i aria-hidden="true"></i><b data-keep>${esc(myName)}</b><em>You</em></li>`);
     for (const n of named) rows.push(`<li><i aria-hidden="true"></i><b data-keep>${esc(n)}</b></li>`);
-    if (guests) rows.push(`<li class="g"><i aria-hidden="true"></i><b>Guest</b>${guests > 1 ? `<em>×${guests.toLocaleString()}</em>` : ''}</li>`);
     pop.innerHTML = `<div class="hx-who-h"><b>Online now</b><small>${onlineN.toLocaleString()}</small></div><ul>${rows.join('') || '<li class="g"><b>Just you</b></li>'}</ul>${myName === 'Guest' ? '<p>Sign in from Settings to show your username here.</p>' : ''}`; };
   const show = () => { const p = pill(); if (!p) return; onlineN = Object.keys(live()).length; p.querySelector('b').textContent = onlineN.toLocaleString(); p.setAttribute('aria-label', `${onlineN.toLocaleString()} online right now. Tap to see who`); p.hidden = !onlineN; const pop = $('hxWho'); if (pop && !pop.hidden) list(); };
   const send = (topic, event, payload) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ topic, event, payload, ref: String(++ref), join_ref: '1' })); };
@@ -12606,14 +12622,25 @@ html body .hx-me #acctLbl{min-width:0;overflow:hidden;text-overflow:ellipsis;whi
 // ---- v184 guest leaderboard: you don't need an account to be on the board. A player who isn't signed in gets a quiet Supabase anonymous sign-in (kept in 'hh-guest', separate from the real account in 'hh-acct') used only to write their own leaderboard row. Signing in later retires the guest row
 function lbGuestSave() { try { lbGuest ? localStorage.setItem('hh-guest', JSON.stringify(lbGuest)) : localStorage.removeItem('hh-guest'); } catch (e) {} }
 function lbMe() { return (acct && acct.id) || (lbGuest && lbGuest.id) || null; }
-async function lbGuestAuth() {   // a fresh guest token, or null (offline, or anonymous sign-ins switched off in Supabase)
+const lbGuestDisk = () => { try { const g = JSON.parse(localStorage.getItem('hh-guest') || 'null'); return g && g.id ? g : null; } catch (e) { return null; } };
+async function lbGuestAuth() {   // v197: one tab at a time refreshes the guest token, and each tab first picks up what another tab already refreshed
+  if (lbGuest && lbGuest.access_token && Date.now() < lbGuest.exp - 60000) return lbGuest;
+  try { if (navigator.locks && navigator.locks.request) return await navigator.locks.request('hh-guest-auth', () => lbGuestAuth0()); } catch (e) {}
+  return lbGuestAuth0();
+}
+async function lbGuestAuth0() {   // a fresh guest token, or null (offline, or anonymous sign-ins switched off in Supabase)
+  { const g = lbGuestDisk(); if (g && (!lbGuest || g.id === lbGuest.id || !lbGuest.id)) lbGuest = g; }
   if (lbGuest && lbGuest.access_token && Date.now() < lbGuest.exp - 60000) return lbGuest;
   const H = { apikey: SB_KEY, 'Content-Type': 'application/json' };
   try {
     let j = null;
     if (lbGuest && lbGuest.refresh_token) {
       const r = await fetch(SB_URL + '/auth/v1/token?grant_type=refresh_token', { method: 'POST', headers: H, body: JSON.stringify({ refresh_token: lbGuest.refresh_token }) });
-      if (r.ok) j = await r.json(); else if (r.status === 400 || r.status === 401) { lbGuest = null; lbGuestSave(); } else return null;
+      if (r.ok) j = await r.json();
+      else if (r.status === 400 || r.status === 401) {   // spent token: if another tab swapped it meanwhile, use theirs; only a truly dead session starts a new guest
+        const g = lbGuestDisk(); if (g && g.id === lbGuest.id && g.refresh_token !== lbGuest.refresh_token) { lbGuest = g; return g.access_token && Date.now() < g.exp - 60000 ? g : null; }
+        lbGuest = null; lbGuestSave();
+      } else return null;
     }
     if (!j) {
       if (Date.now() - lbGuestFail < 10 * 60000) return null;
@@ -12647,12 +12674,31 @@ function guestNameAsk() {
   const inp = $('gnIn'); if (inp) { inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') guestNameSave(); }); setTimeout(() => inp.focus({ preventScroll: true }), 50); }
 }
 { let tries = 0; const t = setInterval(() => {   // once per visit, when the home screen is up and nothing else (What's new, tour, a panel) is open
-  if (++tries > 120 || realName(SV.username)) { clearInterval(t); return; }
+  if (++tries > 120 || realName(SV.username) || (!(acct && acct.id) && realName(devName()))) { clearInterval(t); return; }
   if (!SV.onboarded) return;
   const menu = $('menu'), P = $('panel'); if (!menu || menu.hidden || !$('hx') || !P || !P.hidden) return;
   if ([...document.querySelectorAll('[aria-modal="true"]')].some(el => el.offsetParent && !el.closest('#panel'))) return;
   clearInterval(t); guestNameAsk();
 }, 1500); }
+// ---- v197 one name, one player: a username someone else already has on the Leaderboard can't be picked, and a guest's pick is kept on this device
+async function nameTaken(v) {   // true when another player's board row already uses this name (any case); offline = not taken
+  try { const rows = await sb(`/rest/v1/leaderboard?select=user_id&username=ilike.${encodeURIComponent(String(v).replace(/[\\%_]/g, c => '\\' + c))}&limit=5`, {}, false), me = lbMe();
+    return (rows || []).some(r => r.user_id !== me); } catch (e) { return false; }
+}
+{ const pick0 = guestNameSave;
+  guestNameSave = async function () {
+    const inp = $('gnIn'), msg = $('gnMsg'), v = String((inp || {}).value || '').trim();
+    if (realName(v) && v.toLowerCase() !== String(SV.username || '').toLowerCase()) {
+      if (guestNameSave.busy) return; guestNameSave.busy = true; if (msg) msg.textContent = 'Checking that username…';
+      let taken = false; try { taken = await nameTaken(v); } finally { guestNameSave.busy = false; }
+      if ($('gnIn') !== inp) return;   // the panel was closed meanwhile
+      if (taken) { if (msg) msg.textContent = `${v} is taken. Pick another username.`; if (inp) inp.focus(); return; }
+      if (msg) msg.textContent = '';
+    }
+    await pick0();
+    if (!(acct && acct.id) && realName(SV.username)) devNameSet(SV.username);
+  };
+}
 // ---- v190 lobby chat: a Chat tab next to the Leaderboard on the home screen. Messages ride on the hh-online Realtime channel as broadcasts, so everyone with the game open sees them live.
 // Nothing is stored on a server: when you open the game, someone already online sends you the last few messages. Safety: 120 characters, a send cooldown, a word filter, links removed, and a Mute on every name.
 let lobbyChat = null;
@@ -12791,8 +12837,9 @@ html body .hx-lbc{flex:1 1 0;min-height:0;overflow:hidden}
 .hx-cfoot b{color:#bdb0cf}
 .hx-cfoot .hx-link{font-size:calc(var(--u)*10.5)}
 </style>`);
-const GAME_VERSION = 195;
+const GAME_VERSION = 197;
 const UPDATES = [
+  [197, 'One name, one player', ['Playing as a guest? Your username now stays on this device, so you keep the same name instead of being asked again or showing up twice on the Leaderboard.', 'A username someone else already has on the Leaderboard can\'t be picked, and the Leaderboard shows each name only once.', 'Who\'s online lists players by name and no longer shows a Guest row for players without a username.', 'The green outline on the Arc and Halo Ring shot meters now follows the meter instead of floating beside it, in games and in the Shop preview.']],
   [195, 'Safety and fixes', ['Safer online play: names, notes and scores sent by other players can no longer slip code into your game.', 'Starting an online room match after waiting in the lobby no longer ends it straight away, and a bot that takes over for a player who left now finishes the game.', 'Reset trophies and Set password now show their buttons on the Settings page.', 'Level-up rewards show the real number of coins you get.', 'Back on Play Online returns to Multiplayer.', 'Pop-up notes (like Bought!, Level up and Not enough coins) show up again in the top corner.']],
   [194, 'Who\'s online is accurate', ['The online count and the Who\'s online list now only show people who are actually playing. Players drop off as soon as they close the game or switch away from it, or after 5 minutes without touching anything, and come back the moment they return.']],
   [192, 'Saves on the server', ['Your level, coins, stats, trophies and gear now save on the Hoop Havoc server instead of in your browser, whether you\'re signed in or playing as a guest. Your progress from before comes across automatically the first time you open this version.', 'The server checks every save, so the Leaderboard only shows progress that was really earned.', 'To be on the Leaderboard you need a username of your own (not Player). Pick one when the game asks, or from the Leaderboard.', 'Progress made while you\'re offline won\'t save. Sound, difficulty and other settings still stay on this device.']],
@@ -13014,7 +13061,7 @@ const UPDATES = [
   [47, 'Polish Drop', ['Custom title cards for every court, better blocks, behind-the-back passes, real power-up icons and ice blocks.']],
   [46, 'New Look', ['A full UI revamp, court celebrations, and baskets that always count.']],
 ];
-const UPD_DATES = {195: '2026-12-07', 194: '2026-12-07', 192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
+const UPD_DATES = {197: '2026-12-07', 195: '2026-12-07', 194: '2026-12-07', 192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
 const updDate = v => { if (UPD_DATES[v]) return UPD_DATES[v]; if (v < 63) return ''; for (let x = v + 1; x <= GAME_VERSION; x++) if (UPD_DATES[x]) return UPD_DATES[x]; return ''; };
 const updFmt = iso => { if (!iso) return 'Before Nov 18, 2026'; const dt = new Date(iso + 'T12:00:00'), same = dt.toDateString() === new Date().toDateString(); return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + (same ? ' · Today' : ''); };
 function updCard([v, t, items], latest) {
