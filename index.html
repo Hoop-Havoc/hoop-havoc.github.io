@@ -10602,7 +10602,7 @@ function homeX() {   // the home screen, rebuilt: a top bar, a big Play now tile
     </section>
     <aside class="hx-right">
       <div class="hx-card"><div class="hx-ch"><b id="hxLvl">Level 1</b><small id="hxXp"></small></div><div class="hx-bar"><i id="hxBarI"></i></div></div>
-      <div class="hx-card hx-next"><div class="hx-ch"><b>Next match</b></div><div class="hx-row"><span class="hx-setup"></span><button type="button" data-x="court">Court</button><button type="button" data-x="rules">Rules</button></div></div>
+      <div class="hx-card hx-next"><div class="hx-ch"><b>Next match</b></div><div class="hx-row"><span class="hx-setup"></span><button type="button" data-x="court">Court</button><button type="button" data-x="rules">Rules</button><button type="button" data-x="foe" class="hx-foe" title="Rival colour">Rival</button></div></div>
       <div class="hx-card hx-lbc"><div class="hx-ch"><b>Leaderboard</b><button type="button" class="hx-link" data-x="lb">See all</button></div><ol class="hx-lb" id="hxLb"><li class="hx-lbm">Loading…</li></ol></div>
     </aside></div>`;
   menu.appendChild(x);
@@ -10618,10 +10618,12 @@ function homeX() {   // the home screen, rebuilt: a top bar, a big Play now tile
     if (k === 'trophies') { go('career'); openLocker('trophies'); return; }
     if (k === 'play' && document.body.classList.contains('hxpage')) { try { ballRoll(); } catch (e) {} setTimeout(() => closePanel(true), 120); return; }
     if (k === 'play') click('b1p'); else if (k === 'multi') click('b2p'); else if (k === 'prac') startGame(3); else if (k === 'locker') openLocker(); else if (k === 'shop') openShop(); else if (k === 'lb') openLeaderboard();
-    else if (k === 'settings') openLocker('settings'); else if (k === 'trophies') openLocker('trophies'); else if (k === 'modes') click('bModes'); else if (k === 'court') click('bCourt'); else if (k === 'rules') click('bRules'); else if (k === 'how') click('bTut');
+    else if (k === 'settings') openLocker('settings'); else if (k === 'trophies') openLocker('trophies'); else if (k === 'modes') click('bModes'); else if (k === 'court') click('bCourt'); else if (k === 'foe') { if (typeof openFoe === 'function') openFoe(); } else if (k === 'rules') click('bRules'); else if (k === 'how') click('bTut');
     else if (k === 'tour') openBrk(); };
   x.addEventListener('click', e => { const b = e.target.closest('[data-x]'); if (b) go(b.dataset.x); });
-  hxSetNav = setNav;
+  hxSetNav = setNav; try { syncFoeBtn(); } catch (e) {}
+  { const pg = k => () => { if (!document.body.classList.contains('hxpage')) return; hxPageKey = k; setNav(k); $('panel').dataset.page = k; };   // v210: opening the Shop or Settings from a pill moves the highlight too
+    const cp = $('coinPill'), ac = $('bAcct'); if (cp) cp.addEventListener('click', pg('shop')); if (ac) ac.addEventListener('click', pg('settings')); }
   const sync = () => { const I = lvlInfo(); $('hxLvl').textContent = `Level ${I.L}`; $('hxXp').textContent = I.max ? 'Max level' : `${I.cur} / ${I.need} XP`; $('hxBarI').style.width = (I.max ? 100 : 100 * I.cur / I.need) + '%';
     const chip = $('bSetup'), st = chip ? chip.textContent.trim() : '2v2 · Pro'; $('hxSub').textContent = `${st.replace('·', 'vs the CPU ·')} · First to ${(SV.rules || {}).quick ? 11 : 21}`;
     $('hxTour').textContent = brkLive() ? `Up next: the ${BRK_RND[SV.brk.round].toLowerCase()}` : 'Eight teams · three rounds'; };
@@ -10666,6 +10668,7 @@ html body #menu .menu-in,html body #menu .slab,html body #menu .howto,html body 
 .hx-row{display:flex;flex-wrap:wrap;align-items:center;gap:calc(var(--u)*6)}
 .hx-row button{border:1px solid rgba(255,240,207,.16);background:rgba(37,29,51,.85);color:rgba(255,240,207,.85);font:600 calc(var(--u)*12)/1 var(--text);padding:calc(var(--u)*7) calc(var(--u)*11);border-radius:99px;cursor:pointer}
 .hx-row button:hover{color:#fff;border-color:rgba(255,240,207,.4)}
+.hx-row .hx-foe::before{content:'';display:inline-block;width:.85em;height:.85em;border-radius:50%;margin-right:.4em;vertical-align:-.12em;background:var(--fc,conic-gradient(#ff4f6d,#ffd34d,#5dff7a,#2c8cff,#b06bff,#ff4f6d));box-shadow:0 0 0 1px rgba(255,255,255,.5)}
 .hx-ver .verbtn{position:static!important;margin:0!important}
 .hx-ver{display:flex;align-items:center}.hx-ver .verbtn{font-size:calc(var(--u)*11)!important;padding:calc(var(--u)*4) calc(var(--u)*9)!important;opacity:.85}
 .hx-next .hx-row #bSetup{position:static!important;margin:0!important;transform:none!important;z-index:auto!important}
@@ -10905,7 +10908,7 @@ function netRejoin(n) {
   const pr = net.peer; try { if (pr.disconnected && !pr.destroyed) pr.reconnect(); } catch (e) {}
   setTimeout(() => { if (!net || !net.dropAt) return; const me = net; try { if (me.reTry) me.reTry.close(); } catch (e) {}   // one attempt at a time
     try { const c = pr.connect('hoophavoc-' + net.code.toLowerCase(), { reliable: true, serialization: 'json' }); me.reTry = c;
-      c.on('open', () => { if (net !== me || !me.dropAt) { try { c.close(); } catch (e) {} return; } me.reTry = null; const old = net.conn; net.conn = netWrapPeer(c); try { old && old.close(); } catch (e) {} net.dropAt = 0; net.rxAt = performance.now(); net.lagShown = false; netFull = null; net.conn.send({ t: 'hello', me: netMe(), re: 1, gid: net.gid, v: GAME_VERSION }); netToast('Back online', 'You\'re reconnected.'); }); } catch (e) {}
+      c.on('open', () => { if (net !== me || !me.dropAt) { try { c.close(); } catch (e) {} return; } me.reTry = null; const old = net.conn; net.conn = netWrapPeer(c); try { old && old.close(); } catch (e) {} net.dropAt = 0; net.rxAt = performance.now(); net.lagShown = false; netFull = null; net.conn.send({ t: 'hello', me: netMe(), re: 1, gid: net.gid, gk: net.gkey || '', v: GAME_VERSION }); netToast('Back online', 'You\'re reconnected.'); }); } catch (e) {}
     setTimeout(() => netRejoin(n + 1), 2500); }, 700);
 }
 function netWrapTest(code, host) {
@@ -10995,7 +10998,7 @@ function netGuestStart() {
 }
 function hasCustomTeam() { const T = SV.team || {}; return !!(SV.pname && T.name && (T.name !== 'HOT DOGS' || (T.c || 0) !== 0)); }
 function onlineTeamCard() { const c = TEAM_COLORS[myColorIdx()], T = SV.team || {}, ok = hasCustomTeam();
-  return `<div class="oteam" style="--tc:${c[0]}"><div><small>Your team</small><b>${niceName(T.name || 'HOT DOGS')}</b><span>${SV.pname ? 'Players: ' + niceName(SV.pname) : 'No username yet'}</span></div><button class="btn alt" type="button" id="oEdit"><b>Edit team</b></button></div>
+  return `<div class="oteam" style="--tc:${c[0]}"><div><small>Your team</small><b>${niceName(T.name || 'HOT DOGS')}</b><span>${SV.pname ? 'Players: ' + niceName(SV.pname) : realName(SV.username) ? 'Username: ' + niceName(SV.username) : 'No username yet'}</span></div><button class="btn alt" type="button" id="oEdit"><b>Edit team</b></button></div>
     <p class="onudge${ok ? ' ok' : ''}">${ok ? 'Your own team is set: online wins earn 50% more XP.' : 'Set a username and your own team name or colour in the Locker: online games become your team vs theirs, and you earn 50% more XP.'}</p>`; }
 function openOnline() {
   openPanel('Play Online', `${onlineTeamCard()}<p style="margin:0 0 12px">Play friends on other devices, up to 4 in a room. One of you hosts and gets a code. The others join with it. The host picks 1v1, 2v2 or a tournament.</p>
@@ -11035,7 +11038,7 @@ function netRoomPub() {
 }
 function netRoomSync() {
   if (!net || !net.host || !net.room) return; const pub = netRoomPub();
-  for (const [id, g] of net.guests) g.conn.send({ t: 'room', r: pub, you: id });
+  for (const [id, g] of net.guests) g.conn.send({ t: 'room', r: pub, you: id, key: g.key });
   if (!net.ready) renderRoom(pub, 'h');
 }
 netShowCode = function () { netRoomSync(); };
@@ -11050,11 +11053,11 @@ function netRoomHello(w, m) {
   if ((+m.v || 0) !== GAME_VERSION) {   // v202: two versions can't play together (the older one can't read the newer one's game frames)
     const old = (+m.v || 0) < GAME_VERSION; w.send({ t: 'full', upd: old ? 1 : 0, why: old ? `Your game is out of date. Tap Update now, then join again.` : `The host's game is out of date. Ask them to update (reload the page), then try again.` });
     if (!old) toast('Update needed', 'Someone tried to join on a newer version. Reload the page to update.'); setTimeout(() => w.close(), 600); return; }
-  if (m.gid && net.guests.has(m.gid)) {   // back after a drop: same seat
+  if (m.gid && net.guests.has(m.gid) && String(m.gk || '') === String(net.guests.get(m.gid).key || '')) {   // back after a drop: same seat (v210: only with that seat's secret)
     const g = net.guests.get(m.gid), mm = R.mem.find(x => x.id === m.gid), old = g.conn; g.conn = w; w.id = m.gid; g.rx = performance.now(); if (old && old !== w) { try { old.close(); } catch (e) {} } const was = mm && mm.gone; if (mm) mm.gone = false; netLast = null; netHoopKey = '';
-    w.send({ t: 'room', r: netRoomPub(), you: m.gid }); if (net.ready) w.send({ ...netGoMsg(m.gid), re: 1 }); if (was) netToast('Back online', `${memName(mm)} reconnected.`); return; }
+    w.send({ t: 'room', r: netRoomPub(), you: m.gid, key: net.guests.get(m.gid).key }); if (net.ready) w.send({ ...netGoMsg(m.gid), re: 1 }); if (was) netToast('Back online', `${memName(mm)} reconnected.`); return; }
   if (R.phase !== 'lobby' || net.guests.size >= 3) { w.send({ t: 'full', why: R.phase !== 'lobby' ? 'That room is in the middle of a game. Try again when it ends.' : 'That room is full: 4 players max.' }); setTimeout(() => w.close(), 400); return; }
-  const id = 'g' + (++netGid); w.id = id; net.guests.set(id, { conn: w, inp: { press: false, steer: 0, latch: false }, rx: performance.now() });
+  const id = 'g' + (++netGid); w.id = id; net.guests.set(id, { conn: w, inp: { press: false, steer: 0, latch: false }, rx: performance.now(), key: (Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)).slice(0, 16) });
   const me = netCleanMe(m.me), cap = roomCap(R), T = R.mode === 'tour' ? -1 : [0, 1].sort((a, b) => R.mem.filter(x => x.team === a).length - R.mem.filter(x => x.team === b).length).find(t => R.mem.filter(x => x.team === t).length < cap);
   R.mem.push({ id, me, team: T === undefined ? -1 : T, ci: -1 }); rawName(me.pn); rawName(me.un);
   tone(880, 0.08, 'triangle', 0.04, 1.3); toast('Joined', `${memName(R.mem[R.mem.length - 1])} joined the room.`); netRoomSync();
@@ -11074,11 +11077,11 @@ function netBotFill(T, id, m) {
 function netGuestGone(id, quit) {
   if (!net || !net.host || !net.room) return; const g = net.guests.get(id), m = net.room.mem.find(x => x.id === id); if (!g) return;
   const drop = () => { net.guests.delete(id); net.room.mem = net.room.mem.filter(x => x.id !== id); };
-  if (!net.ready) { drop(); if (net.room.tour && !net.room.tour.champ) net.room.tour = null; toast('Left', `${memName(m)} left the room.`); netRoomSync(); return; }
+  if (!net.ready) { drop(); netAwayAll(); { const TR = net.room.tour; if (TR && !TR.champ && new Set(TR.ms.flatMap(x => [x.a, x.b]).filter(i => i && net.room.mem.some(y => y.id === i))).size < 2) net.room.tour = null; } toast('Left', `${memName(m)} left the room.`); netRoomSync(); return; }   // v210: the bracket stays, their next match is a walkover
   if (m && m.gone && !quit) return;   // already waiting on them
   const at = performance.now(); if (m) { m.gone = true; m.goneAt = at; } g.inp = { press: false, steer: 0, latch: false };
   if (quit) toast('Left', `${memName(m)} left the game.`); else netToast('Reconnecting…', `${memName(m)} lost connection.`);
-  const end = () => { if (!net || !net.guests.has(id) || !(m && m.gone && m.goneAt === at)) return; const T = netSeatTeam(id); drop(); if (net.ready && T >= 0) netBotFill(T, id, m); };   // the game goes on: a bot fills their spot
+  const end = () => { if (!net || !net.guests.has(id) || !(m && m.gone && m.goneAt === at)) return; const T = netSeatTeam(id); drop(); netAwayAll(); if (net.ready && T >= 0) netBotFill(T, id, m); };   // the game goes on: a bot fills their spot
   if (quit) end(); else setTimeout(end, 20000);
 }
 function netHostRecv(w, m) {
@@ -11092,7 +11095,7 @@ function netHostRecv(w, m) {
   if (m.t === 'pong') { const r = performance.now() - m.c; g.ping = g.ping ? g.ping * 0.7 + r * 0.3 : r; netPing = Math.max(...[...net.guests.values()].map(x => x.ping || 0)); return; }   // v208: the host sees the slowest link, not a mix of all of them
   if (m.t === 'rq') { netRoomReq(id, m); return; }
   if (m.t === 'bye') { netGuestGone(id, true); return; }
-  if (m.t === 'away') { try { netAwayMsg(!!m.on); } catch (e) {} return; }
+  if (m.t === 'away') { g.away = !!m.on; g.awayAt = performance.now(); try { netAwayAll(); } catch (e) {} return; }   // v210: someone watching can leave the app without pausing everyone
   if (!net.ready) return;
   const T = netSeatTeam(id);
   if (m.t === 'st') { g.inp.steer = clamp(+m.s || 0, -1, 1); return; }
@@ -11201,7 +11204,7 @@ document.addEventListener('click', e => { const b = e.target && e.target.closest
 // guest side
 function netGuestRoom(m) {
   if (!m.r || m.r.ver !== GAME_VERSION) { const newer = m.r && m.r.ver > GAME_VERSION; netOutdated(newer ? 'The host has a newer version of the game. Tap Update now, then join again.' : "The host's game is out of date. Ask them to update (reload the page), then try again.", newer); return; }
-  clearTimeout(net.timer); net.gid = String(m.you || ''); net.rpub = m.r; net.inRoom = true;
+  clearTimeout(net.timer); net.gid = String(m.you || ''); if (m.key) net.gkey = String(m.key); net.rpub = m.r; net.inRoom = true;
   if (net.ready && m.r && m.r.phase === 'lobby') netGuestToLobby(); else if (!net.ready) renderRoom(m.r, net.gid);
 }
 function netGuestGo() { net.ready = true; netBuf = []; netFull = null; netLast = null; netOverShown = false; netGuestStart(); }
@@ -11458,20 +11461,26 @@ let netLast = null, netFull = null;
 // host: what the guest pressed
 setInterval(() => { if (!net || !net.ready || !net.rxAt) return; const now = performance.now();
   if (net.host && net.room) {   // v201: the host watches each player on their own; the game never ends because one went quiet (a bot steps in after 20 s)
-    for (const [id, g] of net.guests) { const m = net.room.mem.find(x => x.id === id); if (m && !m.gone && now - (g.rx || now) > 8000) netGuestGone(id, false); } return; }
+    for (const [id, g] of net.guests) { const m = net.room.mem.find(x => x.id === id); if (m && !m.gone && now - (g.rx || now) > 8000 && !(g.away && now - (g.awayAt || 0) < 120000)) netGuestGone(id, false); } return; }
+  if (net.hostAway && now - (net.hostAwayAt || 0) < 120000) return;   // v210: the host's phone is in another app: wait for them
   const q = now - net.rxAt;
   if (q > 3500 && !net.lagShown) { net.lagShown = true; netToast('Reconnecting…', 'Waiting to hear from the host.'); }
   if (q > 6000 && !net.dropAt && !net.host && net.peer) { netDrop(); return; }
   if (q > 26000) netLost(); }, 1000);   // quiet for 3.5 s: hang on; 6 s: reconnect; nothing after that: the game is over
 addEventListener('pagehide', () => { try { net && net.conn && net.conn.send({ t: 'bye' }); } catch (e) {} });
 let netAwayPaused = false;
+function netAwayAll() {   // v210 host: the game waits while any player on court is out of the app
+  if (!net || !net.host || !net.guests) return; const on = [...net.guests].some(([gid, x]) => x.away && netSeatTeam(gid) >= 0);
+  if (on !== !!net.awayOn) { net.awayOn = on; netAwayMsg(on); }
+}
 function netAwayMsg(on) {   // the other player left the app (or came back): everyone waits together
   let b = $('netAway'); if (!b) { b = document.createElement('div'); b.id = 'netAway'; b.setAttribute('role', 'status'); b.dataset.keep = ''; b.innerHTML = '<i aria-hidden="true"></i><span><b>Paused</b><small>Your friend left the app. The game carries on when they\'re back.</small></span>'; $('wrap').appendChild(b); }
   b.hidden = !on;
   if (net && net.host) { if (on) { if (!paused) { paused = true; netAwayPaused = true; } } else if (netAwayPaused) { netAwayPaused = false; if ($('pause').hidden && !htOpen) paused = false; } }
   if (!on && net && net.ready) netToast('Back on', 'Your friend is back in the game.');
 }
-document.addEventListener('visibilitychange', () => { try { if (net && net.ready && net.conn) net.conn.send({ t: 'away', on: document.hidden }); } catch (e) {} });
+document.addEventListener('visibilitychange', () => { try { if (net && net.ready && net.conn) net.conn.send({ t: 'away', on: document.hidden });
+  if (!document.hidden && net) { const t = performance.now(); if (net.host && net.guests) { for (const g of net.guests.values()) g.rx = t; } else if (net.rxAt) net.rxAt = t; } } catch (e) {} });   // v210: coming back from another app after 20+ s no longer ends the game on the spot
 addCSS('<style>#netAway{position:absolute;z-index:30;left:50%;top:calc(var(--u,1px)*96);transform:translateX(-50%);display:flex;align-items:center;gap:calc(var(--u,1px)*12);padding:calc(var(--u,1px)*12) calc(var(--u,1px)*18);border-radius:calc(var(--u,1px)*14);background:rgba(20,13,31,.94);border:2px solid #ffbe2e;box-shadow:0 10px 30px rgba(0,0,0,.5);color:#fff0cf;pointer-events:none}#netAway[hidden]{display:none}#netAway i{width:calc(var(--u,1px)*26);height:calc(var(--u,1px)*26);border-radius:50%;background:#ffbe2e;position:relative;flex:none;animation:nAw 1.4s ease-in-out infinite}#netAway i::before,#netAway i::after{content:"";position:absolute;top:28%;width:14%;height:44%;background:#1b1226;border-radius:2px}#netAway i::before{left:32%}#netAway i::after{right:32%}#netAway span{display:flex;flex-direction:column;gap:2px}#netAway b{font:calc(var(--u,1px)*18)/1 var(--display)}#netAway small{font:600 calc(var(--u,1px)*12)/1.3 var(--text);color:#cfc4df}@keyframes nAw{50%{transform:scale(.88)}}@media (prefers-reduced-motion:reduce){#netAway i{animation:none}}</style>');
 function netRecv(m) {
   if (net) { net.rxAt = performance.now(); if (net.dropAt && !net.host) { net.dropAt = 0; try { net.reTry && net.reTry.close(); } catch (e) {} net.reTry = null; } if (net.lagShown) { net.lagShown = false; netToast('Back online', 'The game is moving again.'); } }   // the link came back by itself
@@ -11479,7 +11488,7 @@ function netRecv(m) {
   if (m.t === 'ping') { net.conn.send({ t: 'pong', c: m.c }); return; }
   if (m.t === 'hello') { if (net.host && m.me && !m.re) { net.guest = m.me; netApplyTeams(); } if (m.re) { net.dropAt = 0; netLast = null; netHoopKey = ''; } return; }
   if (m.t === 'pong') { const r = performance.now() - m.c; netPing = netPing ? netPing * 0.7 + r * 0.3 : r; return; }
-  if (m.t === 'away') { try { netAwayMsg(!!m.on); } catch (e) {} return; }
+  if (m.t === 'away') { if (!net.host) { net.hostAway = !!m.on; net.hostAwayAt = performance.now(); } try { netAwayMsg(!!m.on); } catch (e) {} return; }
   if (!net.host) {
     if (m.t === 'room') { try { netGuestRoom(m); } catch (e) {} return; }
     if (m.t === 'emo') { const T = +m.T; if (T === 0 || T === 1) { emoteCD[T] = 0; emoteFor(T, String(m.k || ''), true); } return; }
@@ -12109,11 +12118,6 @@ function openLocker0(tab) {
     { const pg = $('lkPow'); if (pg) pg.onclick = () => openPowerGuide(() => openLocker('settings')); }
     const c = $('lkTrReset'); if (c) c.onclick = () => { openPanel('Reset trophies?', `<p style="margin:0">This clears ${(n => n === 1 ? "your 1 trophy" : `all ${n} of your trophies`)(Object.keys(SV.ach || {}).length)} so you can earn them again. Your level and XP stay.</p>`, [['Reset trophies', () => { SV.ach = {}; persist(); closePanel(true); toast('Trophies reset', 'Go earn them all again.'); }, 'red'], ['Cancel', () => openLocker('settings')]]); $('panelBtns').classList.add('keep'); }; }
   setTimeout(() => { try { fxPreviewStart(); const pb = $('panelBody'); if (pb && !pb.dataset.fxpv) { pb.dataset.fxpv = 1; pb.addEventListener('pointerover', e => { const b = e.target.closest && e.target.closest('[data-tr],[data-cos="scorefx"]'); if (!b) return; if (b.dataset.tr) fxPv.tr = b.dataset.tr; else fxPv.fx = b.dataset.val; }); pb.addEventListener('pointerout', e => { const b = e.target.closest && e.target.closest('[data-tr],[data-cos="scorefx"]'); if (!b) return; if (b.dataset.tr) fxPv.tr = null; else fxPv.fx = null; }); } } catch (e) {} }, 60);
-  { const bc = $('svCopy'), bl = $('svLoad'), box = $('svBox');
-    if (bc) bc.onclick = () => { const code = 'HH1-' + btoa(unescape(encodeURIComponent(JSON.stringify(SV)))); box.style.display = 'block'; box.value = code; box.dataset.mode = 'copy'; box.select(); const ok = () => toast('Save code copied', 'Paste it into Load a save code on your other device.'), no = () => toast('Save code', 'Select the text and copy it.'); try { navigator.clipboard.writeText(code).then(ok, no); } catch (e) { no(); } };
-    if (bl) bl.onclick = () => { if (box.dataset.mode !== 'load' || !box.value.trim()) { box.dataset.mode = 'load'; box.style.display = 'block'; box.value = ''; box.placeholder = 'Paste your save code here, then press Load a save code again'; box.focus(); return; }
-      try { const v = box.value.trim(); if (!v.startsWith('HH1-')) throw 0; const o = JSON.parse(decodeURIComponent(escape(atob(v.slice(4))))); if (typeof o !== 'object' || !o) throw 0; Object.keys(SV).forEach(k => delete SV[k]); Object.assign(SV, o); persist(); toast('Save loaded', 'Your progress is on this device now.'); syncLevel(); closePanel(); } catch (e) { toast('That code didn\'t work', 'Copy the whole code, starting with HH1-.'); } };
-    box && box.addEventListener('keydown', e => e.stopPropagation()); }
   $('panelBody').querySelectorAll('[data-bs]').forEach(b => b.onclick = () => { SV.btn = b.dataset.bs; persist(); applyBtnSize(); $('panelBody').querySelectorAll('[data-bs]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
   acctWire();
   $('panelBody').querySelectorAll('[data-star]').forEach(b => b.onclick = () => { SV.style = SV.style || {}; SV.style.star = b.dataset.star; persist(); $('panelBody').querySelectorAll('[data-star]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
@@ -12415,7 +12419,8 @@ function foeColor() {   // the colour you picked for the other side on the home 
   const c = TEAM_COLORS[i]; return farApart(teams[0].color, c[0]) ? c : null;
 }
 function applyFoe() { const c = foeColor(); if (c) { teams[1].color = c[0]; teams[1].dark = c[1]; } }
-function syncFoeBtn() { const b = $('bFoe'); if (!b) return; const i = SV.foeC, c = TEAM_COLORS[i]; b.style.setProperty('--fc', c ? c[0] : 'conic-gradient(#ff4f6d,#ffd34d,#5dff7a,#2c8cff,#b06bff,#ff4f6d)'); b.classList.toggle('rnd', !c); b.title = c ? `Rival colour: ${c[3]}` : 'Rival colour: random'; b.setAttribute('aria-label', b.title); }
+function syncFoeBtn() { { const i = SV.foeC, c = TEAM_COLORS[i]; document.querySelectorAll('.hx-foe').forEach(x => { if (c) x.style.setProperty('--fc', c[0]); else x.style.removeProperty('--fc'); x.title = c ? `Rival colour: ${c[3]}` : 'Rival colour: random'; }); }   // v210: the home screen's Rival button
+  const b = $('bFoe'); if (!b) return; const i = SV.foeC, c = TEAM_COLORS[i]; b.style.setProperty('--fc', c ? c[0] : 'conic-gradient(#ff4f6d,#ffd34d,#5dff7a,#2c8cff,#b06bff,#ff4f6d)'); b.classList.toggle('rnd', !c); b.title = c ? `Rival colour: ${c[3]}` : 'Rival colour: random'; b.setAttribute('aria-label', b.title); }
 function openFoe() {
   const opts = TEAM_COLORS.map((c, i) => [c, i]).sort((a, b) => (a[0][2] || 0) - (b[0][2] || 0));
   openPanel('Rival colour', `<p class="cosp">Pick the colour the other team wears. If it clashes with yours, they swap to something else.</p><div class="foeg"><button type="button" class="foe rnd${SV.foeC == null ? ' on' : ''}" data-foe="-1"><i></i><span>Random</span></button>${opts.map(([c, i]) => `<button type="button" class="foe${SV.foeC === i ? ' on' : ''}" data-foe="${i}" style="--fc:${c[0]}"><i></i><span>${c[3]}</span></button>`).join('')}</div>`, [['Done', () => closePanel(), 'alt']]);
@@ -12953,12 +12958,13 @@ function onlineNow() {
   const away = () => { const h = !document.hidden && Date.now() - lastInput < IDLE; if (h !== here) { here = h; track(); show(); } };
   const connect = () => {
     let sock; try { sock = ws = new WebSocket(WS); } catch (e) { return; }
-    let joinRef = '';
-    ws.onopen = () => { wait = 2000; state = {}; ref = 0; joined = false; tracked = false; send(TOPIC, 'phx_join', { config: { broadcast: { self: false }, presence: { key: me }, private: false } }); joinRef = String(ref);
+    let joinRef = '', joinT = 0;
+    ws.onopen = () => { clearTimeout(joinT); joinT = setTimeout(() => { if (ws === sock && !joined) try { sock.close(); } catch (e) {} }, 12000); wait = 2000; state = {}; ref = 0; joined = false; tracked = false; send(TOPIC, 'phx_join', { config: { broadcast: { self: false }, presence: { key: me }, private: false } }); joinRef = String(ref);
       clearInterval(beat); beat = setInterval(() => send('phoenix', 'heartbeat', {}), 25000); };
     ws.onmessage = m => { let d; try { d = JSON.parse(m.data); } catch (e) { return; }
       if (d.topic !== TOPIC) return;
-      if (d.event === 'phx_reply' && d.ref === joinRef && d.payload && d.payload.status === 'ok') { joined = true; track(); busIn('joined', {}); }
+      if (d.event === 'phx_reply' && d.ref === joinRef && d.payload && d.payload.status === 'ok') { joined = true; clearTimeout(joinT); track(); busIn('joined', {}); }
+      else if ((d.event === 'phx_reply' && d.ref === joinRef) || d.event === 'phx_error' || d.event === 'phx_close') { try { sock.close(); } catch (e) {} }   // v210: the join failed: close, and onclose tries again
       else if (d.event === 'broadcast' && d.payload && typeof d.payload.event === 'string') busIn(d.payload.event, d.payload.payload || {});
       else if (d.event === 'presence_state') { state = {}; for (const [k, v] of Object.entries(d.payload || {})) if (v && v.metas && v.metas.length) { state[k] = v.metas.slice(); stamp(v.metas); } show(); }
       else if (d.event === 'presence_diff') { const { joins = {}, leaves = {} } = d.payload || {};
@@ -13330,8 +13336,9 @@ html body .hx-lbc{flex:1 1 0;min-height:0;overflow:hidden}
 // ---- v203: the lobby chat sits at the bottom of Play Online and of the Online room, with a Share code button, so a host can post their room code and others tap Join
 { const _oo = openOnline; openOnline = function () { _oo.apply(this, arguments); try { lobbyChat && lobbyChat.mount($('panelBody')); } catch (e) {} }; }
 { const _rr = renderRoom; renderRoom = function () { _rr.apply(this, arguments); try { if ($('roomBody') && lobbyChat) lobbyChat.mount($('panelBody')); } catch (e) {} }; }
-const GAME_VERSION = 209;
+const GAME_VERSION = 210;
 const UPDATES = [
+  [210, 'Smoother online, small fixes', ['Online: switching to another app for a while no longer ends the game. Everyone waits, and the game picks up when you\'re back.', 'Online: someone just watching can leave the app without pausing the game for the players.', 'Room tournaments: if a player leaves between matches, the bracket stays and their next match is a walkover.', 'Online rooms: reconnecting to your seat is tied to your own device, so nobody else can take it.', 'Lobby chat tries again by itself if it can\'t connect, instead of saying connecting forever.', 'Rival colour is back: pick it from Next match on the home screen.', 'The coin and Sign in buttons now light up the right tab in the top bar.', 'Play Online shows your username when you haven\'t set player names.']],
   [209, 'Real emotes, tougher bots', ['Emotes are real moves now: your hooper actually waves, flosses, moonwalks, backflips or ground-pounds on the court, and online everyone sees it.', 'Four emotes are free. Buy more in the Shop under Emotes, from Shh to the Double backflip. New ones go on key 1 of your emote bar (keys 1-8, or the smiley button).', 'Bots emote too: they celebrate their buckets, sulk when you score, and sometimes answer your emotes.', 'Every bot is harder: quicker reactions, better shooting, smarter defense and more alley-oops.', 'Tournaments: games go to 15, 18 and 21, the early rounds pay less (the title still pays 300), and the bots start at Pro and get tougher every round.']],
   [208, 'Smooth 4-player online + chat everywhere', ['Online games with 4 players no longer lag. Each friend now gets their own stream from the host, so one slow connection can\'t hold up everyone else.', 'A friend on a slow connection gets fewer frames instead of falling seconds behind, and the game frames are smaller too.', 'Who\'s online now shows where each player is: home, shop, tutorial, an online 2v2 and more.', 'Chat is everywhere: tap the chat button at the top in the menu or in a game. New messages pop up in the corner. Turn the popups off with Chat popups in the pause menu.']],
   [207, 'Star players, skill tree, quests', ['Star players have their own page in Career: big cards with each star\'s perk, and 7 new stars (20 in all). In 1v1 you now play as your star; in 2v2 and 3v3 they play next to you.', 'The skill tree is back and much longer: five branches (Shooting, Hops, Speed, Hands and the new Hype), 20 nodes each, a keystone every 5th node and new tiers at levels 10, 30 and 55. Keystones like Sky dunker and Pickpocket add new moves.', 'Your skills and star now work in every game against the CPU, whatever team you play as. Online and same-screen games stay level.', 'Quests: daily, weekly and monthly sets in the new Quests tab. Claim XP and coins for each one, swap one daily quest a day, and clear a set to open its bonus chest.', 'Six new score effects: Paper Plane, Sunflower Toss, Cherry Blossom, Butterflies, Trophy Lift and Diamond Drop. Pixel Blast, Make It Rain and Mixtape are redrawn.']],
@@ -13565,7 +13572,7 @@ const UPDATES = [
   [47, 'Polish Drop', ['Custom title cards for every court, better blocks, behind-the-back passes, real power-up icons and ice blocks.']],
   [46, 'New Look', ['A full UI revamp, court celebrations, and baskets that always count.']],
 ];
-const UPD_DATES = {209: '2026-12-12', 208: '2026-12-12', 207: '2026-12-12', 206: '2026-12-12', 204: '2026-12-12', 203: '2026-12-07', 202: '2026-12-07', 201: '2026-12-07', 200: '2026-12-07', 199: '2026-12-07', 198: '2026-12-07', 197: '2026-12-07', 195: '2026-12-07', 194: '2026-12-07', 192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
+const UPD_DATES = {210: '2026-12-12', 209: '2026-12-12', 208: '2026-12-12', 207: '2026-12-12', 206: '2026-12-12', 204: '2026-12-12', 203: '2026-12-07', 202: '2026-12-07', 201: '2026-12-07', 200: '2026-12-07', 199: '2026-12-07', 198: '2026-12-07', 197: '2026-12-07', 195: '2026-12-07', 194: '2026-12-07', 192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
 const updDate = v => { if (UPD_DATES[v]) return UPD_DATES[v]; if (v < 63) return ''; for (let x = v + 1; x <= GAME_VERSION; x++) if (UPD_DATES[x]) return UPD_DATES[x]; return ''; };
 const updFmt = iso => { if (!iso) return 'Before Nov 18, 2026'; const dt = new Date(iso + 'T12:00:00'), same = dt.toDateString() === new Date().toDateString(); return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + (same ? ' · Today' : ''); };
 function updCard([v, t, items], latest) {
