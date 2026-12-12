@@ -1122,7 +1122,6 @@ const COURTS = [
   { name:'Pyramid Sands',     g:1400, fr:0.55, jump:0.92, deco:'egypt',   wall:['#ffb35c','#ffe6b0'], floor:'#e2c27a', floor2:'#d4b46a', line:'#7a4a1c' },
   { name:'Candy Land',        g:1300, fr:0.40, jump:1.08, deco:'candy',   wall:['#ffd1ec','#c9f2ff'], floor:'#ffb7d9', floor2:'#ffa3cf', line:'#ffffff', bouncy:0.3, gloss:0.15 },
   { name:'Pirate Ship',       g:1400, fr:0.30, jump:1,    deco:'pirate',  wall:['#7cc4ea','#d9f0fb'], floor:'#9a6a3e', floor2:'#86592f', line:'#f6e7c8' },
-  { name:'Neon Arcade',       g:1400, fr:0.30, jump:1,    deco:'neon',    wall:['#140026','#3a0a5a'], floor:'#1a0a2e', floor2:'#24103c', line:'#00f0ff', gloss:0.3 },
   { name:'Colosseum',         g:1400, fr:0.45, jump:1,    deco:'rome',    wall:['#ffcf8a','#f6e3c0'], floor:'#d8b98a', floor2:'#c9a878', line:'#8a1f1f' },
   { name:'Cloud Kingdom',     g:900,  fr:0.30, jump:1.02, deco:'sky',     wall:['#5ab8ff','#d6f0ff'], floor:'#f4f8ff', floor2:'#e2ecfa', line:'#ffd34d' },
   { name:'Dragon Castle',     g:1400, fr:0.32, jump:1,    deco:'castle',  wall:['#22263e','#4a4f6a'], floor:'#7a7a80', floor2:'#6a6a72', line:'#ffd34d' },
@@ -2831,7 +2830,9 @@ function celebPose0(p) {
     case 'GROUND POUND': return (c.st || 0) < 2 ? { phi: 3.1, reach: 1, phiB: 3.1, lean: 0 } : c.st === 2 ? { phi: 1.0, reach: 1, phiB: 1.0, lean: 0.1 * f } : { phi: 1.95, reach: 0.5, phiB: 1.95, lean: 0 };
     case 'BOOMBOX':      return { phi: 2.78, reach: 0.5, phiB: 0.8 + Math.sin(u * 10) * 0.35, lean: Math.sin(u * 10) * 0.05 };
     case 'UMBRELLA':     return { phi: 2.45, reach: 0.8, phiB: 0.6 + Math.sin(u * 7) * 0.3, lean: Math.sin(u * 3.5) * 0.1 };
-    case 'LASSO':        return u < 1.15 || !(c.tg >= 0) ? { phi: 3.05, reach: 0.95, phiB: 0.45, lean: -0.05 * f } : { phi: 1.55, reach: 1, phiB: 1.2, lean: -0.14 * f };
+    case 'LASSO':        if (u < 1.1) return { phi: 3.05, reach: 0.95, phiB: 0.45, lean: -0.05 * f };   // spinning it overhead
+      if (u < 1.4) return { phi: lerp(3.2, 0.75, ease(clamp((u - 1.1) / 0.2, 0, 1))), reach: 1, phiB: 0.5, lean: 0.16 * f };   // throws it down on the floor
+      { const b = Math.floor((u - 1.4) * 4), sw = Math.sin((u - 1.4) * Math.PI * 4); return b % 4 < 2 ? { phi: 2.85 + sw * 0.35, reach: 0.9, phiB: 0.75, lean: sw * 0.12 } : { phi: 0.75, reach: 0.8, phiB: 2.85 - sw * 0.35, lean: -sw * 0.12 }; }   // a hoedown in the loop: hat-waving, arms swapping on the beat
     case 'HOT FEET':     return { phi: 2.5 + Math.sin(u * 20) * 0.4, reach: 1, phiB: 2.5 - Math.sin(u * 20) * 0.4, lean: Math.sin(u * 16) * 0.12 };
     case 'CHEST POUND':  return { phi: 1.5 + (Math.sin(u * 14) > 0 ? 0.35 : -0.1), reach: 0.42, phiB: 1.5 + (Math.sin(u * 14) > 0 ? -0.1 : 0.35), lean: -0.12 * f };
     case 'ZOMBIE':       return { phi: 1.6 + Math.sin(u * 3) * 0.05, reach: 1, phiB: 1.55 - Math.sin(u * 3) * 0.05, lean: 0.12 * f + Math.sin(u * 2.5) * 0.06 };
@@ -2852,9 +2853,11 @@ function celebPose0(p) {
     case 'ROBOT': { const st2 = Math.floor(u / 0.22) % 4; return [{ phi: 1.57, reach: 0.55, phiB: 0.3, lean: 0 }, { phi: 0.3, reach: 1, phiB: 1.57, lean: 0 }, { phi: 3.0, reach: 0.55, phiB: 1.57, lean: 0 }, { phi: 1.57, reach: 1, phiB: 3.0, lean: 0 }][st2]; }
     case 'LAUREL':       return c.raise ? { phi: 3.05, reach: 1, phiB: 1.25, lean: -0.08 * f } : { phi: 2.2 + Math.sin(u * 5) * 0.15, reach: 1, phiB: 1.3, lean: 0.12 * f };   // sword ready, shield up; then the sword goes up
     case 'WINGS':        return { phi: 1.9 + Math.sin(u * 9) * 0.3, reach: 1, phiB: 1.9 + Math.sin(u * 9) * 0.3, lean: u > 0.35 && u < 3.6 ? 0.7 * f : 0 };
-    case 'SWORD':        if (u > 1.25 && u < 1.6) return { phi: lerp(3.3, 1.1, clamp((u - 1.25) / 0.18, 0, 1)), reach: 1, phiB: 0.6, lean: 0.25 * f };   // the slash
-      if (u >= 1.6) return { phi: 3.05, reach: 1, phiB: 0.4 + Math.sin(u * 3) * 0.1, lean: -0.1 * f };   // victorious
-      return u < 1.0 ? { phi: 3.05, reach: 1, phiB: 0.5, lean: -0.08 * f } : { phi: 1.7, reach: 1, phiB: 0.5, lean: 0.06 * f };
+    case 'SWORD':        if (u < 1.0) return { phi: 2.05 + Math.sin(u * 5) * 0.12, reach: 1, phiB: 0.95, lean: 0.08 * f };   // en garde, sword pointed at the dragon
+      if (u < 1.22) return { phi: lerp(2.3, 3.4, clamp((u - 1.0) / 0.15, 0, 1)), reach: 1, phiB: 1.4, lean: -0.1 * f };   // leap and wind up
+      if (u < 1.5) return { phi: lerp(3.4, 0.9, ease(clamp((u - 1.22) / 0.14, 0, 1))), reach: 1, phiB: 0.6, lean: 0.28 * f };   // the slash
+      if (!c.dr || !c.dr.crash) return { phi: 1.2, reach: 1, phiB: 1.6, lean: 0.05 * f };
+      return { phi: 3.05, reach: 1, phiB: 1.0 + Math.sin(u * 8) * 0.35, lean: Math.sin(u * 6) * 0.06 };   // victorious, fist pumping
     case 'DISCO':        return Math.floor(u * 2.4) % 2 ? { phi: 2.6, reach: 1, phiB: 0.55, lean: 0.12 * f } : { phi: 0.55, reach: 0.6, phiB: 2.6, lean: -0.12 * f };
     case 'PICKAXE':      return u < 0.45 ? { phi: 3.4, reach: 1, phiB: 3.2, lean: -0.15 * f } : { phi: 1.1, reach: 1, phiB: 1.0, lean: 0.22 * f };
     case 'SWIM':         return u < 3.9 ? { phi: 2.2 + Math.sin(u * 8) * 1.25, reach: 1, phiB: 2.2 - Math.sin(u * 8) * 1.25, lean: 1.15 * f } : { phi: 2.6, reach: 1, phiB: 2.6, lean: 0.1 * f };   // freestyle strokes
@@ -2918,20 +2921,25 @@ function celebMore(p, c, dt) {
       else if (u >= 3.4) p.vy = Math.min(p.vy, 110);
       break;
     case 'LASSO':
-      if (c.tg >= 0 && u > 2.3 && u < 3.3) { const q = players[c.tg]; if (q) { if (q.grounded && Math.floor(u * 3) !== c.yank) { c.yank = Math.floor(u * 3); q.vy = -220; q.grounded = false; tone(520, 0.12, 'triangle', 0.04); } q.vx += Math.sign(p.x - q.x) * 260 * dt; } }   // reel them in, hop by hop
-      if (p.grounded && u > 1.4 && u < 3.3 && Math.floor(u * 2) !== c.yh) { c.yh = Math.floor(u * 2); p.vy = -200; p.grounded = false; }
+      if (c.lx !== undefined && u > 1.45 && u < 3.6) {   // hop into the loop and dance: side step, kick, side step, big hop
+        const b = Math.floor((u - 1.45) * 4);
+        if (p.grounded && b !== c.yh) { c.yh = b; const big = b % 4 === 3; p.vy = (big ? -300 : -170) * Math.sqrt(court.g / 1400); p.vx = clamp((c.lx - p.x) * 4, -160, 160) + (b % 2 ? 70 : -70); p.grounded = false; p.y = GROUND - 1; p.squash = Math.max(p.squash || 0, 0.12);
+          tone(b % 2 ? 392 : 523, 0.08, 'triangle', 0.035); if (big) courtPuff(p.x, GROUND, 0.35, 3); }
+        if (p.grounded) p.vx *= 0.8;
+      }
       break;
   }
 }
-function dragonPos(c, u) {
-  const d = c.dr, h = d.hit;
-  if (!h) { const k = clamp(u / 1.1, 0, 1), e = 1 - (1 - k) ** 2; return { x: d.x0 + Math.sin(u * 2.4) * 30, y: lerp(-90, 150, e) + Math.sin(u * 6) * 8, r: 0, a: 1 }; }
-  const k = u - h; return { x: d.x0 + k * 60, y: Math.min(GROUND - 20, 150 + 400 * k * k), r: k * 2.2, a: clamp(2.4 - k, 0, 1) };
+function dragonPos(c, u) {   // v204: swoops down to leap height, then falls and lies on the floor (it never fades out)
+  const d = c.dr, h = d.hit, s = d.s || 1;
+  if (!h) { const k = clamp(u / 1.3, 0, 1), e = 1 - (1 - k) ** 2; return { x: clamp(d.px + s * lerp(420, 128, e), u < 0.6 ? -200 : 125, u < 0.6 ? W + 200 : W - 125) + Math.sin(u * 2.4) * 10, y: lerp(-90, GROUND - 240, Math.min(1, e * 1.25)) + Math.sin(u * 6) * 7, r: 0, a: 1 }; }
+  const k = u - h, y0 = d.hy, yF = GROUND - 30, kF = Math.sqrt(2 * (yF - y0) / 1500), kk = Math.min(k, kF);
+  return { x: clamp(d.hx + s * 70 * kk, Math.min(d.hx, 125), Math.max(d.hx, W - 125)), y: Math.min(yF, y0 - 120 * kk + 0.5 * 1500 * kk * kk + 120 * kk * kk), r: -s * Math.min(1, k / kF) * 0.35, a: 1, down: k >= kF };
 }
 function drawDragon(c, u, f) {
   const P = dragonPos(c, u); if (P.a <= 0) return;
-  ctx.save(); ctx.globalAlpha = P.a; ctx.translate(P.x, P.y); ctx.rotate(P.r); ctx.scale(-f, 1);
-  const flap = Math.sin(u * (c.dr.hit ? 3 : 12)), body = '#3f9a4a', belly = '#c8e86a', dark = '#1f4d26';
+  ctx.save(); ctx.globalAlpha = P.a; ctx.translate(P.x, P.y); ctx.rotate(P.r); ctx.scale(-f * 1.3, 1.3);
+  const flap = c.dr.crash ? -0.6 : Math.sin(u * (c.dr.hit ? 3 : 12)), body = '#3f9a4a', belly = '#c8e86a', dark = '#1f4d26';
   // wings
   for (const s of [-1, 1]) { ctx.fillStyle = s < 0 ? dark : '#2f7a3a'; ctx.beginPath(); ctx.moveTo(-6, -8); ctx.lineTo(-40 + s * 6, -60 * flap * s - 20); ctx.lineTo(-70, -18 - 30 * flap * s); ctx.lineTo(-30, 0); ctx.closePath(); ctx.fill(); }
   // tail
@@ -2963,7 +2971,7 @@ function celebExtra(p, c, dt) {
     case 'LASSO':   // a tumbleweed rolls through, then a big yeehaw
       if (!c.tw) c.tw = { x: f > 0 ? -40 : W + 40, y: GROUND - 16, vy: 0 };
       c.tw.x += f * 240 * dt; c.tw.vy += 900 * dt; c.tw.y += c.tw.vy * dt; if (c.tw.y > GROUND - 16) { c.tw.y = GROUND - 16; c.tw.vy = -rand(160, 260); courtPuff(c.tw.x, GROUND, 0.4, 2); }
-      if (u > 2.6 && !c.yee) { c.yee = 1; quip(p, ['Yeehaw!', 'Giddy up!'], true, 1.2); tone(660, 0.12, 'triangle', 0.05); setTimeout(() => tone(880, 0.2, 'triangle', 0.05), 120); }
+      if (u > 1.55 && !c.yee) { c.yee = 1; quip(p, ['Yeehaw!', 'Giddy up!'], true, 1.2); tone(660, 0.12, 'triangle', 0.05); setTimeout(() => tone(880, 0.2, 'triangle', 0.05), 120); }
       break;
     case 'FLIPS':   // every landing bounces the castle floor; the last flip sticks the landing
       if (p.grounded && c.air) { c.air = false; rings.push({ x: p.x, y: GROUND, t: 0, c: '#ff8fcf', big: 0.35 }); courtPuff(p.x, GROUND, 0.6, 4); if ((c.n || 0) >= 4 && !c.stuck) { c.stuck = 1; ['10', '10', '10'].forEach((v, i) => setTimeout(() => pop(v, p.x + (i - 1) * 60, GROUND - 210, ['#ff8fcf', '#ffd34d', '#7fe3ff'][i]), 300 + i * 160)); roar(1, 0.08); for (let i = 0; i < 24; i++) particles.push({ x: p.Hd.x, y: p.Hd.y - 20, vx: rand(-260, 260), vy: rand(-360, -80), c: pick(['#ffd34d', '#ff8fcf', '#ffffff']), life: 1.2, max: 1.2, g: 500, s: rand(4, 6), shape: 'star' }); quip(p, ['Stuck it!', '10 out of 10!'], true, 1.2); } }
@@ -3067,11 +3075,7 @@ function celebFxExtra(p, layer, sc) {
         ctx.fillStyle = '#2f7de1'; ctx.beginPath(); ctx.moveTo(-2, -2); ctx.lineTo(-14, -2 - flap * 12); ctx.lineTo(-6, 8); ctx.fill(); ctx.fillStyle = '#ffd34d'; ctx.beginPath(); ctx.moveTo(6, -6); ctx.lineTo(12, -3); ctx.lineTo(6, 0); ctx.fill(); ctx.fillStyle = '#21162f'; ctx.beginPath(); ctx.arc(3, -7, 1.6, 0, 7); ctx.fill();
         ctx.fillStyle = '#3fae4a'; ctx.fillRect(-4, 10, 4, 10); ctx.restore(); }
       break;
-    case 'RAGE QUIT':
-      if (layer === 'over' && u > 1.2 && u < 3.8) { const q = players.filter(o => o.team !== p.team).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))[0]; if (!q) break;
-        const a = Math.min(1, (u - 1.2) * 4); ctx.save(); ctx.globalAlpha = a; ctx.translate(q.Hd.x, q.Hd.y - 48 + Math.sin(u * 8) * 2); ctx.font = `20px ${DISPLAY}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        noCase = true; ctx.fillStyle = '#ff00aa'; ctx.fillText('GAME OVER', 2, 2); ctx.fillStyle = '#00f0ff'; ctx.fillText('GAME OVER', -2, -1); ctx.fillStyle = '#ffffff'; ctx.fillText('GAME OVER', 0, 0); noCase = false; ctx.restore();
-        if (Math.random() < 0.3) { ctx.fillStyle = pick(['rgba(255,0,170,.25)', 'rgba(0,240,255,.25)']); ctx.fillRect(0, rand(0, H), W, rand(2, 8)); } }
+    case 'RAGE QUIT':   // v204: no GAME OVER text over the opponent any more
       break;
     case 'DISCO':
       if (layer === 'under') { const g = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter';
@@ -3588,11 +3592,8 @@ function celebTick(p, c, dt) {
       if (Math.random() < dt * 26) { const s = Math.random() < 0.5 ? -1 : 1; spark(lerp(p.hand.x, p.Hd.x, 0.45) + s * 44 * p.scale, Math.min(p.hand.y, p.Hd.y) - 40 * p.scale, pick(['#bfe6ff', '#e6f6ff']), s * rand(10, 40), rand(20, 80), true); }   // rain runs off the edge
       break;
     case 'LASSO':
-      if (u >= 1.15 && c.tg === undefined) {
-        const tg = players.filter(q => q.team !== p.team && !q.iceShatter && Math.abs(q.x - p.x) < 340).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))[0];
-        c.tg = tg ? players.indexOf(tg) : -1; if (tg) tone(700, 0.2, 'triangle', 0.04, 0.5);
-      }
-      if (c.tg >= 0 && u > 1.37 && u < 2.3) { const q = players[c.tg]; if (q && q.grounded) q.vx += Math.sign(p.x - q.x) * 300 * dt; }   // reel them in a little
+      if (u >= 1.1 && c.lx === undefined) { c.lx = clamp(p.x + f * 80, 50, W - 50); c.hx = p.hand.x; c.hy = p.hand.y; tone(700, 0.2, 'triangle', 0.04, 0.5); }   // lets the loop fly...
+      if (u >= 1.32 && !c.down) { c.down = 1; courtPuff(c.lx, GROUND, 0.5, 5); tone(180, 0.12, 'sine', 0.06, 0.6); }   // ...and it slaps down flat on the floor
       break;
     case 'HOT FEET':
       if (p.grounded && Math.floor(u / 0.24) !== c.hop) { c.hop = Math.floor(u / 0.24); p.vy = -230 * Math.sqrt(g / 1400); p.vx = (c.hop % 2 ? 1 : -1) * 60; p.grounded = false; p.y = GROUND - 1; }
@@ -3711,15 +3712,21 @@ function celebTick(p, c, dt) {
       if (c.vault && p.grounded && !c.raise && u - c.vault > 0.45) { c.raise = u; quip(p, ['Are you not entertained?!', 'For Rome!'], true, 1.6); roar(1, 0.08); shake = Math.max(shake, 6);
         for (let i = 0; i < 30; i++) particles.push({ x: rand(60, W - 60), y: -10, vx: rand(-40, 40), vy: rand(60, 160), c: pick(['#ffd34d', '#e8b82a']), life: 3, max: 3, g: 120, s: rand(4, 6), shape: 'coin' }); }
       break;
-    case 'SWORD':   // a dragon swoops in; leap and slay it
-      if (!c.dr) { c.dr = { x0: clamp(p.x + f * 240, 80, W - 80), hit: 0 }; tone(110, 0.6, 'sawtooth', 0.05, 0.6); }
-      if (u > 0.4 && u < 1.2 && Math.floor(u * 3) !== c.roar) { c.roar = Math.floor(u * 3); tone(90 + c.roar * 10, 0.3, 'sawtooth', 0.05, 0.5); shake = Math.max(shake, 5); }
-      if (u > 1.2 && !c.leap && p.grounded) { c.leap = true; p.vy = -520 * Math.sqrt(court.g / 1400); p.vx = f * 120; p.grounded = false; }
-      if (u > 1.42 && !c.dr.hit) { c.dr.hit = u; flashA = 1; shake = Math.max(shake, 22); hitstop = Math.max(hitstop || 0, 0.12); tone(60, 0.9, 'sawtooth', 0.1, 0.3); hiss(0.6, 0.12); roar(1.6, 0.14);
-        const dx = dragonPos(c, u); for (let i = 0; i < 40; i++) spark(dx.x, dx.y, pick(['#ff8a3d', '#ffd34d', '#ffffff', '#5fd068']), rand(-300, 300), rand(-300, 100), true); }
-      if (c.dr.hit && !c.dr.crash && u - c.dr.hit > 0.85) { c.dr.crash = true; shake = Math.max(shake, 18); tone(50, 0.8, 'sine', 0.14, 0.4); const dx = dragonPos(c, u); courtPuff(dx.x, GROUND, 1.6, 12); }
+    case 'SWORD': {   // v204: a green dragon swoops in breathing fire; leap, slash it out of the sky, it crashes down and stays there
+      if (!c.dr) {   // it comes in on the side away from the team getting punished, so the two dragons never overlap
+        const land = k => clamp(p.x + k * 200, 60, W - 60), far = k => doom && doom.cx !== undefined ? Math.abs(land(k) - doom.cx) : (k === f ? 1 : 0) + Math.min(land(k) - 60, W - 60 - land(k)) * 0;
+        let s2 = far(1) >= far(-1) ? 1 : -1; if (p.x + s2 * 200 > W - 40 || p.x + s2 * 200 < 40) s2 = -s2;
+        c.dr = { px: p.x, s: s2, hit: 0 }; tone(110, 0.6, 'sawtooth', 0.05, 0.6); }
+      const s2 = c.dr.s; p.facing = s2;
+      if (u > 0.4 && u < 1.0 && Math.floor(u * 3) !== c.roar) { c.roar = Math.floor(u * 3); tone(90 + c.roar * 10, 0.3, 'sawtooth', 0.05, 0.5); shake = Math.max(shake, 5); }
+      if (u > 1.0 && !c.leap && p.grounded) { c.leap = true; p.vy = -Math.sqrt(2 * court.g * 125); p.vx = s2 * 150; p.grounded = false; p.y = GROUND - 1; }
+      if (u > 1.36 && !c.dr.hit) { const dx = dragonPos(c, u); c.dr.hit = u; c.dr.hx = dx.x; c.dr.hy = dx.y; flashA = 1; shake = Math.max(shake, 22); hitstop = Math.max(hitstop || 0, 0.12); tone(60, 0.9, 'sawtooth', 0.1, 0.3); hiss(0.6, 0.12); roar(1.6, 0.14);
+        for (let i = 0; i < 40; i++) spark(dx.x, dx.y, pick(['#ff8a3d', '#ffd34d', '#ffffff', '#5fd068']), rand(-300, 300), rand(-300, 100), true); }
+      if (c.dr.hit && !c.dr.crash && dragonPos(c, u).down) { c.dr.crash = u; shake = Math.max(shake, 18); tone(50, 0.8, 'sine', 0.14, 0.4); const dx = dragonPos(c, u); courtPuff(dx.x, GROUND, 1.6, 12); dust(dx.x, GROUND - 6, 24); }
+      if (c.dr.crash && !c.bolt && u - c.dr.crash > 0.2 && p.grounded) { c.bolt = u; flashA = Math.max(flashA, 0.7); tone(1200, 0.25, 'square', 0.04, 0.2); hiss(0.4, 0.08); quip(p, ['For the kingdom!', 'Dragon slain!'], true, 1.2); }
+      if (c.bolt && p.grounded && u > c.bolt + 0.25 && Math.floor(u * 2.5) !== c.hop) { c.hop = Math.floor(u * 2.5); p.vy = -230 * Math.sqrt(court.g / 1400); p.grounded = false; p.y = GROUND - 1; }   // victory hops
       if (c.bolt && Math.random() < dt * 20) spark(p.hand.x + p.armDir.x * rand(10, 46), p.hand.y + p.armDir.y * rand(10, 46), '#bfe6ff', rand(-60, 60), rand(-60, 60), true);
-      break;
+      break; }
     case 'DISCO': {   // dance on the beat
       const beat = Math.floor(u * 2.4);
       if (beat !== c.beat) { c.beat = beat; p.squash = Math.max(p.squash, 0.15); tone(beat % 2 ? 784 : 587, 0.1, 'square', 0.025); if (p.grounded && beat % 2) { p.vy = -200; p.grounded = false; } }
@@ -4060,6 +4067,10 @@ function celebFx(p, layer, sc, neck, ux, uy, fwx, fwy) {
       break;
     }
     case 'SWORD': {
+      if (layer === 'over' && c.dr && c.dr.hit && u - c.dr.hit < 0.3) {   // the slash: a bright arc through the dragon
+        const a = 1 - (u - c.dr.hit) / 0.3, s2 = c.dr.s || 1; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+        for (const [w, col] of [[16, `rgba(150,255,170,${0.35 * a})`], [5, `rgba(255,255,255,${a})`]]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(c.dr.hx - s2 * 40, c.dr.hy + 30, 90, s2 > 0 ? -1.9 : -1.25 - Math.PI * 0, s2 > 0 ? -0.2 : -2.95 + Math.PI * 0, s2 < 0); ctx.stroke(); }
+        ctx.restore(); }
       if (layer === 'over' && c.bolt && u - c.bolt < 0.4) {   // the lightning bolt
         const tx = p.hand.x + p.armDir.x * 46 * sc, ty = p.hand.y + p.armDir.y * 46 * sc, a = 1 - (u - c.bolt) / 0.4; let x = tx + rand(-30, 30), y = -10;
         ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineJoin = 'round';
@@ -4083,18 +4094,20 @@ function celebFx(p, layer, sc, neck, ux, uy, fwx, fwy) {
       break;
     }
     case 'LASSO': {
-      const q = c.tg >= 0 ? players[c.tg] : null, thrown = u >= 1.15 && q;
-      if (layer !== (thrown ? 'over' : 'front')) break;
+      const thrown = u >= 1.1 && c.lx !== undefined, down = u >= 1.32;
+      if (layer !== (down ? 'under' : 'front')) break;
       ctx.lineCap = 'round';
       const rope = (draw) => { ctx.strokeStyle = '#5a3418'; ctx.lineWidth = 5 * sc; draw(); ctx.strokeStyle = '#e0b072'; ctx.lineWidth = 2.8 * sc; draw(); };
       if (!thrown) {   // spinning the loop overhead
         const lx = p.hand.x, ly = p.hand.y - 14 * sc, rx = 40 * sc, ry = 11 * sc, th = u * 15, ox = Math.cos(th) * 7 * sc;
         rope(() => { ctx.beginPath(); ctx.ellipse(lx + ox, ly, rx, ry, Math.sin(th) * 0.12, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.moveTo(p.hand.x, p.hand.y); ctx.lineTo(lx + ox + Math.cos(th) * rx, ly + Math.sin(th) * ry); ctx.stroke(); });
-      } else {   // thrown: the loop sails over and cinches around them, then you reel them in
-        const k = clamp((u - 1.15) / 0.22, 0, 1), mx = lerp(q.F.x, q.Hd.x, 0.55), my = lerp(q.F.y, q.Hd.y, 0.55);
-        const cx2 = lerp(p.hand.x, mx, k), cy2 = lerp(p.hand.y - 12 * sc, my, k) - Math.sin(k * Math.PI) * 44;
-        const rx = lerp(40, 17, k) * sc, ry = lerp(11, 7, k) * sc, rot = k * (Math.atan2(q.Hd.y - q.F.y, q.Hd.x - q.F.x) + Math.PI / 2);
-        rope(() => { ctx.beginPath(); ctx.ellipse(cx2, cy2, rx, ry, rot, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.moveTo(p.hand.x, p.hand.y); ctx.quadraticCurveTo((p.hand.x + cx2) / 2, Math.max(p.hand.y, cy2) + 18 * (1 - k * 0.6), cx2 - Math.sign(cx2 - p.hand.x) * rx, cy2); ctx.stroke(); });
+      } else if (!down) {   // thrown: the loop sails out and drops flat onto the floor
+        const k = clamp((u - 1.1) / 0.22, 0, 1), cx2 = lerp(c.hx, c.lx, k), cy2 = lerp(c.hy - 14 * sc, GROUND - 3, k * k) - Math.sin(k * Math.PI) * 36, rx = lerp(40, 38, k) * sc, ry = lerp(11, 5, k) * sc;
+        rope(() => { ctx.beginPath(); ctx.ellipse(cx2, cy2, rx, ry, 0, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.moveTo(p.hand.x, p.hand.y); ctx.quadraticCurveTo((p.hand.x + cx2) / 2, Math.max(p.hand.y, cy2) + 14, cx2 - Math.sign(cx2 - p.hand.x || 1) * rx, cy2); ctx.stroke(); });
+      } else {   // on the floor: a flat loop with the tail lying beside it
+        const x = c.lx, side = Math.sign(c.lx - c.hx) || f, rx = 38 * sc, ry = 5 * sc, y = GROUND - 2;
+        ctx.fillStyle = 'rgba(0,0,0,.16)'; ctx.beginPath(); ctx.ellipse(x, y + 2, rx + 2, ry + 2, 0, 0, 7); ctx.fill();
+        rope(() => { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x - side * rx, y); ctx.quadraticCurveTo(x - side * (rx + 26 * sc), y + 4, x - side * (rx + 46 * sc), y + 1); ctx.quadraticCurveTo(x - side * (rx + 60 * sc), y - 1, x - side * (rx + 68 * sc), y + 3); ctx.stroke(); });
       }
       break;
     }
@@ -8568,7 +8581,7 @@ function drawDoom() {
     else if (k === 'stalactite') { const u = clamp((t - 0.15) / 0.45, 0, 1); if (u < 1) { const y = lerp(-10, p.Hd.y - 10, u * u); ctx.fillStyle = '#7a6aa0'; ctx.beginPath(); ctx.moveTo(x - 12, y - 40); ctx.lineTo(x + 12, y - 40); ctx.lineTo(x, y); ctx.fill(); ctx.fillStyle = '#5ee6ff'; ctx.beginPath(); ctx.moveTo(x - 4, y - 36); ctx.lineTo(x + 2, y - 36); ctx.lineTo(x - 1, y - 14); ctx.fill(); }
       else if (t < 1.6) for (let s2 = 0; s2 < 6; s2++) { const a = s2 / 6 * Math.PI * 2, r = (t - 0.6) * 160; ctx.fillStyle = s2 % 2 ? '#5ee6ff' : '#7a6aa0'; ctx.beginPath(); ctx.moveTo(p.Hd.x + Math.cos(a) * r, p.Hd.y + Math.sin(a) * r * 0.6 + (t - 0.6) ** 2 * 300); ctx.lineTo(p.Hd.x + Math.cos(a) * r + 6, p.Hd.y + Math.sin(a) * r * 0.6 + 6 + (t - 0.6) ** 2 * 300); ctx.lineTo(p.Hd.x + Math.cos(a) * r - 4, p.Hd.y + Math.sin(a) * r * 0.6 + 8 + (t - 0.6) ** 2 * 300); ctx.fill(); } }
     else if (k === 'gameover' && p.glitchT > 0) { const a = Math.min(1, p.glitchT / 0.3); for (let g2 = 0; g2 < 6; g2++) { ctx.fillStyle = `rgba(${g2 % 2 ? '255,0,170' : '0,240,255'},${0.45 * a})`; ctx.fillRect(x - 22 + Math.random() * 10, p.Hd.y - 10 + g2 * 14, 40 + Math.random() * 10, 6); }
-      ctx.globalAlpha = a; ctx.font = `14px ${HYPE}`; ctx.textAlign = 'center'; ctx.fillStyle = '#ff2d55'; noCase = true; ctx.fillText('GAME OVER', x, p.Hd.y - 40); noCase = false; ctx.globalAlpha = 1; }
+      ctx.globalAlpha = 1; }
     else if (k === 'discoball') { const u = clamp((t - 0.1) / 0.5, 0, 1); if (u < 1 || t < 1.8) { const y = u < 1 ? lerp(-30, p.Hd.y - 30, u * u) : p.Hd.y - 30 + (t - 0.6) * 40; if (u < 1) { ctx.strokeStyle = '#ccc'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, y - 14); ctx.stroke(); }
         if (t < 1.4) { ctx.fillStyle = '#c8d0e0'; ctx.beginPath(); ctx.arc(x, y, 14, 0, 7); ctx.fill(); for (let q = 0; q < 12; q++) { ctx.fillStyle = `hsl(${(q * 40 + t * 400) % 360},90%,70%)`; ctx.fillRect(x - 10 + (q % 4) * 6, y - 9 + Math.floor(q / 4) * 6, 4, 4); } }
         else for (let q = 0; q < 10; q++) { ctx.fillStyle = `hsl(${q * 36},90%,70%)`; ctx.fillRect(x + Math.cos(q) * (t - 1.4) * 120, p.Hd.y - 30 + Math.sin(q) * (t - 1.4) * 80 + (t - 1.4) ** 2 * 400, 4, 4); } } }
@@ -8854,7 +8867,7 @@ const DOOM2 = {
       if (d.flashW > 0) { ctx.fillStyle = `rgba(255,255,255,${0.5 * d.flashW})`; ctx.fillRect(-60, -60, W + 120, H + 120); d.flashW = Math.max(0, d.flashW - 0.08); } } },
   derez: { at: 0.4, hit() { tone(880, 0.12, 'square', 0.04); setTimeout(() => tone(660, 0.12, 'square', 0.04), 140); setTimeout(() => tone(440, 0.12, 'square', 0.04), 280); setTimeout(() => tone(220, 0.35, 'square', 0.04), 420); },
     step(d, p, el) { stillP(p); if (d.t < 0.4) return; const f = dfx(p), u = clamp((d.t - 0.4) / 1.0, 0, 1); f.alpha = 1 - u; f.ox = (Math.random() - 0.5) * 8 * (1 - u); if (u >= 1) f.gone = true; if (u < 1 && Math.random() < el * 40) { const s = Math.random(); particles.push({ x: lerp(p.F.x, p.Hd.x, s) + rand(-10, 10), y: lerp(p.F.y, p.Hd.y, s), vx: rand(-40, 40), vy: rand(-140, -30), c: pick([teams[p.team].color, '#00f0ff', '#ff2d95']), life: 1, max: 1, g: 0, s: 5, shape: 'pixel' }); } },
-    draw(d) { if (d.t < 0.5) return; d.losers.forEach(p => { if (Math.floor(d.t * 4) % 2 && d.t < 1.6) return; ctx.save(); ctx.font = `20px ${HYPE}`; ctx.textAlign = 'center'; ctx.fillStyle = '#ff2d55'; ctx.shadowColor = '#ff2d55'; ctx.shadowBlur = 12; noCase = true; ctx.fillText('GAME OVER', p.x, GROUND - 130); noCase = false; ctx.font = `12px ${TEXT}`; ctx.fillStyle = '#00f0ff'; ctx.fillText('Insert coin', p.x, GROUND - 110); ctx.restore(); }); } },
+    draw(d) { if (d.t < 0.4 || d.t > 1.6) return; d.losers.forEach((p, j) => { const u = clamp((d.t - 0.4) / 1.2, 0, 1); for (let k = 0; k < 14; k++) { const r = ((k * 73 + j * 31 + Math.floor(d.seed)) % 97) / 97; ctx.globalAlpha = 1 - u; ctx.fillStyle = ['#ff2fa0', '#00f0ff', '#ffd34d'][k % 3]; ctx.fillRect(p.x - 30 + r * 60, GROUND - 20 - ((k * 37) % 120) - u * 90 * (0.5 + r), 7, 7); } ctx.globalAlpha = 1; }); } },   // v204: they break up into pixels (no GAME OVER / Insert coin text)
   thumbsdown: { at: 0.6, hit(d) { boom(0.2); shake = Math.max(shake, 12); d.losers.forEach(p => dust(p.x, GROUND - 4, 14)); },
     step(d, p, el) { crushStep(d, p, el, 0.6); },
     draw(d) { d.losers.forEach(p => { const down = d.t < 0.6 ? fall(d.t, 0.05, 0.6, -40, GROUND - 6) : d.t < 1.0 ? GROUND - 6 : GROUND - 6 - ease(clamp((d.t - 1.0) / 0.6, 0, 1)) * (GROUND + 160); if (down < -10) return; drawThumb(p.x, down, '#e8b58a'); if (d.t > 0.6) drawStars(p.x, GROUND - 24, d.t); }); } },
@@ -11973,7 +11986,7 @@ function openLocker0(tab) {
   } else if (lockerTab === 'career') {
     const g = car('games'), w = car('wins'), cg = car('cpuGames');
     const st = [['Games', g], ['Wins Vs CPU', w], ['Win Rate', cg ? Math.round(w / cg * 100) + '%' : '-'], ['Best Win Streak', car('bestWs')], ['Points', car('points')], ['Dunks', car('dunks')], ['Greens', car('greens')], ['Blocks', car('blocks')],
-      ['Steals', car('steals')], ['Cups Won', car('cups')], ['Courts Played', `${SV.maps.length}/${COURTS.length}`], ['Dunks Landed', `${SV.dunks.length}/${DUNKS.length + Object.keys(MAP_DUNK).length}`]];
+      ['Steals', car('steals')], ['Cups Won', car('cups')], ['Courts Played', `${SV.maps.filter(d => COURTS.some(c => c.deco === d)).length}/${COURTS.length}`], ['Dunks Landed', `${SV.dunks.length}/${DUNKS.length + Object.keys(MAP_DUNK).length}`]];
     body = `<div class="cgrid">${st.map(([l, v]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('')}</div>`;
   } if (lockerTab === 'team') {   // style lives in the same room as your team
     const st = SV.style || {}, lock = L => I.L < L;
@@ -13075,6 +13088,7 @@ html body .hx-lbc{flex:1 1 0;min-height:0;overflow:hidden}
 const GAME_VERSION = 208;
 const UPDATES = [
   [208, 'Smooth 4-player online + chat everywhere', ['Online games with 4 players no longer lag. Each friend now gets their own stream from the host, so one slow connection can\'t hold up everyone else.', 'A friend on a slow connection gets fewer frames instead of falling seconds behind, and the game frames are smaller too.', 'Who\'s online now shows where each player is: home, shop, tutorial, an online 2v2 and more.', 'Chat is everywhere: tap the chat button at the top in the menu or in a game. New messages pop up in the corner. Turn the popups off with Chat popups in the pause menu.']],
+  [204, 'Dragons and lassos', ['Dragon Castle greens: a green dragon swoops in breathing fire, you leap and slash it out of the sky, and it crashes down and stays there next to the red one. Then lightning hits your sword.', 'Dusty Ranch greens: you spin the lasso, throw it down flat on the floor and do a hoedown in the loop.', 'No more GAME OVER or Insert coin on green animations.', 'The Neon Arcade court is gone.']],
   [203, 'Chat in online rooms', ['The lobby chat is now on the Play Online screen and inside online rooms, so you can tell people your room code while you wait.', 'In a room, tap Share code to post your code in chat. Anyone can tap Join on that message to hop straight into your room.', 'Same chat rules as before: 120 characters, a short cooldown, swear words starred out, links removed, and Mute on every name.']],
   [202, 'Same version online', ['Online: both players now need the same version of the game. If one of you is out of date, the game says who and offers an Update now button, instead of starting a match where one screen freezes.']],
   [201, 'Smooth online games', ['Online: the player who joins no longer gets stuck on a frozen screen. Busy moments sent more than the connection could carry in one go; they now go in pieces.', 'If someone\'s connection hiccups, the game waits for them and picks back up without a bot taking their spot or the match restarting.', '"Reconnecting" and "Back online" notes no longer pile up and keep popping up after a game ends.']],
@@ -13303,7 +13317,7 @@ const UPDATES = [
   [47, 'Polish Drop', ['Custom title cards for every court, better blocks, behind-the-back passes, real power-up icons and ice blocks.']],
   [46, 'New Look', ['A full UI revamp, court celebrations, and baskets that always count.']],
 ];
-const UPD_DATES = {208: '2026-12-12', 203: '2026-12-07', 202: '2026-12-07', 201: '2026-12-07', 200: '2026-12-07', 199: '2026-12-07', 198: '2026-12-07', 197: '2026-12-07', 195: '2026-12-07', 194: '2026-12-07', 192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
+const UPD_DATES = {208: '2026-12-12', 204: '2026-12-12', 203: '2026-12-07', 202: '2026-12-07', 201: '2026-12-07', 200: '2026-12-07', 199: '2026-12-07', 198: '2026-12-07', 197: '2026-12-07', 195: '2026-12-07', 194: '2026-12-07', 192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
 const updDate = v => { if (UPD_DATES[v]) return UPD_DATES[v]; if (v < 63) return ''; for (let x = v + 1; x <= GAME_VERSION; x++) if (UPD_DATES[x]) return UPD_DATES[x]; return ''; };
 const updFmt = iso => { if (!iso) return 'Before Nov 18, 2026'; const dt = new Date(iso + 'T12:00:00'), same = dt.toDateString() === new Date().toDateString(); return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + (same ? ' · Today' : ''); };
 function updCard([v, t, items], latest) {
