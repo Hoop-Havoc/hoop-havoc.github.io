@@ -823,9 +823,10 @@ body.pnl #menu .hhtr{visibility:hidden}
       <table>
         <thead><tr><th scope="col"><span hidden>Action</span></th><th scope="col" class="r">Red</th><th scope="col" class="b">Blue</th></tr></thead>
         <tbody>
-          <tr><th scope="row">Hop, or hold to shoot</th><td><kbd class="r">W</kbd></td><td><kbd class="b">↑</kbd></td></tr>
-          <tr><th scope="row">Lob</th><td><kbd class="r">E</kbd></td><td><kbd class="b">↓</kbd></td></tr>
-          <tr><th scope="row">Pass</th><td><kbd class="r">Q</kbd></td><td><kbd class="b">←</kbd></td></tr>
+          <tr><th scope="row">Hop, or hold to shoot</th><td><kbd class="r">W</kbd></td><td><kbd class="b">I</kbd> <kbd class="b">↑</kbd></td></tr>
+          <tr><th scope="row">Steer</th><td><kbd class="r">A</kbd> <kbd class="r">D</kbd></td><td><kbd class="b">J</kbd> <kbd class="b">L</kbd></td></tr>
+          <tr><th scope="row">Lob</th><td><kbd class="r">E</kbd></td><td><kbd class="b">O</kbd></td></tr>
+          <tr><th scope="row">Pass</th><td><kbd class="r">Q</kbd></td><td><kbd class="b">U</kbd></td></tr>
         </tbody>
       </table>
       <p class="keynote">Let go on the green notch for a swish. Double-tap to pump fake.</p>
@@ -1745,19 +1746,22 @@ function steerOf(ti, p) {
   if (netHost() && net.room) { const S = teams[ti].seats || [], own = S.filter(Boolean); if (p && own.length > 1) { const id = S[players.filter(q => q.team === ti).indexOf(p)]; return id ? clamp(netOwnerIn(id).steer || 0, -1, 1) : 0; } return clamp(own.reduce((a, id) => a + (netOwnerIn(id).steer || 0), 0), -1, 1); }
   if (ti === 1 && netHost()) return netIn.steer || 0;
   let s = (padSteer[ti] || 0) + (touchSteer[ti] || 0);
-  if (ti === 0) s += (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
-  else if (mode === 2) s += (keys.Period ? 1 : 0) - (keys.Comma ? 1 : 0);
+  if (ti === 0) s += mode === 2 ? (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) : steerKeys();
+  else if (mode === 2) s += (keys.Period || keys.KeyL || keys.ArrowRight ? 1 : 0) - (keys.Comma || keys.KeyJ || keys.ArrowLeft ? 1 : 0);
   return clamp(s, -1, 1);
 }
+// v206 controls: W A D (and Space) or I J L or the arrow keys hop and steer. Q / U pass, E / O lob. Two on one keyboard: left is W A D Q E, right is I J L U O (or the arrows) with K for Ultimate
+function steerKeys() { return (keys.KeyD || keys.KeyL || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.KeyJ || keys.ArrowLeft ? 1 : 0); }
+function jumpKeys() { return !!(keys.KeyW || keys.Space || keys.KeyI || keys.ArrowUp); }
 function humanPressed(ti) {
   if (netHost() && net.room) { const S = teams[ti].seats; return !!S && S.some(id => id && netOwnerPress(id)); }
   if (ti === 1 && netHost()) return netIn.press;
   if (padHeld[ti]) return true;
-  if (ti === 0) return !!(keys.KeyW || keys.Space || touchL || ((mode === 1 || mode === 3 || mode === 4) && keys.ArrowUp));
-  return !!((mode === 2 && keys.ArrowUp) || touchR);
+  if (ti === 0) return !!(keys.KeyW || keys.Space || touchL || ((mode === 1 || mode === 3 || mode === 4) && (keys.ArrowUp || keys.KeyI)));
+  return !!((mode === 2 && (keys.ArrowUp || keys.KeyI)) || touchR);
 }
 addEventListener('keydown', e => {
-  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft'].includes(e.code)) e.preventDefault();
+  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
   keys[e.code] = true; audio();
   if (!$('panel').hidden) { if (e.code === 'Escape') { keys[e.code] = false; if (htOpen) endHalftime(); else if (contestOpen) toMenu(); else { closePanel(); if (tutorial()) paused = false; } } return; }
@@ -1767,20 +1771,21 @@ addEventListener('keydown', e => {
   if ((e.code === 'Escape' || e.code === 'KeyP') && !attract && state !== 'over') togglePause();
   if (!paused && !attract) {
     // jump keys latch, so even a lightning tap during slow-mo counts (and dunk contests judge it on the spot)
-    const jt = (e.code === 'KeyW' || e.code === 'Space' || (e.code === 'ArrowUp' && mode !== 2)) ? 0 : (e.code === 'ArrowUp' && mode === 2) ? 1 : -1;
+    const rj = e.code === 'ArrowUp' || e.code === 'KeyI';   // the right-hand hop keys
+    const jt = (e.code === 'KeyW' || e.code === 'Space' || (rj && mode !== 2)) ? 0 : (rj && mode === 2) ? 1 : -1;
     if (jt >= 0) { teams[jt].latch = true; if (state === 'play') contestPress(jt); }
-    // lob: E for red (and ↓ in one-player), ↓ for blue. pass: Q for red (and ← in one-player), ← for blue
-    if (e.code === 'KeyE' || (e.code === 'ArrowDown' && mode !== 2)) lobFor(0);
-    else if (e.code === 'ArrowDown' && mode === 2) lobFor(1);
-    if (e.code === 'KeyQ' || (e.code === 'ArrowLeft' && mode !== 2)) passFor(0);
-    else if (e.code === 'ArrowLeft' && mode === 2) passFor(1);
+    // lob: E (or O in one-player), O for the right side. pass: Q (or U in one-player), U for the right side. Arrows only hop and steer now
+    if (e.code === 'KeyE' || (e.code === 'KeyO' && mode !== 2)) lobFor(0);
+    else if (e.code === 'KeyO' && mode === 2) lobFor(1);
+    if (e.code === 'KeyQ' || (e.code === 'KeyU' && mode !== 2)) passFor(0);
+    else if (e.code === 'KeyU' && mode === 2) passFor(1);
   }
   if (e.code === 'KeyM') toggleMute();
   if (e.code === 'KeyN') toggleMusic();
   if (e.code === 'KeyR' && mode === 3 && !attract && !paused && !contest) pracShuffle();
   if (tutorial() && !paused && (e.code === 'KeyS' || e.code === 'BracketRight')) tutSkip();
   if (tutorial() && !paused && (e.code === 'KeyB' || e.code === 'BracketLeft')) tutBack();
-  if (tutorial() && !paused && e.code === 'KeyL') { keys[e.code] = false; openLessons(true); return; }
+  if (tutorial() && !paused && e.code === 'KeyT') { keys[e.code] = false; openLessons(true); return; }
   if (tutorial() && !paused && e.code === 'KeyR') { tut.repeat = !tut.repeat; tut.reps = 0; pop(tut.repeat ? 'REPEAT ON: PRACTICE THIS LESSON' : 'REPEAT OFF', W / 2, 160, MUSTARD); }
   if (tutorial() && !paused && e.code === 'KeyH') { SV.tutMini = !SV.tutMini; persist(); }
   if (tutorial() && !paused && e.code === 'Enter' && tut && TUT[tut.step].final) toMenu();
@@ -1929,17 +1934,21 @@ function onRelease(ti) {
   if (h.oop > 0 || h.dive > 0) { if (!h.dived) oopDive(h); return; }
   if (tap && wasFake) return;
   if (tap && h.fakeT > 0 && !wasFake && !t.cpu) { fakeLob(h); return; }
-  if (t.pressT > TAP) throwBall(h);
+  if (t.pressT > TAP) {
+    // v206: a quick press is a hop, not a weak little shot. The shot only goes up once you've held long enough to mean it
+    if (!t.cpu && t.charge < MIN_SHOT && !(h.oop > 0)) { t.charge = 0; t.lastWasTap = !wasFake; return; }
+    throwBall(h);
+  }
 }
+const MIN_SHOT = 0.2, METER_SHOW = 0.12;   // charge needed before letting go shoots, and before the bar shows (charge fills at 1 per 0.85 s)
 /* ---------- Tutorial ---------- */
 const TUT = [
-  { cast: 'solo', key: 'hop',      need: 3, title: "Hop around", text: isTouch ? "Your player rocks left and right. Tap to hop. Hop when they lean the way you want to go." : "Your player rocks left and right. Tap W to hop. Hop when they lean the way you want to go. Hold A or D to lean that way.", big: "Tap W to hop" },
+  { cast: 'solo', key: 'hop',      need: 3, title: "Hop around", text: isTouch ? "Your player rocks left and right. Tap to hop. Hop when they lean the way you want to go." : "Your player rocks left and right. Tap W to hop. Hop when they lean the way you want to go. Hold A or D (or the arrow keys) to lean that way.", big: "Tap W to hop" },
   { cast: 'solo', key: 'catch',    need: 1, title: "Grab the ball", text: "Hop into the ball to pick it up.", big: "Hop into the ball" },
   { cast: 'solo', key: 'shot',     need: 1, title: "Shoot", text: "Hold W. A bar fills up. Let go to shoot.", big: "Hold W, then let go" },
   { cast: 'solo', key: 'green',    need: 1, title: "Hit the green", text: "Let go when the bar is on the green line. Green shots always go in!", big: "Let go on the green line" },
   { cast: 'solo', key: 'dunk',     need: 1, title: "Dunk it", text: "Hop to the hoop on the right with the ball. Get close to the rim and you dunk.", big: "Hop to the right hoop", zone: 'dunk' },
-  { cast: 'solo', key: 'selfoop',  need: 1, title: "Throw it to yourself", text: "Stand in the yellow zone. Tap E to throw the ball up high. Tap W when the circle gets small to catch and dunk it. Lob only works on the half of the court with your hoop.", big: "Tap E, then tap W", zone: 'self' },
-  { cast: 'solo', key: 'glass',    need: 1, title: "Bounce it off the board", text: "Stand in the blue zone. Hold W and let go really fast. The ball bounces off the board. Jump and catch it.", big: "Quick tap on W", zone: 'glass' },
+  { cast: 'solo', key: 'selfoop',  need: 1, title: "Throw it to yourself", text: "Stand in the yellow zone. Tap E to throw the ball up high. Tap W when the circle gets small to catch and dunk it. From far away, E throws a long lob toward your hoop.", big: "Tap E, then tap W", zone: 'self' },
   { cast: 'solo', key: 'putback',  need: 1, title: "Catch the miss", text: "The ball will bounce off the rim. Jump and catch it before it hits the floor.", big: "Jump and catch it", zone: 'dunk' },
   { cast: 'solo', key: 'fake',     need: 1, title: "Pump fake", text: "Tap W two times fast with the ball. You trick the other player into jumping.", big: "Tap W two times fast" },
   { cast: 'solo', key: 'overfill', need: 1, title: "Don't hold too long", text: "If the bar gets to the top, it shoots by itself and misses. Try it once: hold W until it shoots.", big: "Hold W until it shoots" },
@@ -1947,7 +1956,7 @@ const TUT = [
   { cast: 'solo', key: 'power',    need: 2, title: "Power-ups", text: isTouch ? "Power-ups fall from the sky as little glowing balls. Hop into one to grab it. Its icon and a timer show up by your team name. Some help you, like the jetpack, rocket and shield. Others mess with the other team, like freeze, lightning and banana. See them all in the Power-up guide. Grab 2." : "Power-ups fall from the sky as little glowing balls. Hop into one to grab it. Its icon and a timer show up in the corner by your team name. Some help you, like the jetpack, rocket and shield. Others mess with the other team, like freeze, lightning and banana. See them all in the Power-up guide (in Settings). Grab 2.", big: "Hop into the power-up" },
   { cast: 'team', key: 'pass',     need: 1, title: "Pass", text: "You have a teammate now! Tap Q to pass them the ball.", big: "Tap Q to pass" },
   { cast: 'team', key: 'cns',      need: 1, title: "Catch and shoot", text: "Pass with Q. Then hold W right away to shoot. It's easier to hit a green this way.", big: "Tap Q, then hold W" },
-  { cast: 'team', key: 'alleyoop', need: 1, title: "Alley-oop", text: "Wait until your teammate is near the hoop. Tap E to throw it up to them. Tap W when the circle gets small. Lob does nothing from your own half.", big: "Tap E, then tap W" },
+  { cast: 'team', key: 'alleyoop', need: 1, title: "Alley-oop", text: "Wait until your teammate is near the hoop. Tap E to throw it up to them. Tap W when the circle gets small. E is always a lob, never a pass.", big: "Tap E, then tap W" },
   { cast: 'team', key: 'givego',   need: 1, title: "Give and go", text: "Pass with Q. Then tap E to throw it right back to your teammate. Score for an extra point.", big: "Tap Q, then tap E" },
   { cast: 'block', key: 'snatch',  need: 1, title: "Snatch it", text: "The other player has the ball. Hop into them and touch the ball with your hand to take it.", big: "Touch the ball to snatch it" },
   { cast: 'block', key: 'stuff',   need: 1, title: "Block a dunk", text: "Someone is going to dunk on the left hoop. Stand under it. As they fly at the rim, jump and get your hand above the ball. A JUMP! sign shows you when.", big: "Jump as they reach the rim", zone: 'block' },
@@ -2052,7 +2061,7 @@ function drawTutorial() {
   lines.forEach((l, i) => ctx.fillText(l, px + 14, py + 61 + i * 16));
   if (!st.final && !isTouch && !mini) {
     ctx.font = `600 11px ${TEXT}`; ctx.fillStyle = MUTED;
-    ctx.fillText('B Back   S Next   L Lessons   R Repeat ' + (tut.repeat ? 'Off' : 'On') + '   H Hide   Esc Pause', px + 14, py + ph - 11);
+    ctx.fillText('B Back   S Next   T Lessons   R Repeat ' + (tut.repeat ? 'Off' : 'On') + '   H Hide   Esc Pause', px + 14, py + ph - 11);
   }
   if (mini && !isTouch) { ctx.font = `600 11px ${TEXT}`; ctx.fillStyle = MUTED; ctx.textAlign = 'right'; ctx.fillText('H Show', px + pw - 12, py + 29); }
   ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
@@ -2078,7 +2087,7 @@ function rimAttackTick() {
   }
   for (const c of attack.cpu) if (c.at && time >= c.at) {
     c.at = 0; contestJump(c.q, dunkSpot(hp), rand(-1, 1) * ({ rookie: 0.14, pro: 0.08, legend: 0.04 }[attract ? 'pro' : diff] || 0.08));   // the CPU misjudges a little
-    if (!teams[d.team].cpu && !attract && !attack.warned) { attack.warned = true; pop('CONTESTED!', d.Hd.x, d.Hd.y - 64, '#ff4f6d'); if (!solo()) pop(mode === 2 && d.team === 1 ? 'PASS IT OUT (←)' : 'PASS IT OUT (Q)', d.Hd.x, d.Hd.y - 96, '#ffffff'); }
+    if (!teams[d.team].cpu && !attract && !attack.warned) { attack.warned = true; pop('CONTESTED!', d.Hd.x, d.Hd.y - 64, '#ff4f6d'); if (!solo()) pop(mode === 2 && d.team === 1 ? 'PASS IT OUT (U)' : 'PASS IT OUT (Q)', d.Hd.x, d.Hd.y - 96, '#ffffff'); }
   }
   // the only way to stop it: a hand on top of the ball, on the way up or mid-dunk
   if (tutorial() && tutCast() === 'block' && !d.grounded) { slowT = Math.max(slowT, 0.25); for (const q of players) if (q.team !== d.team && !teams[q.team].cpu && !q.grounded && q.vy > 0) q.vy = Math.min(q.vy, 70); }   // ...and lets you hang at the top of your jump while they fly in   // the lesson gives you a slow-motion beat to get up there
@@ -2167,10 +2176,12 @@ function stuffDunk(p, q, hp) {
   if (vn < 0) { vx -= 1.45 * vn * nx; vy -= 1.45 * vn * ny; }        // bounce off the hand
   vx = vx * 0.5 + hvx * 0.6; vy = vy * 0.5 + hvy * 0.4;              // and ride the swing
   if (Math.sign(vx) !== away || Math.abs(vx) < 220) vx = away * Math.max(220, Math.abs(vx));   // never back through the rim
-  vx = clamp(vx, -640, 640); vy = clamp(vy, -420, 380);
   const glass = away === sB && Math.abs(hp.boardX - ball.x) < 75 && !hp.shattered;   // swatted into the backboard: pinned
+  const grab = !glass && Math.random() < 0.5;   // v206: 50/50 the blocker catches it, or swats it far
+  if (!grab && !glass) { vx = away * Math.max(Math.abs(vx) * 1.5, 700); vy = Math.min(vy, -260); }
+  vx = clamp(vx, -1100, 1100); vy = clamp(vy, -560, 380);
   ball.vx = 0; ball.vy = 0; ball.spin = away * 6; ball.trail.length = 0;
-  ball.pin = { t: glass ? 0.34 : 0.075, q, ox: ball.x - q.hand.x, oy: ball.y - q.hand.y, vx, vy, glass, sB, x: hp.boardX - sB * (ball.r + 4), y: ball.y };
+  ball.pin = { t: glass ? 0.34 : grab ? 0.12 : 0.075, q, grab, ox: ball.x - q.hand.x, oy: ball.y - q.hand.y, vx, vy, glass, sB, x: hp.boardX - sB * (ball.r + 4), y: ball.y };
   ball.thrower = q; ball.immune = 0.3; ball.shot = false; ball.dunk = false; ball.oop = false; ball.lob = null; ball.shotTeam = -1; ball.green = false;
   p.vx = away * 150; p.vy = 120; p.w += away * 3.5; p.grounded = false; p.stun = 5; p.stunBig = true; p.mood = 'sad'; p.moodT = 3;
   q.mood = 'happy'; q.moodT = 2; q.vy = Math.min(q.vy, -40); q.swatT = 0.3;   // the arm keeps swinging through
@@ -2194,16 +2205,12 @@ function lobFor(ti) {
   const h = ball.holder, t = teams[ti];
   if (state !== 'play' || !h || h.team !== ti || h.oop > 0 || h.dive > 0 || time < (h.passCD || 0)) return;
   if (h.dunkAnim) { dunkDish(h); return; }
-  if (hoops[ti] && Math.abs(hoops[ti].cx - h.x) > W / 2) return;   // wrong half of the court: the lob button does nothing
-  const mate = lobTarget(h) || (canSelfLob(h) ? h : null);
-  if (!mate) {   // no lob on: it's a pass instead
-    if (players.some(q => q.team === ti && q !== h && !(q.down > 0) && !q.iceShatter)) { passBall(h); return; }
-    if (time - (t.noLobT || -9) > 1.2) { t.noLobT = time; pop('NO LOB FROM HERE', h.Hd.x, h.Hd.y - 60, '#9aa0b8'); }
-    return;
-  }
+  // v206: the lob button only ever lobs (never a pass), from anywhere on the court. From far out it's a long, floaty lob across the court toward your hoop
+  const mate = lobTarget(h) || lobTargetFar(h) || h;
   if (mate === h && window.__lobStat) window.__lobStat('thrown', h);
   t.charge = canGlass(h, mate) && Math.abs(hoops[ti].cx - mate.x) < 120 ? 0.1 : 0.22; t.pressed = false; t.pressT = 0;   // a clean lob, never a weak shot (right by the rim it banks off the glass)
   h.passCD = time + 0.3; h.wantLob = mate;
+  if (mate === h && !canSelfLob(h)) h.lobLong = true;   // too far for a normal self-lob: throw it long, out in front toward the rim
   throwBall(h);
 }
 function armGiveGo(c) {
@@ -2253,7 +2260,7 @@ function passBall(h) {
   ball.pass = { to: mate, until: time + T + 0.35 };
   if (mate.gng && mate.gng.to === h && time < mate.gng.until) armGiveGo(mate);
   h.gng = { to: mate, until: time + 2.8 };   // pass and cut: the passer heads for the rim
-  if (!teams[h.team].cpu && !attract && !mate.gngArmed) pop(`CUTTING! LOB IT BACK (${mode === 2 && h.team === 1 ? '↓' : 'E'})`, h.Hd.x, h.Hd.y - 82, '#7fe3ff');
+  if (!teams[h.team].cpu && !attract && !mate.gngArmed) pop(`CUTTING! LOB IT BACK (${mode === 2 && h.team === 1 ? 'O' : 'E'})`, h.Hd.x, h.Hd.y - 82, '#7fe3ff');
   h.passCD = time + 0.35; h.shoot = 0.2;
   teams[h.team].charge = 0;
   tone(btb ? 340 : 260, 0.06, 'triangle', 0.05, 0.8); if (btb) pop('BEHIND THE BACK!', h.Hd.x, h.Hd.y - 50, '#ffc83d'); if (btb) hiss(0.08, 0.04);
@@ -2350,19 +2357,24 @@ function lobTarget(p) {
   }
   return best;
 }
+function lobTargetFar(p) {   // v206: any teammate closer to our hoop, however far away (the cross-court lob)
+  const hp = hoops[p.team], myD = Math.abs(hp.cx - p.x); let best = null, bd = 1e9;
+  for (const q of players) if (q.team === p.team && q !== p && !(q.down > 0) && !q.iceShatter && !q.wsplat) { const d = Math.abs(hp.cx - q.x); if (d < myD - 60 && d < bd) { bd = d; best = q; } }
+  return best;
+}
 function canSelfLob(p) {
   const d = Math.abs(hoops[p.team].cx - p.x);
   return d > 55 && d < OOP_RANGE + 70 && !(p.down > 0);
 }
-function lobPlan(mate, minRise = 70) {
+function lobPlan(mate, minRise = 70, aimX) {
   // Solve a real arc: up over everyone, then down into where the receiver's
   // hands will be at the top of a jump. Accounts for gravity and wind.
   const g = gBall(), J = jumpPower(mate, true) * Math.max(0.75, Math.cos(mate.a));
   const reach = mate.L * (1 + armK() * 0.93) - mate.headR - 6; // hand height with arms up
   const peak = J * J / (2 * court.g);                     // how high they jump
   // if they're mid-hop, lead them to where they'll land
-  let mx = mate.x;
-  if (!mate.grounded) {
+  let mx = aimX !== undefined ? aimX : mate.x;
+  if (aimX === undefined && !mate.grounded) {
     const tl = (mate.vy + Math.sqrt(mate.vy * mate.vy + 2 * court.g * Math.max(0, GROUND - mate.y))) / court.g;
     mx = clamp(mate.x + mate.vx * tl * 0.8, 30, W - 30);
   }
@@ -2389,12 +2401,15 @@ function throwBall(p) {
   const self = want === p;
   if (self) mate = p;                               // toss it up to yourself
   ball.glassed = false; ball.glass = null; ball.carom = false;
+  const long = self && p.lobLong; p.lobLong = false;
   if (mate) {
-    const L = lobPlan(mate, self ? 150 : 70);
+    const hpL = hoops[p.team], dirL = Math.sign(hpL.cx - p.x) || p.facing, farL = Math.abs(hpL.cx - p.x);
+    // a long lob: land it in the alley-oop zone near the rim, high and slow so there's time to get under it
+    const L = long ? lobPlan(mate, clamp(farL * 0.42, 170, 300), clamp(hpL.cx - dirL * Math.min(farL * 0.55, 200), 40, W - 40)) : lobPlan(mate, self ? 150 : (Math.abs(mate.x - p.x) > 360 ? clamp(Math.abs(mate.x - p.x) * 0.3, 70, 220) : 70));
     ball.vx = L.vx; ball.vy = L.vy; ball.spin = -p.facing * 5;
     oopStats.lobs++; lobFrom = { x: ball.x, team: p.team, t: time }; ball.lob = mate; ball.lobT = L.T + 0.7; ball.lobPt = { x: L.tx, y: L.ty }; ball.lobY0 = ball.y; ball.lobTop = ball.y;
     ball.lobArrive = time + L.T; ball.lobJump = time + L.T - L.tReach; ball.autoJ = false;
-    if (canGlass(p, mate) && (t.cpu ? Math.random() < 0.4 : t.charge < GLASS_MAX)) {
+    if (!tutorial() && canGlass(p, mate) && (t.cpu ? Math.random() < 0.4 : t.charge < GLASS_MAX)) {
       // aim at the glass above the rim; it re-aims at the catcher when it hits the board
       const hp = hoops[p.team], side = Math.sign(hp.boardX - W / 2), bx = hp.boardX - side * (ball.r + 4), by = hp.rimY - 50, g = gBall();
       const apexY = Math.min(ball.y, by) - clamp(Math.abs(bx - ball.x) * 0.35, 70, 150);   // up and over, then down onto the glass
@@ -4361,7 +4376,7 @@ function stepPlayers(dt) {
   };
   for (let i = 0; i < players.length; i++) for (let j = i + 1; j < players.length; j++) {
     const A = players[i], B = players[j];
-    if (A.iceShatter || B.iceShatter) continue;
+    if (A.iceShatter || B.iceShatter || (A.wsplat && A.wsplat.ph === 'ink') || (B.wsplat && B.wsplat.ph === 'ink')) continue;
     if (A.doomRun || B.doomRun || (A.celeb && ((A.celeb.kind === 'SNAKES' && A.celeb.away) || (A.celeb.kind === 'FLIPS' && (A.celeb.fl > 0 || A.celeb.dip >= 0)))) || (B.celeb && ((B.celeb.kind === 'SNAKES' && B.celeb.away) || (B.celeb.kind === 'FLIPS' && (B.celeb.fl > 0 || B.celeb.dip >= 0))))) continue;   // the runner squeezes past everyone
     if (state !== 'play' && ((A.react && A.react.to && !A.react.done) || (B.react && B.react.to && !B.react.done))) continue;   // the high-five run goes past everybody
     const fa = A.hang > 0 || !!A.dunkAnim, fb = B.hang > 0 || !!B.dunkAnim;   // a dunker is an immovable object
@@ -4401,7 +4416,7 @@ function stepPlayers(dt) {
         if (dunker && dunker.dunkAnim && victim.team !== dunker.team && ball.holder === dunker && !(victim.down > 0) && aboveBall(victim, 6)) { stuffDunk(dunker, victim, dunker.dunkAnim.hp); continue; }   // met him above the ball: that's a block
         const hpD = dunker && dunker.dunkAnim ? dunker.dunkAnim.hp || hoops[dunker.team] : null, toward = hpD ? Math.sign(hpD.cx - dunker.x) || dunker.facing : 0;
         // only the defender you actually dunk on: in front of you on the way to the rim, under the rim, and below the slam
-        const dunkedOn = hpD && (victim.x - dunker.x) * toward > -8 && Math.abs(victim.x - hpD.cx) < 100 && victim.Hd.y > dunker.hand.y - 12;
+        const dunkedOn = hpD && (victim.x - dunker.x) * toward > -14 && Math.abs(victim.x - hpD.cx) < 135 && victim.Hd.y > dunker.hand.y - 24 && !victim.wsplat;   // v206: a little more forgiving, so real posters count
         if (dunker && dunker.dunkAnim && victim.team !== dunker.team && !dunker.dunkAnim.poster && dunkedOn) {
           dunker.dunkAnim.poster = true; posterVictim(victim, dunker);
           pop('POSTERIZED!', victim.Hd.x, victim.Hd.y - 40, '#ff4f6d'); shake = Math.max(shake, 10);
@@ -4715,6 +4730,9 @@ function updateBall(dt) {
     ball.vx = 0; ball.vy = 0; ball.sq = Math.max(ball.sq, pn.glass ? 0.12 : 0.08);
     if (pn.t > 0) return;
     ball.vx = pn.glass ? -pn.sB * 70 : pn.vx; ball.vy = pn.glass ? 30 : pn.vy; ball.pin = null;
+    // v206: half of all blocks get caught. The blocker keeps it in the palm and comes down with the ball
+    if (pn.grab && pn.q && !(pn.q.down > 0) && !pn.q.wsplat && state === 'play') { ball.vx = 0; ball.vy = 0; ball.thrower = null; catchBall(pn.q); ball.protectUntil = time + 0.8; pop('AND SNATCHED IT!', pn.q.Hd.x, pn.q.Hd.y - 92, '#ffc83d'); tone(660, 0.1, 'triangle', 0.05); if (window.__E) window.__E('blockcatch'); }
+    else if (!pn.glass) { for (let i = 0; i < 10; i++) spark(ball.x, ball.y, pick(['#ff4f6d', '#ffffff']), pn.vx * rand(0.1, 0.4), pn.vy * rand(0.1, 0.4) + rand(-80, 80), true); }
   }
   if (ball.holder) {
     const p = ball.holder;
@@ -4862,7 +4880,7 @@ function updateBall(dt) {
     if (ball.immune > 0 && ball.thrower && ball.thrower.team === p.team) continue; // passes clear teammates
     if (ball.lob && p.team === ball.shotTeam) continue; // lobs sail over your own team
     if (ball.lob && ball.lob === ball.thrower && ball.vy < 0) continue;            // and self-lobs clear defenders on the way up
-    if (p.hang > 0) continue;
+    if (p.hang > 0 || p.wsplat) continue;   // v206: splatted (or flying into the wall): not on the court
     if (ball.green && ball.shot && p.team === ball.shotTeam) continue;   // a green can't be ruined by your own team
     if (collideSeg(p.F.x, p.F.y, p.Hd.x, p.Hd.y, 9 * p.scale, 0.45, p.F, p.Hd)) { if (gtH && p.team !== ball.shotTeam) ball.goaltend = gtH; else ball.green = false; ball.shot = false; }
     // raised arms swat shots away, but never from behind the shooter's back (only from the side the ball is heading)
@@ -4877,7 +4895,8 @@ function updateBall(dt) {
         const away = -Math.sign(hoops[ball.shotTeam].cx - ball.x) || -p.facing;
         let nx = ball.x - p.hand.x, ny = ball.y - p.hand.y; const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
         const reach = ball.r + 6 * p.scale; ball.x = p.hand.x + nx * reach; ball.y = p.hand.y + ny * reach;
-        ball.pin = { t: 0.07, q: p, ox: ball.x - p.hand.x, oy: ball.y - p.hand.y, vx: away * clamp(560 + Math.abs(p.hv.x) * 0.45, 560, 920), vy: clamp(-240 + p.hv.y * 0.35, -460, 240) };
+        const grab = Math.random() < 0.5;   // v206: 50/50 it's caught, or swatted way off into the stands
+        ball.pin = { t: grab ? 0.12 : 0.07, q: p, grab, ox: ball.x - p.hand.x, oy: ball.y - p.hand.y, vx: away * clamp(860 + Math.abs(p.hv.x) * 0.5, 860, 1300), vy: clamp(-340 + p.hv.y * 0.35, -620, 160) };
         ball.vx = 0; ball.vy = 0; ball.spin = away * 40; p.swatT = 0.3;
         ball.green = false; ball.shot = false; ball.shotTeam = -1; ball.oop = false; ball.lob = null;
         if (!attract && !practice() && !blockReplay && time - lastBlockReplay > 14) {
@@ -7148,7 +7167,7 @@ function drawOrb() {
 }
 const statSeen = {};
 function statusList(i) {
-  const T = teams[i], out = [], key = i && mode === 2 && !(net && net.ready) ? '→' : 'R';
+  const T = teams[i], out = [], key = i && mode === 2 && !(net && net.ready) ? 'K' : 'R';
   if (isMatchPoint(i) && state !== 'over' && !practice()) out.push({ k: 'mp', label: niceName(T.name), main: 'Match point', c: '#ffd34d', icon: 'BALL', crest: true });
   if (T.hypeReady && !hypeAuto(i)) out.push({ k: 'hr', label: ultName(i) + ' ready', main: isTouch ? 'Tap the button' : `Press ${key}`, c: '#ffd34d', icon: 'FIRE', pulse: Math.sin(time * 8) > 0 });
   else if (time < (T.hypeUntil || 0)) out.push({ k: 'ht', label: 'Ultimate on', main: niceName(ultOf(i)[1]), sec: Math.ceil(T.hypeUntil - time), c: '#ffd34d', icon: 'LIGHTNING', frac: clamp((T.hypeUntil - time) / ultOf(i)[6], 0, 1) });
@@ -7332,7 +7351,7 @@ function keyHint(x, y, items, col, right, plate = true) {
   const ws = items.map(([, l], i) => kw[i] + 7 + ctx.measureText(l).width), tw = ws.reduce((a, b) => a + b, 0) + (items.length - 1) * 14 + 20, x0 = right ? x - tw : x;
   if (plate) { const ga = ctx.globalAlpha; ctx.globalAlpha = ga * 0.88; inkTag(x0, y, tw, 36, 11, INK); ctx.globalAlpha = ga; }
   let xx = x0 + 10;
-  items.forEach(([k, l], i) => { keycap(xx, y + 6, k, col); ctx.font = `600 14px ${TEXT}`; ctx.fillStyle = CREAM; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(l, xx + kw[i] + 7, y + 17.5);
+  items.forEach(([k, l], i) => { { const nc = noCase; noCase = true; try { keycap(xx, y + 6, k, col); } finally { noCase = nc; } } ctx.font = `600 14px ${TEXT}`; ctx.fillStyle = CREAM; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(l, xx + kw[i] + 7, y + 17.5);
     if (i < items.length - 1) { ctx.fillStyle = 'rgba(255,240,207,.18)'; ctx.fillRect(xx + ws[i] + 6, y + 9, 2, 18); } xx += ws[i] + 14; });
   return tw;
 }
@@ -7594,7 +7613,7 @@ function drawMeter() {
   const h = ball.holder;
   if (h && !h.dunkAnim) {
     const t = teams[h.team];
-    if (t.pressed && t.pressT > TAP) {
+    if (t.pressed && t.pressT > TAP && (t.charge >= METER_SHOW || t.cpu)) {
       const lm = t.charge < LOB_MAX ? (lobTarget(h) || (canSelfLob(h) ? h : null)) : null, lobLabel = lm ? (t.charge < GLASS_MAX && canGlass(h, lm) ? 'GLASS ' : '') + (lm === h ? 'SELF-LOB' : 'LOB') : null;
       const lmAny = lobTarget(h) || (canSelfLob(h) ? h : null), glassOK = lmAny && canGlass(h, lmAny);
       const m = meterBar(h, t.charge, SWEET, null, 1, false, h.oop > 0 || behindBoard(h) ? 0 : greenWidth(h));   // no window when a green isn't possible; no lob zone (lob is its own button)
@@ -7682,7 +7701,7 @@ function drawHUD() {
   for (let i = 0; i < 2; i++) {
     const T = teams[i], L = i === 0, chips = [];
     if (isMatchPoint(i) && state !== 'over' && !practice()) chips.push(['Match point', MUSTARD, INK, true]);
-    if (T.hypeReady && !hypeAuto(i)) chips.push([isTouch ? `${ultName(i)} ready: tap it!` : `${ultName(i)} ready: press ${i && mode === 2 && !(net && net.ready) ? '→' : 'R'}`, '#ffd34d', INK, Math.sin(time * 8) > 0]);
+    if (T.hypeReady && !hypeAuto(i)) chips.push([isTouch ? `${ultName(i)} ready: tap it!` : `${ultName(i)} ready: press ${i && mode === 2 && !(net && net.ready) ? 'K' : 'R'}`, '#ffd34d', INK, Math.sin(time * 8) > 0]);
     else if (time < (T.hypeUntil || 0)) chips.push([`${ultName(i)} ${Math.ceil(T.hypeUntil - time)}s`, T.color, CREAM, true]);
     if (T.frozen > 0) chips.push([`Frozen ${T.frozen.toFixed(1)}s`, '#7fd4ff', INK]);
     else if (T.power) chips.push([`${Math.ceil(T.power.t)}s`, T.power.c, INK, false, T.power]);
@@ -7716,8 +7735,8 @@ function drawHUD() {
   // controls reminder for the first couple of points
   if (!attract && !autoPlay && !net && round <= 1 && state !== 'scored' && state !== 'over' && !isTouch && time - roundStart < 10) {   // v160: first point only, then out of the way
     const one = mode !== 2, ga = ctx.globalAlpha; ctx.globalAlpha = ga * 0.85 * clamp((time - roundStart) / 0.4, 0, 1) * clamp((roundStart + 10 - time) / 1, 0, 1);
-    keyHint(14, H - 50, one ? [['W/↑', 'Hop, Hold To Shoot'], ['E/↓', 'Lob'], ['Q/←', 'Pass']] : [['W', 'Hop, Shoot'], ['E', 'Lob'], ['Q', 'Pass']], teams[0].color, false);
-    if (!one) keyHint(W - 14, H - 50, [['↑', 'Hop, Shoot'], ['↓', 'Lob'], ['←', 'Pass']], teams[1].color, true);
+    keyHint(14, H - 50, one ? [['W/I/↑', 'Hop, Hold To Shoot'], ['A D/← →', 'Steer'], ['E/O', 'Lob'], ['Q/U', 'Pass']] : [['W', 'Hop, Shoot'], ['A D', 'Steer'], ['E', 'Lob'], ['Q', 'Pass']], teams[0].color, false);
+    if (!one) keyHint(W - 14, H - 50, [['I', 'Hop, Shoot'], ['J L', 'Steer'], ['O', 'Lob'], ['U', 'Pass']], teams[1].color, true);
     ctx.globalAlpha = ga;
   }
   ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'center';
@@ -9856,7 +9875,7 @@ function togglePause() {
       : `First to ${WIN}${rules().by2 ? ', win by 2' : ''}.`;
     const goal2 = typeof modeX !== 'undefined' && modeX ? ({ party: `Power Party: grab the power-ups. First to ${WIN}.`, chaos: `Havoc Mode: every point is a Havoc round. First to ${WIN}.`, gauntlet: `Gauntlet, win ${(gaunt.n || 0) + 1}: first to ${WIN}. One loss ends the run.` })[modeX] : null;
     $('pauseInfo').insertAdjacentHTML('afterbegin', `<div class="pgoal"><b>Goal</b><span>${goal2 || goal}</span></div>`);
-    $('pauseKeys').innerHTML = isTouch ? '' : mode !== 2 || (net && net.ready) ? `<div><b style="color:${teams[0].color}">You</b>${key('W or ↑', 'hop, hold to shoot')}${key('E or ↓', 'lob')}${key('Q or ←', 'pass')}</div>` : `<div><b style="color:${teams[0].color}">Left</b>${key('W', 'hop, hold to shoot')}${key('E', 'lob')}${key('Q', 'pass')}</div>` + (mode === 2 && !(net && net.ready) ? `<div><b style="color:${teams[1].color}">Right</b>${key('↑', 'hop, hold to shoot')}${key('↓', 'lob')}${key('←', 'pass')}</div>` : '');
+    $('pauseKeys').innerHTML = isTouch ? '' : mode !== 2 || (net && net.ready) ? `<div><b style="color:${teams[0].color}">You</b>${key('W, I or ↑', 'hop, hold to shoot')}${key('A D, J L or ← →', 'steer')}${key('E or O', 'lob')}${key('Q or U', 'pass')}</div>` : `<div><b style="color:${teams[0].color}">Left</b>${key('W', 'hop, hold to shoot')}${key('E', 'lob')}${key('Q', 'pass')}</div>` + (mode === 2 && !(net && net.ready) ? `<div><b style="color:${teams[1].color}">Right</b>${key('I or ↑', 'hop, hold to shoot')}${key('J L or ← →', 'steer')}${key('O', 'lob')}${key('U', 'pass')}</div>` : '');
     const tb = i => `<div class="pteam" style="--tc:${escH(teams[i].color)}"><span>${escH(niceName(teams[i].name))}</span><b>${escH(teams[i].score)}</b></div>`;
     $('pauseScore').innerHTML = practice() ? `<div class="pcourt">${niceName(court.name)}</div>` : `${tb(0)}<div class="pmid"><small>${niceName(court.name)}</small><small>First to ${escH(WIN)}</small></div>${tb(1)}`; $('bResume').focus(); }
 }
@@ -9879,8 +9898,8 @@ function pauseControls() {
     <div class="pcr"><span>Hop, hold to shoot</span><em>Tap or hold the court</em></div><div class="pcr"><span>Lob</span><em>Lob button</em></div><div class="pcr"><span>Pass</span><em>Pass button</em></div><div class="pcr"><span>Ultimate</span><em>Ultimate button</em></div></div>`;
   const k = a => a.map(x => `<kbd>${x}</kbd>`).join('');
   const two = mode === 2 && !(net && net.ready);
-  const rows = [['Hop, hold to shoot', ['W', 'Space'], ['↑']], ['Steer', ['A', 'D'], [',', '.']], ['Lob', ['E'], ['↓']], ['Pass', ['Q'], ['←']], ['Ultimate', ['R'], ['→']]];
-  const one = { 'Hop, hold to shoot': ['W', '↑'], Steer: ['A', 'D'], Lob: ['E', '↓'], Pass: ['Q', '←'], Ultimate: ['R'] };
+  const rows = [['Hop, hold to shoot', ['W', 'Space'], ['I', '↑']], ['Steer', ['A', 'D'], ['J', 'L']], ['Lob', ['E'], ['O']], ['Pass', ['Q'], ['U']], ['Ultimate', ['R'], ['K']]];
+  const one = { 'Hop, hold to shoot': ['W', 'I', '↑'], Steer: ['A', 'D', '←', '→'], Lob: ['E', 'O'], Pass: ['Q', 'U'], Ultimate: ['R', 'K'] };
   return `<div class="pctl${two ? ' two' : ' one'}">${two ? `<div class="pch"><span></span><b style="color:${teams[0].color}">Left</b><b style="color:${teams[1].color}">Right</b></div>` : ''}` +
     rows.map(([lab, a, b]) => `<div class="pcr"><span>${lab === 'Hop, hold to shoot' && !two ? 'Hop / shoot' : lab}</span>${two ? `<em>${k(a)}</em><em>${k(b)}</em>` : `<em>${k(one[lab])}</em>`}</div>`).join('') + `</div>`;
 }
@@ -9985,7 +10004,7 @@ $('b2p').addEventListener('click', () => openMulti());
 function openMulti() {
   const ic = k => MODE_ICON[k] || MODE_ICON['3-point shootout'];
   const cell = (k, n, d, icon) => `<button class="pick mpick" type="button" data-mp="${k}"><i class="micon" data-keep aria-hidden="true"><svg viewBox="0 0 24 24">${icon}</svg></i>${n}<small>${d}</small></button>`;
-  openPanel('Multiplayer', `<div class="mgrid">${cell('local', 'Same device', isTouch ? 'Two players on this screen: left half vs right half.' : 'Two players on one keyboard: W/E/Q vs the arrow keys.', '<rect x="2" y="5" width="20" height="13" rx="2"/><path d="M8 21h8" stroke="currentColor" stroke-width="2"/>')}${cell('online', 'Online', 'Send a friend a 4-letter code and play them on their own device.', ic('play online'))}</div>`, [['Back', closePanel]]);
+  openPanel('Multiplayer', `<div class="mgrid">${cell('local', 'Same device', isTouch ? 'Two players on this screen: left half vs right half.' : 'Two players on one keyboard: W A D with Q and E, vs I J L with U and O.', '<rect x="2" y="5" width="20" height="13" rx="2"/><path d="M8 21h8" stroke="currentColor" stroke-width="2"/>')}${cell('online', 'Online', 'Send a friend a 4-letter code and play them on their own device.', ic('play online'))}</div>`, [['Back', closePanel]]);
   document.querySelectorAll('#panelBody [data-mp]').forEach(b => b.addEventListener('click', () => { tone(700, 0.04, 'triangle', 0.025); if (b.dataset.mp === 'online') openOnline(); else openP2Setup(); }));
 }
 function openP2Setup() { startGame(2); }
@@ -11145,7 +11164,7 @@ function netApplyRoomTeams() {
 }
 // input in a room: each person's own button and lean
 function netOwnerIn(id) {
-  if (id === 'h') return { press: !!(keys.KeyW || keys.Space || keys.ArrowUp || touchL || touchR || padHeld[0] || padHeld[1]), steer: (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + (padSteer[0] || 0) + (padSteer[1] || 0) + (touchSteer[0] || 0) + (touchSteer[1] || 0), latch: !!net.hLatch };
+  if (id === 'h') return { press: !!(jumpKeys() || touchL || touchR || padHeld[0] || padHeld[1]), steer: steerKeys() + (padSteer[0] || 0) + (padSteer[1] || 0) + (touchSteer[0] || 0) + (touchSteer[1] || 0), latch: !!net.hLatch };
   const g = net.guests.get(id); return g ? g.inp : { press: false, steer: 0, latch: false };
 }
 function netOwnerPress(id) { const i = netOwnerIn(id); return !!(i.press || i.latch); }
@@ -11298,7 +11317,87 @@ function netDec(v, ctx) {
   return v;
 }
 // the game globals the drawing code reads (checked at start: anything missing or not settable is left out)
-const NET_G = ['iconPops', 'fxBolts', 'state', 'stateT', 'round', 'WIN', 'chaos', 'goldenRound', 'banner', 'pops', 'sub', 'flashA', 'shake', 'greenFx', 'greenBurst', 'timeScale', 'slowT', 'hitstop', 'wind', 'orb', 'powerT', 'meterFx', 'rings', 'wipe', 'crowdJump', 'quakeT',
+
+// ---- v206 posterized = SPLATTED. Get dunked on and you burst into a cloud of your team's paint, Splatoon style: it sprays the floor,
+// the walls and the screen, you're gone for a beat, then you drop back in. Paint on the court fades over the next few points
+let inkDrops = [], inkStains = [], inkScreen = [];
+function inkBurst(v, dunker) {
+  const c = teams[v.team].color, dk = teams[v.team].dark || '#222', cx = v.x + Math.sin(v.a) * v.L * 0.5, cy = Math.min(GROUND - 20, v.y - Math.cos(v.a) * v.L * 0.5);
+  const sp = Math.hypot(dunker.vx || 0, dunker.vy || 0), k = clamp(0.55 + sp / 1400, 0.55, 1.2), dir = Math.sign(v.x - dunker.x) || v.facing || 1;
+  for (let i = 0; i < Math.round(34 * k); i++) { const an = rand(-Math.PI, 0) + rand(-0.3, 0.3), spd = rand(260, 900) * k;
+    inkDrops.push({ x: cx + rand(-10, 10), y: cy + rand(-20, 20), vx: Math.cos(an) * spd + dir * rand(60, 260), vy: Math.sin(an) * spd - rand(40, 220), r: rand(5, 13) * k, c: i % 4 ? c : dk }); }
+  if (inkDrops.length > 90) inkDrops.splice(0, inkDrops.length - 90);
+  inkStain(cx, GROUND, 'f', 60 * k, c); inkStain(cx + dir * 50, GROUND, 'f', 34 * k, dk);
+  for (let i = 0; i < 3 + Math.round(3 * k); i++) inkScreen.push({ x: rand(60, W - 60), y: rand(40, H - 80), r: rand(30, 80) * k, c: i % 3 ? c : dk, t: 0, life: rand(1.8, 2.8), seed: Math.floor(Math.random() * 999), dr: rand(20, 70) });
+  if (inkScreen.length > 10) inkScreen.splice(0, inkScreen.length - 10);
+  for (let i = 0; i < 24; i++) particles.push({ x: cx + rand(-16, 16), y: cy + rand(-30, 30), vx: rand(-420, 420), vy: rand(-520, 60), c: pick([c, c, dk, '#ffffff']), life: rand(0.4, 0.8), max: 0.8, g: 1300, s: rand(3, 7) });
+  rings.push({ x: cx, y: cy, t: 0, c, big: 0.7 }); rings.push({ x: cx, y: GROUND, t: 0, c: dk, big: 0.45 });
+  hitstop = Math.max(hitstop, 0.1); shake = Math.max(shake, 18); flashA = Math.max(flashA, 0.25); slowT = Math.max(slowT, 0.55);
+  try { camFocus({ Hd: { x: cx, y: cy - 30 } }, 1.4, 1.14); } catch (e) {}
+  boom(0.18); hiss(0.5, 0.12); tone(140, 0.3, 'sine', 0.12, 0.35); setTimeout(() => tone(90, 0.35, 'sine', 0.1, 0.5), 60);
+  callout('SPLAT!', cx, cy - 90, c);
+}
+function inkStain(x, y, kind, r, c) {   // kind f = floor (flat), w = wall or glass (with drips)
+  inkStains.push({ x: Math.round(x), y: Math.round(y), k: kind, r: Math.round(r), c, a: 1, seed: Math.floor(Math.random() * 999), d: kind === 'w' ? Math.round(rand(10, 60)) : 0 });
+  if (inkStains.length > 70) inkStains.splice(0, inkStains.length - 70);
+}
+function stepInk(dt) {
+  for (let i = inkDrops.length - 1; i >= 0; i--) { const d = inkDrops[i]; d.vy += 1500 * dt; d.x += d.vx * dt; d.y += d.vy * dt;
+    if (d.y >= GROUND) { inkStain(d.x, GROUND, 'f', d.r * rand(1.6, 2.6), d.c); inkDrops.splice(i, 1); continue; }
+    if (d.x < 8 || d.x > W - 8 || d.y < 10) { inkStain(clamp(d.x, 8, W - 8), Math.max(14, d.y), 'w', d.r * rand(1.4, 2.2), d.c); inkDrops.splice(i, 1); continue; }
+    const hp = hoops.find(h => !h.shattered && Math.abs(d.x - h.boardX) < 6 && d.y > h.rimY - 120 && d.y < h.rimY + 10);
+    if (hp) { inkStain(hp.boardX, d.y, 'w', d.r * 1.6, d.c); inkDrops.splice(i, 1); } }
+  for (let i = inkScreen.length - 1; i >= 0; i--) { const sc = inkScreen[i]; sc.t += dt; if (sc.t > sc.life) inkScreen.splice(i, 1); }
+  for (const st of inkStains) st.a = Math.max(0, st.a - dt / 40);
+  if (inkStains.length && inkStains[0].a <= 0) inkStains = inkStains.filter(st => st.a > 0);
+}
+function inkBlob(x, y, r, seed, sy) {
+  ctx.beginPath(); for (let i = 0; i <= 16; i++) { const a = i / 16 * Math.PI * 2, rr2 = r * (0.7 + 0.4 * hash(seed + i * 2.3)); const px = x + Math.cos(a) * rr2, py = y + Math.sin(a) * rr2 * sy; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); } ctx.closePath(); ctx.fill();
+}
+function drawInkWorld() {
+  if (!inkStains.length && !inkDrops.length) return;
+  ctx.save();
+  for (const st of inkStains) { ctx.globalAlpha = 0.88 * Math.min(1, st.a * 3); ctx.fillStyle = st.c;
+    if (st.k === 'f') { inkBlob(st.x, st.y + 3, st.r, st.seed, 0.22); for (let j = 0; j < 4; j++) { const a = hash(st.seed + j) * Math.PI * 2; ctx.beginPath(); ctx.ellipse(st.x + Math.cos(a) * st.r * 1.35, st.y + 3 + Math.sin(a) * st.r * 0.3, 3 + hash(st.seed + j * 5) * 5, 1.5 + hash(st.seed + j * 5) * 2, 0, 0, 7); ctx.fill(); } }
+    else { inkBlob(st.x, st.y, st.r * 0.7, st.seed, 1); ctx.fillRect(st.x - 2.5, st.y, 5, st.d * Math.min(1, (1 - st.a) * 40 + 0.3)); ctx.beginPath(); ctx.arc(st.x, st.y + st.d * Math.min(1, (1 - st.a) * 40 + 0.3), 3.5, 0, 7); ctx.fill(); } }
+  ctx.globalAlpha = 1;
+  for (const d of inkDrops) { ctx.fillStyle = d.c; ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(Math.atan2(d.vy, d.vx)); ctx.beginPath(); ctx.ellipse(0, 0, d.r * 1.35, d.r * 0.8, 0, 0, 7); ctx.fill(); ctx.restore(); }
+  ctx.restore();
+}
+function drawInkScreen() {   // paint on the camera lens: splats, then drips, then it fades
+  if (!inkScreen.length || RM) return;
+  ctx.save();
+  for (const sc of inkScreen) { const pop = Math.min(1, sc.t / 0.08), fade = clamp((sc.life - sc.t) / 0.6, 0, 1); ctx.globalAlpha = 0.82 * fade; ctx.fillStyle = sc.c;
+    inkBlob(sc.x, sc.y, sc.r * (0.5 + 0.5 * pop), sc.seed, 1);
+    for (let j = 0; j < 3; j++) { const dx = (hash(sc.seed + j) - 0.5) * sc.r * 1.1, len = sc.dr * (0.4 + hash(sc.seed + j * 3)) * Math.min(1, sc.t / 1.2), w = 4 + hash(sc.seed + j * 7) * 5; ctx.fillRect(sc.x + dx - w / 2, sc.y, w, sc.r * 0.6 + len); ctx.beginPath(); ctx.arc(sc.x + dx, sc.y + sc.r * 0.6 + len, w * 0.65, 0, 7); ctx.fill(); }
+    ctx.globalAlpha = 0.25 * fade; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(sc.x - sc.r * 0.3, sc.y - sc.r * 0.35, sc.r * 0.25, sc.r * 0.12, -0.5, 0, 7); ctx.fill(); }
+  ctx.restore();
+}
+// the splatted player: gone (just a puddle) for a beat, then they drop back in where they were
+startWallSplat = function (v, dunker) {
+  inkBurst(v, dunker);
+  if (ball.holder === v) knockLoose(null);
+  v.wsplat = { ph: 'ink', t: 0, hold: 1.7, x: clamp(v.x, 40, W - 40) };
+  v.down = 9; v.downCD = 9; v.posterT = 9; v.timber = 0; v.timberDir = 0; v.fell = true; v.vx = 0; v.vy = 0; v.w = 0; v.dizzy = 0;
+};
+{ const _sw = stepWallSplat; stepWallSplat = function (p, dt) {
+    const S = p.wsplat; if (S.ph !== 'ink') return _sw(p, dt);
+    S.t += dt; p.x = S.x; p.y = GROUND; p.a = 0; p.w = 0; p.vx = 0; p.vy = 0; p.grounded = true; syncPts(p);
+    if (S.t >= S.hold) {   // back in: a little splash and a squashy landing
+      p.wsplat = null; p.down = 0; p.downCD = 0.8; p.posterT = 0; p.fell = false; p.rising = 0.35; p.squash = 0.4; p.stun = 0.25; p.facing = p.team === 0 ? 1 : -1;
+      const c = teams[p.team].color; for (let i = 0; i < 16; i++) particles.push({ x: p.x + rand(-20, 20), y: GROUND - rand(2, 14), vx: rand(-200, 200), vy: rand(-320, -80), c: pick([c, '#ffffff']), life: rand(0.35, 0.6), max: 0.6, g: 1200, s: rand(2.5, 5) });
+      rings.push({ x: p.x, y: GROUND, t: 0, c, big: 0.25 }); tone(520, 0.08, 'triangle', 0.05, 1.6);
+    }
+    return true; }; }
+{ const _dp = drawPlayer; drawPlayer = function (p) { if (p.wsplat && p.wsplat.ph === 'ink') return; _dp(p); }; }
+{ const _ff = drawFloorFx; drawFloorFx = function () { _ff.apply(this, arguments); try { drawInkWorld(); } catch (e) {} }; }
+{ const _wf = drawWorldFx; drawWorldFx = function () { _wf.apply(this, arguments); try { drawInkScreen(); } catch (e) {} }; }
+{ const _sp = stepPlayers; stepPlayers = function (dt) { _sp(dt); try { stepInk(dt); } catch (e) {} }; }
+{ const _sg = startGame; startGame = function () { inkDrops = []; inkStains = []; inkScreen = []; return _sg.apply(this, arguments); }; const _tm = toMenu; toMenu = function () { inkDrops = []; inkStains = []; inkScreen = []; return _tm.apply(this, arguments); }; }
+{ const _pv = posterVictim; posterVictim = function (v, dunker) {   // a poster is worth something: hype for the dunker's team, and the crowd goes up
+    _pv(v, dunker);
+    try { if (!attract) { hypeAdd(dunker.team, 0.25); crowdJump = Math.max(crowdJump || 0, 1.3); roar(1.8, 0.14); const T = teams[dunker.team]; if (T.stats) T.stats.posters = (T.stats.posters || 0) + 1; } } catch (e) {} }; }
+const NET_G = ['inkDrops', 'inkStains', 'inkScreen', 'iconPops', 'fxBolts', 'state', 'stateT', 'round', 'WIN', 'chaos', 'goldenRound', 'banner', 'pops', 'sub', 'flashA', 'shake', 'greenFx', 'greenBurst', 'timeScale', 'slowT', 'hitstop', 'wind', 'orb', 'powerT', 'meterFx', 'rings', 'wipe', 'crowdJump', 'quakeT',
   'fxStreaks', 'fxFlares', 'fxBulbs', 'fxSwipes', 'fxSkids', 'goalCount', 'halfDone', 'roundStart', 'quietIntro', 'replay', 'attack', 'recentDunks', 'blockReplay', 'htOpen', 'lastTouchT', 'pregame', 'havocCard', 'havocHold', 'doom', 'hypeFlash', 'pendingReplay', 'mvpT', 'shots', 'greenBurst', 'paused']
   .filter((n, i, a) => a.indexOf(n) === i && n !== 'paused').filter(n => { try { eval(`${n} = ${n};`); return true; } catch (e) { return false; } });
 const netGet = eval(`() => ({ ${NET_G.join(', ')} })`);
@@ -11405,9 +11504,9 @@ function netRecv(m) {
 // guest: draw the host's game ~90ms behind, gliding between snapshots
 function netGuestFrame(now) {
   // send our button state
-  const pr = !!(keys.KeyW || keys.Space || keys.ArrowUp || touchL || touchR || padHeld[0] || padHeld[1]);
+  const pr = !!(jumpKeys() || touchL || touchR || padHeld[0] || padHeld[1]);
   if (pr !== netGPress) { netGPress = pr; net.conn.send({ t: 'in', p: pr ? 1 : 0 }); }
-  { const sg = clamp((keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + (padSteer[0] || 0) + (touchSteer[0] || 0), -1, 1); if (sg !== (net.gSteer || 0)) { net.gSteer = sg; net.conn.send({ t: 'st', s: sg }); } }
+  { const sg = clamp(steerKeys() + (padSteer[0] || 0) + (touchSteer[0] || 0), -1, 1); if (sg !== (net.gSteer || 0)) { net.gSteer = sg; net.conn.send({ t: 'st', s: sg }); } }
   if (!netFull && now - (net.kfAsk || 0) > 1000) { net.kfAsk = now; net.conn.send({ t: 'kf' }); }   // v201: joined mid-stream or lost a frame: ask for everything
   if (!netBuf.length) return;
   const rt = now - netOff - netDelay;
@@ -11460,8 +11559,8 @@ roar = function (...a) { if (netHost() && netSfx.length < 40) netSfx.push(['r', 
 { const _lob = lobFor, _pass = passFor;
   lobFor = ti => { if (netGuest()) { net.conn.send({ t: 'lob' }); return; } return _lob(ti); };
   passFor = ti => { if (netGuest()) { net.conn.send({ t: 'pass' }); return; } return _pass(ti); }; }
-// keys while online: the host uses W/E/Q or the arrows for the left side; the guest's keys go to the host
-const NET_KEYS = { KeyW: 'KeyW', Space: 'KeyW', ArrowUp: 'KeyW', KeyE: 'KeyE', ArrowDown: 'KeyE', KeyQ: 'KeyQ', ArrowLeft: 'KeyQ' };
+// keys while online: W/I/↑ hop, E/O lob, Q/U pass, steering on A D, J L or the arrows; the guest's keys go to the host
+const NET_KEYS = { KeyW: 'KeyW', Space: 'KeyW', ArrowUp: 'KeyW', KeyI: 'KeyW', KeyE: 'KeyE', KeyO: 'KeyE', KeyQ: 'KeyQ', KeyU: 'KeyQ' };
 addEventListener('keydown', e => {
   if (!net || !net.ready || !NET_KEYS[e.code] || !$('panel').hidden || (e.target && e.target.tagName === 'INPUT')) return;
   e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat) return; audio();
@@ -11482,7 +11581,7 @@ addEventListener('pointerdown', e => { if (pregame && !paused && pregame.t > 0.6
 addEventListener('keydown', e => {
   if (e.repeat || paused || attract || !$('panel').hidden || (e.target && e.target.tagName === 'INPUT')) return;
   if (e.code === 'KeyR' && !(state === 'over')) { if (netGuest()) { net.conn.send({ t: 'hype' }); e.stopImmediatePropagation(); return; } { const T = netHost() && net.room ? netMyTeam() : 0; if (T >= 0 && teams[T].hypeReady && !teams[T].cpu) { activateHype(T); e.stopImmediatePropagation(); } } }
-  if (e.code === 'ArrowRight') { if (netGuest()) { net.conn.send({ t: 'hype' }); return; } if (mode === 2 && !(net && net.ready) && teams[1].hypeReady) activateHype(1); }
+  if (e.code === 'KeyK') { if (netGuest()) { net.conn.send({ t: 'hype' }); return; } if (mode === 2 && !(net && net.ready)) { if (teams[1].hypeReady) activateHype(1); } else if (!(state === 'over')) { const T = netHost() && net.room ? netMyTeam() : 0; if (T >= 0 && teams[T].hypeReady && !teams[T].cpu) activateHype(T); } }
 }, true);
 addEventListener('beforeunload', () => { try { net && net.conn && net.conn.send({ t: 'bye' }); } catch (e) {} });
 
@@ -11617,7 +11716,7 @@ const TOUR = [
 ];
 let tourI = -1, tourRaf = 0, tourOpen = null;
 function tourCtl() {
-  return isTouch ? 'Tap or hold the court to hop and shoot. Use the Lob, Pass and Ultimate buttons on screen.' : '<kbd>W</kbd> or <kbd>↑</kbd> to hop, hold to shoot. <kbd>E</kbd> lob, <kbd>Q</kbd> pass, <kbd>A</kbd> <kbd>D</kbd> steer, <kbd>R</kbd> Hype Time.';
+  return isTouch ? 'Tap or hold the court to hop and shoot. Use the Lob, Pass and Ultimate buttons on screen.' : '<kbd>W</kbd>, <kbd>I</kbd> or <kbd>↑</kbd> to hop, hold to shoot. <kbd>E</kbd> or <kbd>O</kbd> lob, <kbd>Q</kbd> or <kbd>U</kbd> pass, <kbd>A</kbd> <kbd>D</kbd>, <kbd>J</kbd> <kbd>L</kbd> or the arrows steer, <kbd>R</kbd> Hype Time.';
 }
 function tourEnsure(want) {
   if (!want && document.body.classList.contains('hxpage')) { closePanel(true); tourOpen = null; return; }   // home steps need the home screen
@@ -13003,6 +13102,7 @@ html body .hx-lbc{flex:1 1 0;min-height:0;overflow:hidden}
 const GAME_VERSION = 207;
 const UPDATES = [
   [207, 'Star players, skill tree, quests', ['Star players have their own page in Career: big cards with each star\'s perk, and 7 new stars (20 in all). In 1v1 you now play as your star; in 2v2 and 3v3 they play next to you.', 'The skill tree is back and much longer: five branches (Shooting, Hops, Speed, Hands and the new Hype), 20 nodes each, a keystone every 5th node and new tiers at levels 10, 30 and 55. Keystones like Sky dunker and Pickpocket add new moves.', 'Your skills and star now work in every game against the CPU, whatever team you play as. Online and same-screen games stay level.', 'Quests: daily, weekly and monthly sets in the new Quests tab. Claim XP and coins for each one, swap one daily quest a day, and clear a set to open its bonus chest.', 'Six new score effects: Paper Plane, Sunflower Toss, Cherry Blossom, Butterflies, Trophy Lift and Diamond Drop. Pixel Blast, Make It Rain and Mixtape are redrawn.']],
+  [206, 'New keys, lobs, blocks and splats', ['New keys: hop with W, I or the up arrow, and steer with A and D, J and L, or the left and right arrows. Pass is Q or U, lob is E or O, and K sets off the Ultimate for the right-hand player.', 'Two on one keyboard: left is W A D with Q and E, right is I J L with U and O.', 'E is always a lob now, never a pass. From far away it throws a long lob across the court toward your hoop.', 'A quick press is just a hop. The shot bar only shows, and the ball only goes up, once you hold long enough, so no more tiny accidental shots.', 'Blocks: half the time the blocker catches the ball, the other half it gets swatted far away.', 'Get dunked on and you splat into paint all over the floor, the walls and the screen, then drop back in. Posters also fill the dunker\'s Ultimate.', 'The tutorial no longer has the off the glass lesson.']],
   [204, 'Dragons and lassos', ['Dragon Castle greens: a green dragon swoops in breathing fire, you leap and slash it out of the sky, and it crashes down and stays there next to the red one. Then lightning hits your sword.', 'Dusty Ranch greens: you spin the lasso, throw it down flat on the floor and do a hoedown in the loop.', 'No more GAME OVER or Insert coin on green animations.', 'The Neon Arcade court is gone.']],
   [203, 'Chat in online rooms', ['The lobby chat is now on the Play Online screen and inside online rooms, so you can tell people your room code while you wait.', 'In a room, tap Share code to post your code in chat. Anyone can tap Join on that message to hop straight into your room.', 'Same chat rules as before: 120 characters, a short cooldown, swear words starred out, links removed, and Mute on every name.']],
   [202, 'Same version online', ['Online: both players now need the same version of the game. If one of you is out of date, the game says who and offers an Update now button, instead of starting a match where one screen freezes.']],
@@ -13232,7 +13332,7 @@ const UPDATES = [
   [47, 'Polish Drop', ['Custom title cards for every court, better blocks, behind-the-back passes, real power-up icons and ice blocks.']],
   [46, 'New Look', ['A full UI revamp, court celebrations, and baskets that always count.']],
 ];
-const UPD_DATES = {207: '2026-12-12', 204: '2026-12-12', 203: '2026-12-07', 202: '2026-12-07', 201: '2026-12-07', 200: '2026-12-07', 199: '2026-12-07', 198: '2026-12-07', 197: '2026-12-07', 195: '2026-12-07', 194: '2026-12-07', 192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
+const UPD_DATES = {207: '2026-12-12', 206: '2026-12-12', 204: '2026-12-12', 203: '2026-12-07', 202: '2026-12-07', 201: '2026-12-07', 200: '2026-12-07', 199: '2026-12-07', 198: '2026-12-07', 197: '2026-12-07', 195: '2026-12-07', 194: '2026-12-07', 192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
 const updDate = v => { if (UPD_DATES[v]) return UPD_DATES[v]; if (v < 63) return ''; for (let x = v + 1; x <= GAME_VERSION; x++) if (UPD_DATES[x]) return UPD_DATES[x]; return ''; };
 const updFmt = iso => { if (!iso) return 'Before Nov 18, 2026'; const dt = new Date(iso + 'T12:00:00'), same = dt.toDateString() === new Date().toDateString(); return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + (same ? ' · Today' : ''); };
 function updCard([v, t, items], latest) {
