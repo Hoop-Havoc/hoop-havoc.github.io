@@ -10248,9 +10248,14 @@ async function acctEmail(mode) {
     } else { const j = await sb('/auth/v1/token?grant_type=password', { method: 'POST', body: JSON.stringify({ email: em, password: pw }) }, false); acctFromToken(j); acctState = ''; await acctPull(true); }
   } catch (e) { acctState = /invalid login/i.test(e.message) ? 'That email and password don\'t match. Made your account with Google? Tap Continue with Google once, then pick Set a password in your account. After that, typing your email works too.' : /not confirmed/i.test(e.message) ? 'This account still needs its email confirmed. Use Continue with Google if it\'s a Gmail, or check your inbox.' : /already registered/i.test(e.message) ? 'That email already has an account (maybe from Google). Sign in, or use Continue with Google.' : e.message; acctUI(); }
 }
-function acctGoogle() {
+async function acctGoogle() {
   if (!/github\.io$/i.test(location.hostname) && !/localhost/.test(location.hostname)) { acctState = 'Google sign-in works on hoop-havoc.github.io. Open the game there to use it.'; acctUI(); return; }
-  location.href = `${SB_URL}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(location.origin + location.pathname)}`;
+  // v211: PKCE. Google sends back a one-time code, and only this browser (which holds the matching secret) can swap it for a sign-in, so no tokens show in the address bar
+  let pk = '';
+  try { const b64 = a => btoa(String.fromCharCode(...new Uint8Array(a))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const v = b64(crypto.getRandomValues(new Uint8Array(48))), ch = b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)));
+    localStorage.setItem('hh-pkce', JSON.stringify({ v, at: Date.now() })); pk = `&code_challenge=${ch}&code_challenge_method=s256`; } catch (e) {}
+  location.href = `${SB_URL}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(location.origin + location.pathname)}${pk}`;
 }
 async function acctSaveUser() {
   const v = String(($('acUser') || {}).value || '').trim();
@@ -10301,8 +10306,16 @@ function acctWire() {
 // coming back from Google, or from an email link: the tokens arrive in the address bar
 async function acctBoot() {
   acctLoad();
-  const h = location.hash || '';
-  if (/access_token=|error_description=/.test(h)) {
+  const h = location.hash || '', qs = new URLSearchParams(location.search); let pkDone = false;
+  if (qs.get('code') || qs.get('error_description')) {   // v211: back from Google with a PKCE code
+    const code = qs.get('code'), err = qs.get('error_description'); let pk = null; try { pk = JSON.parse(localStorage.getItem('hh-pkce') || 'null'); localStorage.removeItem('hh-pkce'); } catch (e) {}
+    ['code', 'error', 'error_code', 'error_description', 'state'].forEach(k => qs.delete(k)); history.replaceState(null, '', location.pathname + (qs.toString() ? '?' + qs : '') + h);
+    if (err) setTimeout(() => toast("Couldn't sign in", err), 800);
+    else if (code && pk && pk.v) { pkDone = true; try { const j = await sb('/auth/v1/token?grant_type=pkce', { method: 'POST', body: JSON.stringify({ auth_code: code, code_verifier: pk.v }) }, false); acctFromToken(j); await acctUser(); await acctPull(true); }
+      catch (e) { acct = null; acctSave(); setTimeout(() => toast("Couldn't sign in", 'Try Sign in with Google again.'), 800); } }
+  }
+  if (pkDone) {}
+  else if (/access_token=|error_description=/.test(h)) {
     const q = {}; h.slice(1).split('&').forEach(kv => { const i = kv.indexOf('='); if (i > 0) q[decodeURIComponent(kv.slice(0, i))] = decodeURIComponent(kv.slice(i + 1).replace(/\+/g, ' ')); });
     history.replaceState(null, '', location.pathname + location.search);
     if (q.error_description) { setTimeout(() => toast("Couldn't sign in", q.error_description), 800); }
@@ -12910,6 +12923,23 @@ function onlineNow() {
   // and anyone whose copy stops checking in (it re-announces itself every minute) drops off after 2.5 minutes, so dead phones and old tabs don't linger
   const IDLE = 5 * 60000, REFRESH = 60000, STALE = 150000;
   let here = !document.hidden, tracked = false, lastTrack = 0, lastInput = Date.now(), sentW = '';
+  // v211: each entry carries a tag the server signed for that player (hh_who_tag), and the list shows the name the server has for the tag (hh_who),
+  // so nobody can show up under someone else's name. who is null until the server answers, false if it isn't set up (then names are taken as sent)
+  let who = null, myTag = '', myTagFor = '', myTagAt = 0, tagBusy = false, sentTag = '', whoBusy = false;
+  const names = {};   // tag -> { n, at }
+  const tagFor = () => (typeof acct !== 'undefined' && acct && acct.id) || (typeof lbGuest !== 'undefined' && lbGuest && lbGuest.id) || '';
+  const getTag = async () => { const id = tagFor(); if (who === false || tagBusy) return; if (!id && !(SV && SV.username)) { myTag = ''; return; } if (id && id === myTagFor && Date.now() - myTagAt < 12 * 3600000) return;
+    tagBusy = true; try { const tok = typeof acct !== 'undefined' && acct && acct.id ? ((await acctFresh()) ? acct.access_token : null) : ((await lbGuestAuth()) || {}).access_token; if (!tok) return;
+      const t = await cloud.rpc('hh_who_tag', {}, tok); if (typeof t === 'string' && t) { myTag = t; myTagFor = tagFor(); myTagAt = Date.now(); track(); } }
+    catch (e) { if (e.status === 404) who = false; } finally { tagBusy = false; } };
+  const verify = async () => { if (who === false || whoBusy) return; const t = Date.now(), want = new Set();
+    for (const metas of Object.values(state)) for (const x of metas || []) { const g = x && typeof x.t === 'string' ? x.t.slice(0, 200) : ''; if (g && g !== myTag && (!names[g] || t - names[g].at > 180000 || names[g].c !== x.name)) want.add(g); }
+    if (!want.size) return; whoBusy = true;
+    try { const tags = [...want].slice(0, 60), claim = {}; for (const metas of Object.values(state)) for (const x of metas || []) if (x && tags.includes(x.t)) claim[x.t] = x.name;
+      const r = await fetch(SB_URL + '/rest/v1/rpc/hh_who', { method: 'POST', headers: { apikey: SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ tags }) });
+      if (r.status === 404) { who = false; show(); return; } if (!r.ok) return; const rows = await r.json(); who = true;
+      for (const g of tags) names[g] = { n: '', at: Date.now(), c: claim[g] }; for (const x of Array.isArray(rows) ? rows : []) if (x && names[x.tag]) names[x.tag].n = String(x.n || '').replace(/[<>]/g, '').trim().slice(0, 20);
+      show(); } catch (e) {} finally { whoBusy = false; } };
   const seen = {};   // phx_ref -> when this copy last heard that entry announced (local clock, so other people's clocks don't matter)
   const stamp = metas => { const t = Date.now(); for (const x of metas || []) if (x && x.phx_ref) seen[x.phx_ref] = t; };
   const live = () => { const t = Date.now(), out = {}; for (const [k, metas] of Object.entries(state)) { const ok = metas.filter(x => x && t - (seen[x.phx_ref] || 0) < STALE); if (ok.length) out[k] = ok; } return out; };
@@ -12939,7 +12969,7 @@ function onlineNow() {
   // v200: the count is the people in the list. One per username (the same player in two tabs or on two devices counts once, you included),
   // and players with no username yet (still picking one, or on an old version) are neither listed nor counted
   const people = () => { const now = live(), mine = !!(now[me] && now[me].length), myName = mine ? (onlineName() || 'Guest') : '', seenN = new Set(myName ? [myName.toLowerCase()] : []), named = [], where = {};
-    for (const [k, metas] of Object.entries(now)) { if (k === me) continue; const x0 = metas.find(x => { const v = String((x && x.name) || '').replace(/[<>]/g, '').trim().slice(0, 20); return v && !nameBad(v); }); const n = x0 ? String(x0.name).replace(/[<>]/g, '').trim().slice(0, 20) : ''; if (!n || seenN.has(n.toLowerCase())) continue; seenN.add(n.toLowerCase()); named.push(n); where[n] = String(x0.w || '').replace(/[^A-Za-z0-9 ]/g, '').slice(0, 22); }
+    for (const [k, metas] of Object.entries(now)) { if (k === me) continue; const nmOf = x => who === false ? String((x && x.name) || '').replace(/[<>]/g, '').trim().slice(0, 20) : (x && typeof x.t === 'string' && names[x.t] ? names[x.t].n : ''); const x0 = metas.find(x => { const v = nmOf(x); return v && !nameBad(v); }); const n = x0 ? nmOf(x0) : ''; if (!n || seenN.has(n.toLowerCase())) continue; seenN.add(n.toLowerCase()); named.push(n); where[n] = String(x0.w || '').replace(/[^A-Za-z0-9 ]/g, '').slice(0, 22); }
     named.sort((x, y) => x.localeCompare(y, undefined, { sensitivity: 'base' }));
     return { myName, named, where, n: named.length + (myName ? 1 : 0) }; };
   const list = () => { const pop = $('hxWho'); if (!pop) return;
@@ -12954,7 +12984,7 @@ function onlineNow() {
   const busIn = (ev, p) => { try { if (typeof lobbyChat !== 'undefined' && lobbyChat) lobbyChat.in(ev, p); } catch (e) {} };
   const track = () => { if (!joined) return;
     if (!here) { if (tracked) { tracked = false; send(TOPIC, 'presence', { type: 'presence', event: 'untrack' }); } return; }
-    sent = onlineName(); sentW = whereNow(); tracked = true; lastTrack = Date.now(); send(TOPIC, 'presence', { type: 'presence', event: 'track', payload: { at: lastTrack, name: sent || null, guest: !sent, w: sentW } }); };
+    sent = onlineName(); sentW = whereNow(); sentTag = myTag; tracked = true; lastTrack = Date.now(); const pl = { at: lastTrack, name: sent || null, guest: !sent, w: sentW }; if (myTag) pl.t = myTag; send(TOPIC, 'presence', { type: 'presence', event: 'track', payload: pl }); };
   const away = () => { const h = !document.hidden && Date.now() - lastInput < IDLE; if (h !== here) { here = h; track(); show(); } };
   const connect = () => {
     let sock; try { sock = ws = new WebSocket(WS); } catch (e) { return; }
@@ -12974,7 +13004,7 @@ function onlineNow() {
     ws.onclose = () => { if (ws !== sock) return; clearInterval(beat); ws = null; joined = false; tracked = false; state = {}; show(); clearTimeout(retry); retry = setTimeout(connect, wait); wait = Math.min(wait * 2, 60000); };
     ws.onerror = () => { try { ws && ws.close(); } catch (e) {} };
   };
-  setInterval(() => { away(); if (joined && here && (onlineName() !== sent || Date.now() - lastTrack > REFRESH || (whereNow() !== sentW && Date.now() - lastTrack > 2500))) track(); show(); }, 3000);   // signed in, out, or changed username, or a minute passed: re-announce; and drop anyone gone quiet
+  setInterval(() => { away(); getTag(); verify(); if (joined && here && (onlineName() !== sent || myTag !== sentTag || Date.now() - lastTrack > REFRESH || (whereNow() !== sentW && Date.now() - lastTrack > 2500))) track(); show(); }, 3000);   // signed in, out, or changed username, or a minute passed: re-announce; and drop anyone gone quiet
   for (const ev of ['pointerdown', 'pointermove', 'keydown', 'touchstart', 'wheel']) addEventListener(ev, () => { lastInput = Date.now(); if (!here) away(); }, { capture: true, passive: true });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) lastInput = Date.now(); away(); if (!document.hidden && !ws) { clearTimeout(retry); wait = 2000; connect(); } });
   addEventListener('pagehide', () => { here = false; track(); try { ws && ws.close(); } catch (e) {} });   // closing the tab or app leaves the list right away instead of waiting for the server to time out
@@ -13139,6 +13169,7 @@ let lobbyChat = null;
   const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const hue = s => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % 360; };
   // ---- state
+  let srv = null, srvName = '', lastId = 0, pulling = false, pullAgain = false, pullAt = 0, pullT = 0;   // v211: srv is true once the server chat answers, false if it isn't set up (then the old way)
   let floatOn = false, popHook = null, log = [], seen = new Set(), muted = LS('hh-chat-mute', []), unread = 0, gotHist = false, histWait = {}, rate = {}, sentAt = [], lastText = '', note = '', noteT = 0, ask = '';
   if (!Array.isArray(muted)) muted = [];
   const fromNet = (m, old) => {   // check and tidy a message from someone else; returns null to drop it
@@ -13201,9 +13232,41 @@ let lobbyChat = null;
     for (const v of live()) { v.inp.disabled = v.btn.disabled = !ok; v.inp.placeholder = ok ? PH : 'Chat is connecting…';
       if (v.share) { v.share.hidden = !code; v.share.disabled = !ok; v.share.textContent = code ? `Share code ${code}` : 'Share room code'; }
       v.foot.innerHTML = note ? esc(note) : `Be nice. Chat as <b data-keep>${esc(myName())}</b>${muted.length ? ' · <button type="button" class="hx-link" data-unmute>Unmute all</button>' : ''}`; } };
-  const myName = () => (typeof onlineName === 'function' && onlineName()) || guestName;
-  const render = () => { const me = myId(), code = inRoom();
-    const rows = log.filter(m => !muted.includes(m.u)).map(m => { const mine = m.u === me, tm = new Date(m.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const myName = () => (typeof onlineName === 'function' && onlineName()) || srvName || guestName;
+  const srvMe = () => { const id = (typeof acct !== 'undefined' && acct && acct.id) || (typeof lbGuest !== 'undefined' && lbGuest && lbGuest.id) || ''; return id ? 's:' + id : ''; };
+  // ---- v211: messages live on the server (supabase/server-fixes.sql). It sets who sent each one, their name and the time, so nobody can post as someone else.
+  // The channel only carries a "chat-new" ping; everyone who hears it fetches the new messages from the server, so a faked ping shows nothing.
+  const fromSrv = x => { if (!x || x.id == null) return null; const id = 's' + x.id, u = clean(x.u, 42), t = tidy(x.t); if (!u || !t || seen.has(id)) return null;
+    const rc = typeof x.rc === 'string' && RC.test(x.rc) && !badWord(x.rc) ? x.rc : ''; return { id, u, n: tidyName(x.n) || (x.g ? 'Guest' : 'Player'), g: !!x.g, t, at: Math.min(+x.at || Date.now(), Date.now()), rc }; };
+  const legacy = () => { if (!gotHist && onlineBus && onlineBus.ok()) onlineBus.say('chat-hi', { k: onlineBus.me }); };
+  const pull = async () => {   // fetch messages newer than the last one we have
+    if (srv === false) return; if (pulling) { pullAgain = true; return; }
+    const wait = pullAt + 700 - Date.now(); if (wait > 0) { clearTimeout(pullT); pullT = setTimeout(pull, wait); return; }
+    pulling = true; pullAt = Date.now();
+    try {
+      const r = await fetch(SB_URL + '/rest/v1/rpc/hh_chat_since', { method: 'POST', headers: { apikey: SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ after: lastId }) });
+      if (r.status === 404) { srv = false; legacy(); return; }
+      if (!r.ok) return; const rows = await r.json(); const first = srv === null; srv = true; if (!Array.isArray(rows)) return;
+      const me = srvMe(); let fresh = 0;
+      for (const x of rows) { if (+x.id > lastId) lastId = +x.id; const m = fromSrv(x); if (!m) continue; add(m); if (!first && m.u !== me && !muted.includes(m.u)) { fresh++; if (!shown()) { unread++; try { popHook && popHook(m); } catch (e) {} } } }
+      if (rows.length || first) { render(); dot(); }
+      if (fresh && shown() && !document.body.classList.contains('ingame')) try { tone(1180, 0.035, 'triangle', 0.018); } catch (e) {}
+    } catch (e) {} finally { pulling = false; if (pullAgain) { pullAgain = false; pull(); } } };
+  const chatToken = async () => { try { if (typeof acct !== 'undefined' && acct && acct.id) return (await acctFresh()) ? acct.access_token : null; const g = await lbGuestAuth(); return g && g.access_token; } catch (e) { return null; } };
+  const srvSend = async (t, rc, v, raw) => {
+    const back = () => { if (v && v.inp && !v.inp.value) v.inp.value = raw; };
+    const tok = await chatToken(); if (!tok) { flash("Chat couldn't connect you. Try again in a moment."); back(); return; }
+    let j;
+    try { j = await cloud.rpc('hh_chat_say', { body: t, rc: rc || null }, tok); }
+    catch (e) { const msg = String(e.message || '');
+      if (e.status === 404) { srv = false; legacy(); sentAt = sentAt.slice(0, -1); lastText = ''; if (!send(raw, rc, v)) back(); return; }
+      sentAt = sentAt.slice(0, -1); lastText = ''; back();
+      flash(/slow down/i.test(msg) ? 'Slow down a bit, then try again.' : /repeat/i.test(msg) ? 'You just said that.' : /banned/i.test(msg) ? "You can't use chat right now." : "Your message didn't send. Try again in a moment."); return; }
+    const m = fromSrv(j); if (j && j.g && j.n) srvName = String(j.n).slice(0, 20); if (j && +j.id > lastId) lastId = +j.id;
+    if (m) { add(m); for (const x of live()) x.ul.dataset.r = ''; render(); }
+    if (onlineBus) onlineBus.say('chat-new', {}); try { tone(980, 0.05, 'triangle', 0.03); } catch (e) {} };
+  const render = () => { const me = myId(), me2 = srvMe(), code = inRoom();
+    const rows = log.filter(m => !muted.includes(m.u)).map(m => { const mine = m.u === me || (!!me2 && m.u === me2), tm = new Date(m.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
       const join = m.rc && !mine && m.rc !== code ? `<button type="button" class="hx-join" data-keep data-join="${esc(m.rc)}">Join ${esc(m.rc)}</button>` : '';
       return `<li class="${mine ? 'me' : ''}${m.g ? ' g' : ''}" title="${esc(tm)}"><button type="button" class="hx-nm"${mine ? ' disabled' : ` data-u="${esc(m.u)}" data-id="${esc(m.id)}"`} style="color:hsl(${hue(m.u)},85%,70%)">${esc(m.n)}</button><span>${esc(m.t)}</span>${join}${ask === m.id && !mine ? `<button type="button" class="hx-mute" data-mute="${esc(m.u)}">Mute ${esc(m.n)}</button>` : ''}</li>`; });
     const html = rows.join('') || '<li class="hx-c0">No messages yet. Say hi to everyone online!</li>';
@@ -13217,6 +13280,7 @@ let lobbyChat = null;
     if (wait > 0) { flash(`Slow down a bit. You can send again in ${Math.ceil(wait / 1000)}s.`); return false; }
     const t = tidy(raw); if (!t) return false;
     if (t.toLowerCase() === lastText && now - last < 30000) { flash('You just said that.'); return false; }
+    if (srv !== false) { sentAt.push(now); lastText = t.toLowerCase(); srvSend(t, rc, v, raw); return true; }
     const nm = (typeof onlineName === 'function' && onlineName()) || '', m = { id: (Math.random().toString(36).slice(2, 10) + now.toString(36)).slice(0, 20), u: myId(), n: nm || guestName, g: !nm, t, at: now };
     if (rc) m.rc = rc;
     if (!onlineBus.say('chat', m)) { flash('Chat is offline right now. Try again in a moment.'); return false; }
@@ -13229,7 +13293,9 @@ let lobbyChat = null;
     try { tone(700, 0.04, 'triangle', 0.025); } catch (e) {} openOnline(); const c = $('nCode'); if (c) { c.value = code; netJoinGame(); } };
   lobbyChat = {
     in(ev, p) {
-      if (ev === 'joined') { paint(); if (!gotHist && onlineBus) onlineBus.say('chat-hi', { k: onlineBus.me }); return; }
+      if (ev === 'joined') { paint(); if (srv === false) legacy(); else pull(); return; }
+      if (ev === 'chat-new') { pull(); return; }
+      if (srv !== false) return;   // v211: messages and history other players send are ignored while the server chat works
       if (ev === 'chat') { const m = fromNet(p, false); if (!m) return; add(m); const see = shown(); if (!muted.includes(m.u) && !see) { unread++; try { popHook && popHook(m); } catch (e) {} } render(); dot(); if (!muted.includes(m.u) && see && !document.body.classList.contains('ingame')) try { tone(1180, 0.035, 'triangle', 0.018); } catch (e) {} return; }
       if (ev === 'chat-hi') { const k = clean(p.k, 40); if (!k || !onlineBus || k === onlineBus.me) return; const recent = log.filter(m => Date.now() - m.at < HIST_AGE);
         if (!recent.length) return; clearTimeout(histWait[k]); histWait[k] = setTimeout(() => { delete histWait[k]; onlineBus.say('chat-hist', { to: k, m: recent.slice(-HIST) }); }, 150 + Math.random() * 900); return; }   // whoever answers first, the rest stand down
@@ -13242,6 +13308,7 @@ let lobbyChat = null;
   };
   const boot = setInterval(() => { if (build()) { clearInterval(boot); render(); } }, 400);
   setInterval(() => { if (live().length) paint(); }, 2000);
+  setInterval(() => { if (srv !== false && !document.hidden && onlineBus && onlineBus.ok()) pull(); }, 25000);   // in case a ping was missed
 }
 // ---- v208: chat everywhere. A small chat button sits with the top buttons on every screen (menu, panels, in a game) and opens a chat drawer.
 // New messages pop up as little bubbles while the drawer is closed; they can be turned off in the pause menu (Chat popups).
@@ -13336,8 +13403,9 @@ html body .hx-lbc{flex:1 1 0;min-height:0;overflow:hidden}
 // ---- v203: the lobby chat sits at the bottom of Play Online and of the Online room, with a Share code button, so a host can post their room code and others tap Join
 { const _oo = openOnline; openOnline = function () { _oo.apply(this, arguments); try { lobbyChat && lobbyChat.mount($('panelBody')); } catch (e) {} }; }
 { const _rr = renderRoom; renderRoom = function () { _rr.apply(this, arguments); try { if ($('roomBody') && lobbyChat) lobbyChat.mount($('panelBody')); } catch (e) {} }; }
-const GAME_VERSION = 210;
+const GAME_VERSION = 211;
 const UPDATES = [
+  [211, 'Safer chat and online list', ['Lobby chat: messages now go through the server, so nobody can post under someone else\'s name, and new players see the real recent messages.', 'Who\'s online: names come from the server, so nobody can show up as someone else.', 'Usernames: the server now checks every name against the same word list as the game.', 'Google sign-in uses a safer one-time code.']],
   [210, 'Smoother online, small fixes', ['Online: switching to another app for a while no longer ends the game. Everyone waits, and the game picks up when you\'re back.', 'Online: someone just watching can leave the app without pausing the game for the players.', 'Room tournaments: if a player leaves between matches, the bracket stays and their next match is a walkover.', 'Online rooms: reconnecting to your seat is tied to your own device, so nobody else can take it.', 'Lobby chat tries again by itself if it can\'t connect, instead of saying connecting forever.', 'Rival colour is back: pick it from Next match on the home screen.', 'The coin and Sign in buttons now light up the right tab in the top bar.', 'Play Online shows your username when you haven\'t set player names.', 'New players: the Pick a username box waits until the menu tour is over instead of opening underneath it.']],
   [209, 'Real emotes, tougher bots', ['Emotes are real moves now: your hooper actually waves, flosses, moonwalks, backflips or ground-pounds on the court, and online everyone sees it.', 'Four emotes are free. Buy more in the Shop under Emotes, from Shh to the Double backflip. New ones go on key 1 of your emote bar (keys 1-8, or the smiley button).', 'Bots emote too: they celebrate their buckets, sulk when you score, and sometimes answer your emotes.', 'Every bot is harder: quicker reactions, better shooting, smarter defense and more alley-oops.', 'Tournaments: games go to 15, 18 and 21, the early rounds pay less (the title still pays 300), and the bots start at Pro and get tougher every round.']],
   [208, 'Smooth 4-player online + chat everywhere', ['Online games with 4 players no longer lag. Each friend now gets their own stream from the host, so one slow connection can\'t hold up everyone else.', 'A friend on a slow connection gets fewer frames instead of falling seconds behind, and the game frames are smaller too.', 'Who\'s online now shows where each player is: home, shop, tutorial, an online 2v2 and more.', 'Chat is everywhere: tap the chat button at the top in the menu or in a game. New messages pop up in the corner. Turn the popups off with Chat popups in the pause menu.']],
