@@ -766,6 +766,7 @@ body.pnl #menu .hhtr{visibility:hidden}
     <button id="bMusic" class="ib" type="button" aria-pressed="true" aria-label="Music" title="Music (N)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3.5 20 1v14.2a3.3 3.3 0 1 1-2.2-3.1V6.1L11.2 7.6v10.6A3.3 3.3 0 1 1 9 15.1z"/></svg></button>
     <button id="bMute" class="ib" type="button" aria-pressed="true" aria-label="Sound effects" title="Sound (M)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8.5h4.2L13 3.6v16.8l-5.8-4.9H3zM15.8 8.2a5.3 5.3 0 0 1 0 7.6l-1.5-1.4a3.3 3.3 0 0 0 0-4.8zm2.9-2.9a9.4 9.4 0 0 1 0 13.4l-1.5-1.4a7.4 7.4 0 0 0 0-10.6z"/></svg></button>
     <button id="bFx" class="ib" type="button" aria-label="Effects quality" title="Effects: high. Lite turns off grain, flares and reflections for slower computers"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2c.6 4.6 2.4 6.4 7 7-4.6.6-6.4 2.4-7 7-.6-4.6-2.4-6.4-7-7 4.6-.6 6.4-2.4 7-7zm8.5 10c.3 2.3 1.2 3.2 3.5 3.5-2.3.3-3.2 1.2-3.5 3.5-.3-2.3-1.2-3.2-3.5-3.5 2.3-.3 3.2-1.2 3.5-3.5z"/></svg></button>
+    <button id="bChat" class="ib" type="button" aria-label="Chat" aria-expanded="false" title="Chat with everyone online"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-8.2L7 21v-4H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm3 5.2a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm5 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm5 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/></svg><i class="cdot" hidden></i></button>
     <button id="bPause" class="ib" type="button" aria-label="Pause" title="Pause (P)" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5.5" y="4" width="4.6" height="16" rx="1.4"/><rect x="13.9" y="4" width="4.6" height="16" rx="1.4"/></svg></button>
   </div>
 
@@ -863,6 +864,7 @@ body.pnl #menu .hhtr{visibility:hidden}
         <button class="tog" id="pFx" type="button" role="switch" aria-checked="true"><span>Fancy effects</span><i></i></button>
         <button class="tog" id="pVoice" type="button" role="switch" aria-checked="true"><span>Announcer Subtitles</span><i></i></button>
         <button class="tog" id="pReplays" type="button" role="switch" aria-checked="true"><span>Instant replays</span><i></i></button>
+        <button class="tog" id="pChat" type="button" role="switch" aria-checked="true"><span>Chat popups</span><i></i></button>
       </div>
     </div>
   </div>
@@ -11036,7 +11038,7 @@ function netRoomSync() {
 }
 netShowCode = function () { netRoomSync(); };
 function netWrapGuest(c) {
-  const w = { send: o => { try { if (c.open) netSendObj(x => c.send(x), o); } catch (e) {} }, close: () => { try { c.close(); } catch (e) {} }, busy: () => netBusy(c), id: null };
+  const w = { send: o => { try { if (c.open) netSendObj(x => c.send(x), o); } catch (e) {} }, close: () => { try { c.close(); } catch (e) {} }, busy: () => netBusy(c), q: () => { const dc = c.dataChannel; return (dc ? dc.bufferedAmount : 0) + (c.bufferSize || 0) * NET_CK; }, id: null };
   c.on('data', d => { d = netCkIn(w, d); if (d && net && net.host) netHostRecv(w, d); });
   const gone = () => { if (net && net.host && w.id && net.guests.get(w.id) && net.guests.get(w.id).conn === w) netGuestGone(w.id, false); };
   c.on('close', gone); c.on('error', () => { if (!c.open) gone(); }); return w;
@@ -11084,8 +11086,8 @@ function netHostRecv(w, m) {
   g.rx = net.rxAt = performance.now(); if (net.lagShown) net.lagShown = false;
   { const mm = net.room && net.room.mem.find(x => x.id === id); if (mm && mm.gone && net.ready) { mm.gone = false; netLast = null; netToast('Back online', `${memName(mm)} is back.`); } }   // a stall, not a drop: they never left
   if (m.t === 'ping') { w.send({ t: 'pong', c: m.c }); return; }
-  if (m.t === 'kf') { netLast = null; netHoopKey = ''; return; }   // they're missing the full picture: the next frame carries everything
-  if (m.t === 'pong') { const r = performance.now() - m.c; netPing = netPing ? netPing * 0.7 + r * 0.3 : r; return; }
+  if (m.t === 'kf') { g.st = null; g.hk = ''; return; }   // they're missing the full picture: their next frame carries everything (v208: just theirs)
+  if (m.t === 'pong') { const r = performance.now() - m.c; g.ping = g.ping ? g.ping * 0.7 + r * 0.3 : r; netPing = Math.max(...[...net.guests.values()].map(x => x.ping || 0)); return; }   // v208: the host sees the slowest link, not a mix of all of them
   if (m.t === 'rq') { netRoomReq(id, m); return; }
   if (m.t === 'bye') { netGuestGone(id, true); return; }
   if (m.t === 'away') { try { netAwayMsg(!!m.on); } catch (e) {} return; }
@@ -11408,28 +11410,46 @@ function netRefs(snapPlayers) {
   teams.forEach((t, i) => m.set(t, { $t: i })); hoops.forEach((h, i) => m.set(h, { $h: i })); m.set(ball, { $b: 1 });
   return m;
 }
+// v208: every guest gets their own stream. Before, one slow link held everyone back and its queue grew to seconds (12 s pings with 4 players).
+// Now a guest whose link is still busy just skips a frame, so nobody's backlog grows past a couple of frames, and each one's changes are tracked on their own.
+const NET_Q = 6000;   // bytes waiting on a guest's link before we skip them for a frame (a few frames at most, so the lag can't pile up)
+const netQ = c => { try { return c && c.q ? c.q() : 0; } catch (e) { return 0; } };
 function netTick(now) {
-  if (now - netLastSend < 40) return;
-  if (net && net.conn && net.conn.busy && net.conn.busy()) return;   // the link is backed up: skip this frame instead of piling it on
+  const gs = net && net.guests ? [...net.guests.values()].filter(g => g.conn) : [];
+  if (!gs.length || now - netLastSend < (gs.length > 1 ? 50 : 40)) return;   // 20 frames a second with a full room, 25 one-on-one
+  const go = gs.filter(g => netQ(g.conn) < NET_Q && !(g.conn.busy && g.conn.busy()));
+  if (!go.length) return;   // every link is backed up: try again next frame instead of piling it on
   netLastSend = now;
+  if (!netLast) { netLast = { t: now }; gs.forEach(g => { g.st = null; }); }   // someone asked for the full picture: everyone gets a fresh one
+  if (netHoopKey === '') gs.forEach(g => { g.hk = ''; });
   const sn = state === 'replay' && replay && rec.length ? replayFrame() : snap();
   sn.parts = sn.parts.slice(-40).map(q => ({ ...q, x: Math.round(q.x), y: Math.round(q.y), vx: Math.round(q.vx || 0), vy: Math.round(q.vy || 0) }));
   const refs = netRefs(sn.players), seen = new Set();
   const ci = COURTS.findIndex(c => c.deco === court.deco);
-  const hk = [ci, court.g, BALLS.indexOf(ballT), BODIES.indexOf(body), HOOP_TYPES.indexOf(hoopT), round].join(',');
-  const pk = { t: 's', n: now, s: { ...netTop({ time: sn.time, hoops: sn.hoops, nets: sn.nets, parts: sn.parts }, refs, seen), players: sn.players.map(p => netTop(p, refs, seen)), ball: netTop(sn.ball, refs, seen) }, g: netTop(netGet(), refs, seen), tm: teams.map(t => { const o = netTop(t, refs, seen); delete o.ai; delete o.roster; return o; }),
-    c: [cam.x, cam.y, cam.z].map(v => Math.round(v * 100) / 100), hk, fx: netSfx.splice(0), ov: !$('over').hidden, pz: paused };
-  if (hk !== netHoopKey || now - netHpT > 2000) { netHoopKey = hk; netHpT = now; pk.hp = hoops.map(h => { const o = netTop(h, refs, seen); delete o.net; return o; }); pk.ro = teams.map(t => netEnc(t.roster, refs, 1, seen)); }
-  const kf = !netLast || now - netLast.t > 3000 || netLast.p0 !== players[0] || netLast.n !== pk.s.players.length;
-  if (kf) netLast = { t: now, p0: players[0], n: pk.s.players.length, pl: [], tm: [], g: {} };
-  const dif = (o, last) => { const r = {}; for (const k in o) { const j = JSON.stringify(o[k]); if (kf || last[k] !== j) { r[k] = o[k]; last[k] = j; } } return r; };
-  pk.s.players = pk.s.players.map((p, i) => dif(p, netLast.pl[i] || (netLast.pl[i] = {})));
-  pk.tm = pk.tm.map((t, i) => dif(t, netLast.tm[i] || (netLast.tm[i] = {})));
-  pk.g = dif(pk.g, netLast.g); if (kf) pk.kf = 1;
-  netLast.nets = netLast.nets || []; netSeq++; const rnd = v => typeof v === 'number' ? Math.round(v) : Array.isArray(v) ? v.map(rnd) : v && typeof v === 'object' ? (v.$f ? { $f: v.$f.map(Math.round) } : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, rnd(x)]))) : v;
-  pk.s.nets = pk.s.nets.map((n, i) => { if (!kf && netSeq % 3) return 0; const r = rnd(n), j = JSON.stringify(r); if (!kf && netLast.nets[i] === j) return 0; netLast.nets[i] = j; return r; });   // a net only goes out when it moves
-  if (pk.s && pk.s.ball) delete pk.s.ball.trail;
-  net.conn.send(pk);
+  const hk = [ci, court.g, BALLS.indexOf(ballT), BODIES.indexOf(body), HOOP_TYPES.indexOf(hoopT), round].join(','); netHoopKey = hk;
+  const S = { ...netTop({ time: sn.time, hoops: sn.hoops, nets: sn.nets, parts: sn.parts }, refs, seen), players: sn.players.map(p => netTop(p, refs, seen)), ball: netTop(sn.ball, refs, seen) };
+  if (S.ball) delete S.ball.trail;
+  const G = netTop(netGet(), refs, seen), TM = teams.map(t => { const o = netTop(t, refs, seen); delete o.ai; delete o.roster; return o; });
+  const base = { t: 's', n: now, c: [cam.x, cam.y, cam.z].map(v => Math.round(v * 100) / 100), hk, fx: netSfx.splice(0), ov: !$('over').hidden, pz: paused };
+  let HP = null; const hp = () => HP || (HP = { hp: hoops.map(h => { const o = netTop(h, refs, seen); delete o.net; return o; }), ro: teams.map(t => netEnc(t.roster, refs, 1, seen)) });
+  const js = o => { const r = {}; for (const k in o) r[k] = JSON.stringify(o[k]); return r; };   // each value written out once, then compared for every guest
+  const plJ = S.players.map(js), tmJ = TM.map(js), gJ = js(G), bJ = js(S.ball);
+  netSeq++; const rnd = v => typeof v === 'number' ? Math.round(v) : Array.isArray(v) ? v.map(rnd) : v && typeof v === 'object' ? (v.$f ? { $f: v.$f.map(Math.round) } : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, rnd(x)]))) : v;
+  const NR = S.nets.map(n => { const r = rnd(n); return [r, JSON.stringify(r)]; });
+  const dif = (o, oj, last, kf) => { const r = {}; for (const k in o) if (kf || last[k] !== oj[k]) { r[k] = o[k]; last[k] = oj[k]; } return r; };
+  for (const g of gs) {
+    if (!go.includes(g)) { g.skip = (g.skip || 0) + 1; base.fx.length && (g.fx = (g.fx || []).concat(base.fx).slice(-30)); continue; }   // sounds a skipped guest missed ride along next time
+    const L = g.st, kf = !L || now - L.t > 3000 || L.p0 !== players[0] || L.n !== S.players.length;
+    if (kf) g.st = { t: now, p0: players[0], n: S.players.length, pl: [], tm: [], g: {}, b: {}, nets: [] };
+    const st = g.st, pk = { ...base, s: { ...S } };
+    if (g.fx) { pk.fx = g.fx.concat(base.fx); g.fx = null; }
+    pk.s.players = S.players.map((p, i) => dif(p, plJ[i], st.pl[i] || (st.pl[i] = {}), kf));
+    pk.tm = TM.map((t, i) => dif(t, tmJ[i], st.tm[i] || (st.tm[i] = {}), kf));
+    pk.g = dif(G, gJ, st.g, kf); pk.s.ball = dif(S.ball, bJ, st.b, kf); if (kf) pk.kf = 1;   // the ball too: most of its fields sit still
+    pk.s.nets = NR.map(([r, j], i) => { if (!kf && netSeq % 3) return 0; if (!kf && st.nets[i] === j) return 0; st.nets[i] = j; return r; });   // a net only goes out when it moves
+    if (hk !== g.hk || now - (g.hpT || 0) > 2000) { g.hk = hk; g.hpT = now; Object.assign(pk, hp()); }
+    g.conn.send(pk);
+  }
 }
 let netSeq = 0, netTrail = [];
 let netLast = null, netFull = null;
@@ -11485,7 +11505,7 @@ function netRecv(m) {
   const mg = (o, base) => { for (const k in o) base[k] = o[k]; return JSON.parse(JSON.stringify(base)); };
   m.s.players = m.s.players.map((p, i) => mg(p, netFull.pl[i] || (netFull.pl[i] = {})));
   m.tm = m.tm.map((t, i) => mg(t, netFull.tm[i] || (netFull.tm[i] = {})));
-  m.g = mg(m.g, netFull.g);
+  m.g = mg(m.g, netFull.g); m.s.ball = mg(m.s.ball || {}, netFull.b || (netFull.b = {}));
   netFull.nets = netFull.nets || []; m.s.nets = (m.s.nets || []).map((n, i) => n === 0 ? netFull.nets[i] : (netFull.nets[i] = n));
   const rn = performance.now(); netOff = Math.min(netOff, rn - m.n); if (rn - m.n - netOff > 1500) netOff = rn - m.n;   // our best guess at the host's clock
   for (const f of m.fx || []) { try { netSfxPlay(f); } catch (e) {} }
@@ -11498,7 +11518,7 @@ function netRecv(m) {
     const hp = netDec(m.hp, { players: [], ball: null }); hp.forEach((h, i) => { if (hoops[i] && h) for (const k in h) if (k !== 'net' && h[k] !== null) hoops[i][k] = h[k]; });
   }
   if (m.ro) m.ro.forEach((r, i) => { teams[i].roster = netDec(r, {}); });
-  { const now2 = performance.now(), gap = netLastArr ? now2 - netLastArr : 40; netLastArr = now2; netGap = netGap * 0.9 + gap * 0.1; netJit = netJit * 0.9 + Math.abs(gap - netGap) * 0.1; netDelay = clamp(netGap * 1.15 + netJit * 2.5, 45, 140); }
+  { const now2 = performance.now(), gap = netLastArr ? now2 - netLastArr : 40; netLastArr = now2; netGap = netGap * 0.9 + gap * 0.1; netJit = netJit * 0.9 + Math.abs(gap - netGap) * 0.1; netDelay = clamp(netGap * 1.15 + netJit * 2.5, 45, 240); }   // v208: a slow link sends fewer frames, so wait a little longer between them instead of freezing
   netBuf.push(m); if (netBuf.length > 12) netBuf.shift();
 }
 // guest: draw the host's game ~90ms behind, gliding between snapshots
@@ -12719,6 +12739,18 @@ html body.pnl #emoBar{display:none!important}</style>`);
 // ---- v183: each copy also shares its username (or Guest when not signed in), and tapping the pill lists who is online
 let onlineN = 0, onlineBus = null;
 function onlineName() { return typeof acct !== 'undefined' && acct && acct.id ? (String(SV.username || acct.user || 'Player').replace(/[<>]/g, '').trim().slice(0, 20) || 'Player') : ''; }
+// v208: where each online player is right now (home, shop, tutorial, an online 2v2...), shown under their name in the who's-online list
+let hhPlay = '';
+{ const _sg = startGame; startGame = function (m, target, tour) { hhPlay = tour === 'online' || tour === 'auto' ? '' : tour === 'daily' ? 'Daily challenge' : tour === 'contest' ? 'Skills contest' : tour === true ? 'Tournament' : m === 4 ? 'Tutorial' : m === 3 ? 'Practice' : m === 2 ? 'Local 2 player' : target >= 100 ? 'Endless game' : 'Playing bots'; return _sg.apply(this, arguments); }; }
+const HH_PANELS = [[/shop|store/i, 'Shop'], [/locker/i, 'Locker room'], [/tourn|bracket|cup/i, 'Tournament'], [/skill|star/i, 'Skill tree'], [/quest/i, 'Quests'], [/leader/i, 'Leaderboard'], [/setting|sign in|account/i, 'Settings'], [/online|room/i, 'Online lobby'], [/lesson|tutorial/i, 'Tutorial']];
+function whereNow() {
+  try {
+    if (net && net.ready) { const md = (net.room && net.room.mode) || (net.rpub && net.rpub.mode) || ''; return md === 'tour' ? 'Online tournament' : md === '1v1' ? 'Online 1v1' : 'Online 2v2'; }
+    if (net && (net.room || net.inRoom)) return 'Online lobby';
+    if (attract || !$('menu').hidden) { const pn = $('panel'); if (pn && !pn.hidden) { const t = pn.dataset.pt || ''; const hit = HH_PANELS.find(x => x[0].test(t)); if (hit) return hit[1]; } return 'Home'; }
+    return hhPlay || 'In a match';
+  } catch (e) { return ''; }
+}
 function onlineNow() {
   const WS = SB_URL.replace(/^http/, 'ws') + '/realtime/v1/websocket?apikey=' + encodeURIComponent(SB_KEY) + '&vsn=1.0.0', TOPIC = 'realtime:hh-online';
   const me = Math.random().toString(36).slice(2) + Date.now().toString(36);
@@ -12726,7 +12758,7 @@ function onlineNow() {
   // v194: only people actually here count. A copy leaves the list as soon as its tab is hidden or closed, after 5 minutes with no input,
   // and anyone whose copy stops checking in (it re-announces itself every minute) drops off after 2.5 minutes, so dead phones and old tabs don't linger
   const IDLE = 5 * 60000, REFRESH = 60000, STALE = 150000;
-  let here = !document.hidden, tracked = false, lastTrack = 0, lastInput = Date.now();
+  let here = !document.hidden, tracked = false, lastTrack = 0, lastInput = Date.now(), sentW = '';
   const seen = {};   // phx_ref -> when this copy last heard that entry announced (local clock, so other people's clocks don't matter)
   const stamp = metas => { const t = Date.now(); for (const x of metas || []) if (x && x.phx_ref) seen[x.phx_ref] = t; };
   const live = () => { const t = Date.now(), out = {}; for (const [k, metas] of Object.entries(state)) { const ok = metas.filter(x => x && t - (seen[x.phx_ref] || 0) < STALE); if (ok.length) out[k] = ok; } return out; };
@@ -12755,15 +12787,15 @@ function onlineNow() {
   const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   // v200: the count is the people in the list. One per username (the same player in two tabs or on two devices counts once, you included),
   // and players with no username yet (still picking one, or on an old version) are neither listed nor counted
-  const people = () => { const now = live(), mine = !!(now[me] && now[me].length), myName = mine ? (onlineName() || 'Guest') : '', seenN = new Set(myName ? [myName.toLowerCase()] : []), named = [];
-    for (const [k, metas] of Object.entries(now)) { if (k === me) continue; const n = metas.map(x => String((x && x.name) || '').replace(/[<>]/g, '').trim().slice(0, 20)).find(x => x && !nameBad(x)); if (!n || seenN.has(n.toLowerCase())) continue; seenN.add(n.toLowerCase()); named.push(n); }
+  const people = () => { const now = live(), mine = !!(now[me] && now[me].length), myName = mine ? (onlineName() || 'Guest') : '', seenN = new Set(myName ? [myName.toLowerCase()] : []), named = [], where = {};
+    for (const [k, metas] of Object.entries(now)) { if (k === me) continue; const x0 = metas.find(x => { const v = String((x && x.name) || '').replace(/[<>]/g, '').trim().slice(0, 20); return v && !nameBad(v); }); const n = x0 ? String(x0.name).replace(/[<>]/g, '').trim().slice(0, 20) : ''; if (!n || seenN.has(n.toLowerCase())) continue; seenN.add(n.toLowerCase()); named.push(n); where[n] = String(x0.w || '').replace(/[^A-Za-z0-9 ]/g, '').slice(0, 22); }
     named.sort((x, y) => x.localeCompare(y, undefined, { sensitivity: 'base' }));
-    return { myName, named, n: named.length + (myName ? 1 : 0) }; };
+    return { myName, named, where, n: named.length + (myName ? 1 : 0) }; };
   const list = () => { const pop = $('hxWho'); if (!pop) return;
-    const { myName, named } = people();
+    const { myName, named, where } = people(), wl = w => w ? `<small class="hx-w" data-keep>${esc(w)}</small>` : '';
     const rows = [];
-    if (myName) rows.push(`<li class="me"><i aria-hidden="true"></i><b data-keep>${esc(myName)}</b><em>You</em></li>`);
-    for (const n of named) rows.push(`<li><i aria-hidden="true"></i><b data-keep>${esc(n)}</b></li>`);
+    if (myName) rows.push(`<li class="me"><i aria-hidden="true"></i><span class="hx-nm"><b data-keep>${esc(myName)}</b>${wl(whereNow())}</span><em>You</em></li>`);
+    for (const n of named) rows.push(`<li><i aria-hidden="true"></i><span class="hx-nm"><b data-keep>${esc(n)}</b>${wl(where[n])}</span></li>`);
     pop.innerHTML = `<div class="hx-who-h"><b>Online now</b><small>${onlineN.toLocaleString()}</small></div><ul>${rows.join('') || '<li class="g"><b>Just you</b></li>'}</ul>${myName === 'Guest' ? '<p>Sign in from Settings to show your username here.</p>' : ''}`; };
   const show = () => { const p = pill(); if (!p) return; onlineN = people().n; p.querySelector('b').textContent = onlineN.toLocaleString(); p.setAttribute('aria-label', `${onlineN.toLocaleString()} online right now. Tap to see who`); p.hidden = !onlineN; const pop = $('hxWho'); if (pop && !pop.hidden) list(); };
   const send = (topic, event, payload) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ topic, event, payload, ref: String(++ref), join_ref: '1' })); };
@@ -12771,7 +12803,7 @@ function onlineNow() {
   const busIn = (ev, p) => { try { if (typeof lobbyChat !== 'undefined' && lobbyChat) lobbyChat.in(ev, p); } catch (e) {} };
   const track = () => { if (!joined) return;
     if (!here) { if (tracked) { tracked = false; send(TOPIC, 'presence', { type: 'presence', event: 'untrack' }); } return; }
-    sent = onlineName(); tracked = true; lastTrack = Date.now(); send(TOPIC, 'presence', { type: 'presence', event: 'track', payload: { at: lastTrack, name: sent || null, guest: !sent } }); };
+    sent = onlineName(); sentW = whereNow(); tracked = true; lastTrack = Date.now(); send(TOPIC, 'presence', { type: 'presence', event: 'track', payload: { at: lastTrack, name: sent || null, guest: !sent, w: sentW } }); };
   const away = () => { const h = !document.hidden && Date.now() - lastInput < IDLE; if (h !== here) { here = h; track(); show(); } };
   const connect = () => {
     let sock; try { sock = ws = new WebSocket(WS); } catch (e) { return; }
@@ -12790,7 +12822,7 @@ function onlineNow() {
     ws.onclose = () => { if (ws !== sock) return; clearInterval(beat); ws = null; joined = false; tracked = false; state = {}; show(); clearTimeout(retry); retry = setTimeout(connect, wait); wait = Math.min(wait * 2, 60000); };
     ws.onerror = () => { try { ws && ws.close(); } catch (e) {} };
   };
-  setInterval(() => { away(); if (joined && here && (onlineName() !== sent || Date.now() - lastTrack > REFRESH)) track(); show(); }, 3000);   // signed in, out, or changed username, or a minute passed: re-announce; and drop anyone gone quiet
+  setInterval(() => { away(); if (joined && here && (onlineName() !== sent || Date.now() - lastTrack > REFRESH || (whereNow() !== sentW && Date.now() - lastTrack > 2500))) track(); show(); }, 3000);   // signed in, out, or changed username, or a minute passed: re-announce; and drop anyone gone quiet
   for (const ev of ['pointerdown', 'pointermove', 'keydown', 'touchstart', 'wheel']) addEventListener(ev, () => { lastInput = Date.now(); if (!here) away(); }, { capture: true, passive: true });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) lastInput = Date.now(); away(); if (!document.hidden && !ws) { clearTimeout(retry); wait = 2000; connect(); } });
   addEventListener('pagehide', () => { here = false; track(); try { ws && ws.close(); } catch (e) {} });   // closing the tab or app leaves the list right away instead of waiting for the server to time out
@@ -12816,6 +12848,8 @@ addCSS(`<style id="hhOnline">
 .hx-who li b{flex:1;min-width:0;font:600 calc(var(--u)*13)/1.15 var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hx-who li em{font:700 calc(var(--u)*11)/1 var(--text);font-style:normal;color:#ffbe2e}
 .hx-who li.me{outline:1px solid rgba(232,72,59,.8)}
+.hx-who .hx-nm{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.hx-who .hx-nm b{flex:none}
+.hx-who .hx-w{font:600 calc(var(--u)*10.5)/1.1 var(--text);color:#a99bc0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hx-who li.g b{color:#bdb0cf}.hx-who li.g i{background:#8f84a3;box-shadow:none;animation:none}
 .hx-who p{margin:calc(var(--u)*8) calc(var(--u)*2) 0;font:500 calc(var(--u)*11)/1.3 var(--text);color:#bdb0cf}
 @media (prefers-reduced-motion:reduce){.hx-on i,.hx-who li i{animation:none}}
@@ -12953,7 +12987,7 @@ let lobbyChat = null;
   const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const hue = s => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % 360; };
   // ---- state
-  let log = [], seen = new Set(), muted = LS('hh-chat-mute', []), unread = 0, gotHist = false, histWait = {}, rate = {}, sentAt = [], lastText = '', note = '', noteT = 0, ask = '';
+  let floatOn = false, popHook = null, log = [], seen = new Set(), muted = LS('hh-chat-mute', []), unread = 0, gotHist = false, histWait = {}, rate = {}, sentAt = [], lastText = '', note = '', noteT = 0, ask = '';
   if (!Array.isArray(muted)) muted = [];
   const fromNet = (m, old) => {   // check and tidy a message from someone else; returns null to drop it
     if (!m || typeof m !== 'object') return null;
@@ -13008,8 +13042,8 @@ let lobbyChat = null;
     unread = 0; dot(); render(); return v;
   };
   const live = () => { views = views.filter(v => v === home || v.pane.isConnected); return views; };
-  const shown = () => live().some(v => v !== home && !$('panel').hidden) || (card && tab() === 'chat' && !$('menu').hidden && $('panel').hidden);
-  const dot = () => { const d = tabs && tabs.querySelector('.hx-dot'); if (d) d.hidden = !unread || tab() === 'chat'; };
+  const shown = () => floatOn || live().some(v => v !== home && !v.float && !$('panel').hidden) || (card && tab() === 'chat' && !$('menu').hidden && $('panel').hidden);
+  const dot = () => { const d = tabs && tabs.querySelector('.hx-dot'); if (d) d.hidden = !unread || tab() === 'chat'; document.querySelectorAll('#bChat .cdot, #hxChat .cdot').forEach(cd => { cd.hidden = !unread || floatOn; }); };
   const flash = t => { note = t; clearTimeout(noteT); noteT = setTimeout(() => { note = ''; paint(); }, 3500); paint(); };
   const paint = () => { const ok = onlineBus && onlineBus.ok(), code = inRoom();
     for (const v of live()) { v.inp.disabled = v.btn.disabled = !ok; v.inp.placeholder = ok ? PH : 'Chat is connecting…';
@@ -13044,17 +13078,68 @@ let lobbyChat = null;
   lobbyChat = {
     in(ev, p) {
       if (ev === 'joined') { paint(); if (!gotHist && onlineBus) onlineBus.say('chat-hi', { k: onlineBus.me }); return; }
-      if (ev === 'chat') { const m = fromNet(p, false); if (!m) return; add(m); const see = shown(); if (!muted.includes(m.u) && !see) unread++; render(); dot(); if (!muted.includes(m.u) && see && !document.body.classList.contains('ingame')) try { tone(1180, 0.035, 'triangle', 0.018); } catch (e) {} return; }
+      if (ev === 'chat') { const m = fromNet(p, false); if (!m) return; add(m); const see = shown(); if (!muted.includes(m.u) && !see) { unread++; try { popHook && popHook(m); } catch (e) {} } render(); dot(); if (!muted.includes(m.u) && see && !document.body.classList.contains('ingame')) try { tone(1180, 0.035, 'triangle', 0.018); } catch (e) {} return; }
       if (ev === 'chat-hi') { const k = clean(p.k, 40); if (!k || !onlineBus || k === onlineBus.me) return; const recent = log.filter(m => Date.now() - m.at < HIST_AGE);
         if (!recent.length) return; clearTimeout(histWait[k]); histWait[k] = setTimeout(() => { delete histWait[k]; onlineBus.say('chat-hist', { to: k, m: recent.slice(-HIST) }); }, 150 + Math.random() * 900); return; }   // whoever answers first, the rest stand down
       if (ev === 'chat-hist') { const to = clean(p.to, 40); clearTimeout(histWait[to]); delete histWait[to];
         if (!onlineBus || to !== onlineBus.me || gotHist || !Array.isArray(p.m)) return; gotHist = true;
         for (const x of p.m.slice(-HIST)) { const m = fromNet(x, true); if (m && Date.now() - m.at < HIST_AGE) add(m); } render(); }
     },
-    filter: tidy, badWord, mount, share: shareCode, open: () => { if (build()) { LSset('hh-hx-tab', 'chat'); const b = $('hxTabChat'); b && b.click(); } }
+    filter: tidy, badWord, mount, share: shareCode, onPop: f => { popHook = f; },
+    float: (on, box) => { floatOn = !!on; if (on && box) { const v = mount(box); if (v) v.float = true; } if (on) { unread = 0; render(); } dot(); }, open: () => { if (build()) { LSset('hh-hx-tab', 'chat'); const b = $('hxTabChat'); b && b.click(); } }
   };
   const boot = setInterval(() => { if (build()) { clearInterval(boot); render(); } }, 400);
   setInterval(() => { if (live().length) paint(); }, 2000);
+}
+// ---- v208: chat everywhere. A small chat button sits with the top buttons on every screen (menu, panels, in a game) and opens a chat drawer.
+// New messages pop up as little bubbles while the drawer is closed; they can be turned off in the pause menu (Chat popups).
+{
+  const wrap = $('wrap'), btn = $('bChat');
+  const box = document.createElement('div'); box.id = 'hhChat'; box.hidden = true; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Chat'); box.dataset.keep = '';
+  box.innerHTML = '<button type="button" class="hhc-x" aria-label="Close chat">×</button>'; wrap.appendChild(box);
+  const pops = document.createElement('div'); pops.id = 'hhPops'; pops.setAttribute('aria-live', 'polite'); pops.dataset.keep = ''; wrap.appendChild(pops);
+  for (const ev of ['pointerdown', 'touchstart', 'mousedown']) { box.addEventListener(ev, e => e.stopPropagation(), { passive: true }); }
+  const btns = () => [btn, $('hxChat')].filter(Boolean);
+  const setOpen = on => { if (!lobbyChat) return; box.hidden = !on; for (const b of btns()) { b.setAttribute('aria-expanded', String(on)); b.classList.toggle('on', on); } lobbyChat.float(on, box); if (on) { pops.innerHTML = ''; setTimeout(() => { const i = box.querySelector('input'); if (i && !document.body.classList.contains('touch')) i.focus({ preventScroll: true }); }, 30); } else { const i = box.querySelector('input'); if (i) i.blur(); } };
+  const tap = e => { e.stopPropagation(); setOpen(box.hidden); try { tone(700, 0.04, 'triangle', 0.025); } catch (er) {} };
+  btn.addEventListener('click', tap);
+  { const put = setInterval(() => { const me = document.querySelector('#hx .hx-me'); if (!me || $('hxChat')) return; clearInterval(put);   // the same button in the menu's top bar
+      const b = document.createElement('button'); b.type = 'button'; b.id = 'hxChat'; b.className = 'hx-cbtn'; b.setAttribute('aria-label', 'Chat'); b.setAttribute('aria-expanded', 'false'); b.title = 'Chat with everyone online';
+      b.innerHTML = btn.innerHTML; me.prepend(b); b.addEventListener('click', tap); try { lobbyChat && lobbyChat.float(!box.hidden); } catch (e) {} }, 500); }
+  box.querySelector('.hhc-x').addEventListener('click', e => { e.stopPropagation(); setOpen(false); });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && !box.hidden) { e.stopPropagation(); setOpen(false); } }, true);
+  document.addEventListener('pointerdown', e => { if (!box.hidden && !box.contains(e.target) && !btns().some(b => b.contains(e.target)) && document.body.classList.contains('ingame')) setOpen(false); }, true);   // tapping the court closes it, so it never eats a shot
+  const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const popsOn = () => SV.chatPop !== false;
+  if (lobbyChat) lobbyChat.onPop(m => {
+    if (!popsOn() || !box.hidden) return;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'hhp'; b.innerHTML = `<b>${esc(m.n)}</b><span>${esc(m.t)}</span>`;
+    b.addEventListener('click', e => { e.stopPropagation(); setOpen(true); });
+    pops.appendChild(b); while (pops.children.length > 3) pops.firstChild.remove();
+    setTimeout(() => { b.classList.add('out'); setTimeout(() => b.remove(), 400); }, 5000);
+    try { if (!document.body.classList.contains('ingame')) tone(1180, 0.035, 'triangle', 0.018); } catch (e) {}
+  });
+  const sync = () => { const t = $('pChat'); if (t) t.setAttribute('aria-checked', String(popsOn())); };
+  { const t = $('pChat'); if (t) { t.insertAdjacentHTML('afterbegin', '<em class="tic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-8.2L7 21v-4H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></svg></em>'); t.addEventListener('click', () => { SV.chatPop = !popsOn(); persist(); sync(); if (!popsOn()) pops.innerHTML = ''; }); } }
+  sync();
+  addCSS(`<style>
+#bChat{position:relative}#bChat.on{opacity:1!important;background:rgba(232,72,59,.75)!important}
+.hx-cbtn{position:relative;flex:none;display:grid;place-items:center;width:calc(var(--u)*34);height:calc(var(--u)*34);border-radius:50%;border:1px solid rgba(255,240,207,.18);background:rgba(37,29,51,.85);color:var(--cream,#fff0cf);cursor:pointer;padding:0}.hx-cbtn svg{width:58%;height:58%;fill:currentColor}.hx-cbtn.on{background:#e8483b;border-color:#e8483b}
+.hx-cbtn .cdot{position:absolute;top:0;right:0;width:calc(var(--u)*9);height:calc(var(--u)*9);border-radius:50%;background:#ff4f6d;box-shadow:0 0 0 2px rgba(14,9,22,.8)}.hx-cbtn .cdot[hidden]{display:none}
+#bChat .cdot{position:absolute;top:calc(var(--u)*3);right:calc(var(--u)*3);width:calc(var(--u)*8);height:calc(var(--u)*8);border-radius:50%;background:#ff4f6d;box-shadow:0 0 0 2px rgba(14,9,22,.8)}#bChat .cdot[hidden]{display:none}
+#hhChat{position:absolute;z-index:40;top:calc(var(--u)*52);right:calc(var(--u)*10);width:min(calc(var(--u)*320),calc(100% - var(--u)*20));display:flex;flex-direction:column;padding:calc(var(--u)*10);border-radius:calc(var(--u)*14);background:rgba(20,13,31,.96);border:1px solid rgba(255,240,207,.16);box-shadow:0 calc(var(--u)*10) calc(var(--u)*30) rgba(0,0,0,.5);color:var(--cream,#fff0cf);font-family:var(--text,sans-serif)}
+#hhChat[hidden]{display:none}
+#hhChat .hx-pchat{margin:0;padding:0;background:none;border:0}
+#hhChat .hx-pchat .hx-msgs{height:calc(var(--u)*190)}
+#hhChat .hhc-x{position:absolute;top:calc(var(--u)*6);right:calc(var(--u)*8);border:0;background:none;color:#cfc4df;font:700 calc(var(--u)*20)/1 var(--text);cursor:pointer;padding:calc(var(--u)*2) calc(var(--u)*6);z-index:1}
+#hhChat .hx-ph{padding-right:calc(var(--u)*26)}
+#hhPops{position:absolute;z-index:39;top:calc(var(--u)*52);right:calc(var(--u)*10);width:min(calc(var(--u)*280),calc(100% - var(--u)*20));display:flex;flex-direction:column;align-items:flex-end;gap:calc(var(--u)*6);pointer-events:none}
+#hhPops .hhp{pointer-events:auto;max-width:100%;text-align:left;border:1px solid rgba(255,240,207,.16);border-radius:calc(var(--u)*11);background:rgba(20,13,31,.9);color:var(--cream,#fff0cf);padding:calc(var(--u)*7) calc(var(--u)*11);font:500 calc(var(--u)*12)/1.3 var(--text);cursor:pointer;box-shadow:0 calc(var(--u)*6) calc(var(--u)*16) rgba(0,0,0,.4);animation:hhpIn .25s ease-out;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#hhPops .hhp b{color:#ffbe2e;margin-right:calc(var(--u)*6)}
+#hhPops .hhp.out{opacity:0;transform:translateY(calc(var(--u)*-6));transition:opacity .35s,transform .35s}
+@keyframes hhpIn{from{opacity:0;transform:translateY(calc(var(--u)*-8))}}
+@media (prefers-reduced-motion:reduce){#hhPops .hhp{animation:none}}
+</style>`);
 }
 addCSS(`<style id="hhChat">
 html body .hx-right{min-height:0;overflow:hidden}
@@ -13099,8 +13184,9 @@ html body .hx-lbc{flex:1 1 0;min-height:0;overflow:hidden}
 // ---- v203: the lobby chat sits at the bottom of Play Online and of the Online room, with a Share code button, so a host can post their room code and others tap Join
 { const _oo = openOnline; openOnline = function () { _oo.apply(this, arguments); try { lobbyChat && lobbyChat.mount($('panelBody')); } catch (e) {} }; }
 { const _rr = renderRoom; renderRoom = function () { _rr.apply(this, arguments); try { if ($('roomBody') && lobbyChat) lobbyChat.mount($('panelBody')); } catch (e) {} }; }
-const GAME_VERSION = 207;
+const GAME_VERSION = 208;
 const UPDATES = [
+  [208, 'Smooth 4-player online + chat everywhere', ['Online games with 4 players no longer lag. Each friend now gets their own stream from the host, so one slow connection can\'t hold up everyone else.', 'A friend on a slow connection gets fewer frames instead of falling seconds behind, and the game frames are smaller too.', 'Who\'s online now shows where each player is: home, shop, tutorial, an online 2v2 and more.', 'Chat is everywhere: tap the chat button at the top in the menu or in a game. New messages pop up in the corner. Turn the popups off with Chat popups in the pause menu.']],
   [207, 'Star players, skill tree, quests', ['Star players have their own page in Career: big cards with each star\'s perk, and 7 new stars (20 in all). In 1v1 you now play as your star; in 2v2 and 3v3 they play next to you.', 'The skill tree is back and much longer: five branches (Shooting, Hops, Speed, Hands and the new Hype), 20 nodes each, a keystone every 5th node and new tiers at levels 10, 30 and 55. Keystones like Sky dunker and Pickpocket add new moves.', 'Your skills and star now work in every game against the CPU, whatever team you play as. Online and same-screen games stay level.', 'Quests: daily, weekly and monthly sets in the new Quests tab. Claim XP and coins for each one, swap one daily quest a day, and clear a set to open its bonus chest.', 'Six new score effects: Paper Plane, Sunflower Toss, Cherry Blossom, Butterflies, Trophy Lift and Diamond Drop. Pixel Blast, Make It Rain and Mixtape are redrawn.']],
   [206, 'New keys, lobs, blocks and splats', ['New keys: hop with W, I or the up arrow, and steer with A and D, J and L, or the left and right arrows. Pass is Q or U, lob is E or O, and K sets off the Ultimate for the right-hand player.', 'Two on one keyboard: left is W A D with Q and E, right is I J L with U and O.', 'E is always a lob now, never a pass. From far away it throws a long lob across the court toward your hoop.', 'A quick press is just a hop. The shot bar only shows, and the ball only goes up, once you hold long enough, so no more tiny accidental shots.', 'Blocks: half the time the blocker catches the ball, the other half it gets swatted far away.', 'Get dunked on and you splat into paint all over the floor, the walls and the screen, then drop back in. Posters also fill the dunker\'s Ultimate.', 'The tutorial no longer has the off the glass lesson.']],
   [204, 'Dragons and lassos', ['Dragon Castle greens: a green dragon swoops in breathing fire, you leap and slash it out of the sky, and it crashes down and stays there next to the red one. Then lightning hits your sword.', 'Dusty Ranch greens: you spin the lasso, throw it down flat on the floor and do a hoedown in the loop.', 'No more GAME OVER or Insert coin on green animations.', 'The Neon Arcade court is gone.']],
@@ -13332,7 +13418,7 @@ const UPDATES = [
   [47, 'Polish Drop', ['Custom title cards for every court, better blocks, behind-the-back passes, real power-up icons and ice blocks.']],
   [46, 'New Look', ['A full UI revamp, court celebrations, and baskets that always count.']],
 ];
-const UPD_DATES = {207: '2026-12-12', 206: '2026-12-12', 204: '2026-12-12', 203: '2026-12-07', 202: '2026-12-07', 201: '2026-12-07', 200: '2026-12-07', 199: '2026-12-07', 198: '2026-12-07', 197: '2026-12-07', 195: '2026-12-07', 194: '2026-12-07', 192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
+const UPD_DATES = {208: '2026-12-12', 207: '2026-12-12', 206: '2026-12-12', 204: '2026-12-12', 203: '2026-12-07', 202: '2026-12-07', 201: '2026-12-07', 200: '2026-12-07', 199: '2026-12-07', 198: '2026-12-07', 197: '2026-12-07', 195: '2026-12-07', 194: '2026-12-07', 192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
 const updDate = v => { if (UPD_DATES[v]) return UPD_DATES[v]; if (v < 63) return ''; for (let x = v + 1; x <= GAME_VERSION; x++) if (UPD_DATES[x]) return UPD_DATES[x]; return ''; };
 const updFmt = iso => { if (!iso) return 'Before Nov 18, 2026'; const dt = new Date(iso + 'T12:00:00'), same = dt.toDateString() === new Date().toDateString(); return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + (same ? ' · Today' : ''); };
 function updCard([v, t, items], latest) {
