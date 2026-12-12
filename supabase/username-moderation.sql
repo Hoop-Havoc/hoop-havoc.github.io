@@ -1,5 +1,5 @@
 -- Hoop Havoc v198: usernames are checked on the server.
--- Run AFTER secure-saves.sql. Open https://supabase.com/dashboard/project/sylhrqjtktxifjkptvdm/sql/new (the game's project), paste, Run. Safe to run again.
+-- Run AFTER secure-saves.sql, and run anti-cheat.sql after this one. Open https://supabase.com/dashboard/project/sylhrqjtktxifjkptvdm/sql/new (the game's project), paste, Run. Safe to run again.
 --
 -- 1. A word list (hh_name_bad) blocks curses, slurs, sexual words and "admin"-style names, also when they're written
 --    with leetspeak (f4g, sh1t), symbols or underscores between letters (f_u_c_k), repeated letters (fuuuck), look-alike

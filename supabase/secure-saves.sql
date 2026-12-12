@@ -1,5 +1,7 @@
 -- Hoop Havoc v192: saves live on the server, and the server checks them.
 -- Open https://supabase.com/dashboard/project/sylhrqjtktxifjkptvdm/sql/new (the game's project), paste, Run. Safe to run again.
+-- If you run this again, run username-moderation.sql and then anti-cheat.sql after it (they replace parts of this file;
+-- anti-cheat.sql ends the old-save import and adds the daily XP ceiling and bans).
 --
 -- Players can no longer write the saves or leaderboard tables directly. The game calls
 --   hh_load()                 your save
