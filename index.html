@@ -1003,7 +1003,7 @@ const BRK_NAMES = ['HOT DOGS', 'FIRE ANTS', 'SKY SHARKS', 'ROBO RHINOS', 'DISCO 
 const CUP_STYLE_TXT = { lobs: 'Lob happy', shooters: 'Sharpshooters', lockdown: 'Lockdown defense', fast: 'Quick hands', bigs: 'Rim runners', clutch: 'Ice cold' };   // play styles for online stand-in bots
 const CUP_STYLE = { lobs: D => ({ lob: Math.min(0.9, D.lob * 1.8) }), shooters: D => ({ range: D.range + 90, green: D.green * 1.6 }), lockdown: D => ({ smart: Math.min(1, D.smart + 0.3), put: Math.min(1, D.put + 0.2) }),
   fast: D => ({ react: D.react * 0.82 }), bigs: D => ({ range: D.range - 120, put: Math.min(1, D.put + 0.3) }), clutch: D => ({ tol: D.tol * 0.8 }) };
-const BRK_COINS = [60, 120, 250], BRK_CHAMP = 300, BRK_RND = ['Quarterfinal', 'Semifinal', 'Final'], BRK_TO = r => r === 2 ? 15 : 11, BRK_XP = 250;
+const BRK_COINS = [25, 70, 200], BRK_CHAMP = 300, BRK_RND = ['Quarterfinal', 'Semifinal', 'Final'], BRK_TO = r => [15, 18, 21][r] || 15, BRK_XP = 250;   // v205: longer games, less coin early, the title still pays
 var brk = null;
 const inTour = () => !!(brk && (brk.playing || brk.show) && mode === 1);   // a tournament game is on (or its end screen is up)
 if (SV.cup !== undefined || SV.cupTier !== undefined) { delete SV.cup; delete SV.cupTier; delete SV.cupDefends; delete SV.lastCupWon; persist(); }   // the old six-round cup is gone
@@ -1204,11 +1204,13 @@ function ultOf(i) {
 }
 const ultName = i => ultOf(i)[1].toUpperCase();
 const PDEBUFF = new Set(['FREEZE', 'BOOM', 'LIGHTNING', 'SHRINK', 'HEAVY', 'BANANA', 'CLOUD', 'SWAP']);
-const DIFF = {
-  rookie: { react:0.46, tol:0.14, range:400, smart:0,   lob:0.1,  pass:0.04, fake:0.15, green:0.03, put:0.2 },
-  pro:    { react:0.19, tol:0.045, range:560, smart:0.4, lob:0.32, pass:0.12, fake:0.55, green:0.1,  put:0.5 },
-  legend: { react:0.08, tol:0.02, range:700, smart:1,   lob:0.42, pass:0.22, fake:1.1,  green:0.2,  put:0.8 },
+const DIFF = {   // v205: every tier is tougher (players said the bots were too easy)
+  rookie: { react:0.3,  tol:0.1,   range:460, smart:0.25, lob:0.18, pass:0.08, fake:0.3,  green:0.07, put:0.4 },
+  pro:    { react:0.12, tol:0.03,  range:620, smart:0.7,  lob:0.4,  pass:0.18, fake:0.85, green:0.18, put:0.72 },
+  legend: { react:0.05, tol:0.012, range:760, smart:1,    lob:0.5,  pass:0.28, fake:1.4,  green:0.32, put:0.95 },
 };
+DIFF.cup1 = Object.fromEntries(Object.keys(DIFF.pro).map(k => [k, (DIFF.pro[k] + DIFF.legend[k]) / 2]));   // tournament tiers: between Pro and Legend, and past Legend
+DIFF.cup2 = { ...DIFF.legend, react: 0.04, tol: 0.009, range: 800, lob: 0.55, pass: 0.32, green: 0.4, put: 1 };
 DIFF.auto = DIFF.pro;   // replaced each tick by a blend that follows the score
 const SKINS = ['#f2c9a1','#e0b08a','#d9a066','#b97e52','#a86b45','#8a5636','#6e4429','#4f3020'];
 const HAIRS = ['afro','puff','buns','bantu','braids','locs','twists','ponytail','fade','hightop','bald'];
@@ -2690,7 +2692,7 @@ function knockLoose(byHand) {
 function afterIntro(fn, d = 300) { const go = () => { if (pregame) { setTimeout(go, 150); return; } fn(); }; setTimeout(go, pregame ? d : d); }
 function cpuD(ti) { if (teams[ti] && teams[ti].botD) return teams[ti].botD; return (attract || daily || diff !== 'auto') ? DIFF[attract ? 'pro' : daily ? 'pro' : diff] : autoDiff(ti); }
 function cpuThink(ti, dt) {
-  const t = teams[ti], a = t.ai, D = t.botD ? t.botD : (attract || daily || diff !== 'auto') ? DIFF[attract ? 'pro' : daily ? 'pro' : diff] : autoDiff(ti);
+  const t = teams[ti], a = t.ai, D = cpuD(ti), dk = attract ? 'pro' : D.react >= 0.22 ? 'rookie' : D.react > 0.075 ? 'pro' : 'legend';   // v205: one difficulty source; dk names the tier for the timing tables
   const h = ball.holder, mine = players.filter(p => p.team === ti);
   a.timer -= dt;
   if (tutorial() && tut && TUT[tut.step].key === 'snatch') { a.press = false; return; }   // snatch lesson: just stand there holding it
@@ -2756,8 +2758,8 @@ function cpuThink(ti, dt) {
   if (ours && (h.oop > 0 || h.dive > 0)) { if (!h.dived) press(0.05); else a.timer = 0.1; return; }
   if (!h && ball.lob && ball.lob.team === ti) {
     // receiver: jump so the hands meet the lob near the top of the jump
-    const q = ball.lob, jit = { rookie: 0.13, pro: 0.06, legend: 0.025 }[attract ? 'pro' : diff];
-    if (a.lobFor !== ball.lobArrive) { a.lobFor = ball.lobArrive; const sj = q === ball.thrower ? ({ rookie: 1.5, pro: 0.6, legend: 0.35 }[attract ? 'pro' : diff] ?? 0.6) : 1; a.lobJ = ball.lobJump + rand(-jit, jit) * sj; }   // v159: CPUs time their own self-lobs instead of guessing
+    const q = ball.lob, jit = { rookie: 0.1, pro: 0.045, legend: 0.018 }[dk];
+    if (a.lobFor !== ball.lobArrive) { a.lobFor = ball.lobArrive; const sj = q === ball.thrower ? ({ rookie: 1.2, pro: 0.5, legend: 0.3 }[dk] ?? 0.5) : 1; a.lobJ = ball.lobJump + rand(-jit, jit) * sj; }   // v159: CPUs time their own self-lobs instead of guessing
     if (q.grounded && time >= a.lobJ) press(0.4);
     a.timer = 0.02; return;
   }
@@ -2766,7 +2768,7 @@ function cpuThink(ti, dt) {
     if (mate && mate.grounded && h.grounded && !(mate.down > 0) && Math.random() < (attract ? 0.6 : Math.max(0.5, D.lob ?? 0.32))) { lobFor(ti); a.timer = D.react; return; }   // a teammate near the rim: throw it up for the oop
     const tm = mine.find(p => p !== h && !(p.down > 0));
     if (tm && Math.abs(hoops[ti].cx - tm.x) < dx - 120 && Math.random() < (D.pass ?? 0.12) && !players.some(q => q.team !== ti && Math.abs(q.x - (h.x + tm.x) / 2) < 30)) { passBall(h); a.timer = D.react; return; }
-    if (h.grounded && canSelfLob(h) && dx > 110 && dx < OOP_RANGE + 180 && time > (a.selfLobT || 0) && !players.some(q => q.team !== ti && !(q.down > 0) && (Math.abs(q.x - h.x) < 110 || (!q.grounded && Math.abs(q.x - h.x) < 220))) && Math.random() < (attract ? 0.3 : { rookie: 0.06, pro: 0.1, legend: 0.14 }[diff] || 0.1)) { a.selfLobT = time + 7; lobFor(ti); a.timer = D.react; return; }   // open lane: toss it up to yourself
+    if (h.grounded && canSelfLob(h) && dx > 110 && dx < OOP_RANGE + 180 && time > (a.selfLobT || 0) && !players.some(q => q.team !== ti && !(q.down > 0) && (Math.abs(q.x - h.x) < 110 || (!q.grounded && Math.abs(q.x - h.x) < 220))) && Math.random() < (attract ? 0.3 : { rookie: 0.08, pro: 0.13, legend: 0.18 }[dk] || 0.13)) { a.selfLobT = time + 7; lobFor(ti); a.timer = D.react; return; }   // open lane: toss it up to yourself
     const flyer = players.find(q => q.team !== ti && !q.grounded && !(q.down > 0) && Math.abs(q.x - h.x) < 120);
     if (flyer && h.grounded && Math.random() < (D.smart || 0)) { if (leanOK) press(0.07); a.timer = D.react * 0.5; return; }
     const guard = players.find(q => q.team !== ti && !(q.down > 0) && Math.abs(q.x - h.x) < 75 && (hoops[ti].cx - h.x) * (q.x - h.x) > 0);
@@ -3488,7 +3490,7 @@ function drawHeadband(p, R) {
 }
 function autoDiff(ti) {
   // Auto: the CPU eases off when it's ahead and sharpens up when it's behind, so games stay close
-  const m = teams[ti].score - teams[1 - ti].score, k = clamp(0.5 - m * 0.07, 0, 1), A = DIFF.rookie, B = DIFF.legend;
+  const m = teams[ti].score - teams[1 - ti].score, k = clamp(0.62 - m * 0.06, 0.2, 1), A = DIFF.rookie, B = DIFF.legend;
   const o = {}; for (const key in A) o[key] = lerp(A[key], B[key], k); return o;
 }
 function celebFly(p, c, u, t0, t1, amp, hgt) {
@@ -5120,7 +5122,7 @@ function scored(ti, hp) {
   }
   if (SV.replays === false && pendingReplay) pendingReplay.silent = true;   // no replay on screen, but it still goes in the highlights
   if (banner.big) { roar(2.2, 0.14); crowdJump = 1.6; }
-  if (!attract && !tutorial() && !practice() && !(net && net.ready) && Math.random() < 0.16) { const ct = teams[ti].cpu ? ti : teams[1 - ti].cpu ? 1 - ti : -1; if (ct >= 0) setTimeout(() => { try { emoteFor(ct, ct === ti ? pick(['fire', 'laugh', 'flex', 'goat']) : pick(['cry', 'shh'])); } catch (e) {} }, 900); }
+  if (!attract && !tutorial() && !practice() && !(net && net.ready && !netHost())) { const big = !!(ball.dunk || ball.green || banner.big); for (const T of [ti, 1 - ti]) if (teams[T].cpu && Math.random() < (T === ti ? (big ? 0.75 : 0.45) : 0.2)) setTimeout(() => { try { botEmote(T, T === ti); } catch (e) {} }, T === ti ? 700 : 1100); }   // v205: bots celebrate (and sulk) with real emotes
   if (crowdMap() && !attract && !tutorial()) { crowdJump = Math.max(crowdJump, 1); if (!banner.big) crowdSay('score'); for (let i = 0; i < 30; i++) spark(rand(40, W - 40), rand(190, 300), pick(MAP_PAL[court.deco] || ['#ffd34d', '#ffffff']), rand(-60, 60), rand(-260, -120), true); }   // the stands go up on every bucket
   state = 'scored'; stateT = tutorial() ? 1.7 : practice() ? (contest ? (contest.kind === 'three' ? 0.9 : 2.9) : 2.4) : 3;
   if (sh === ti && ball.green && !contest) stateT = Math.max(stateT, practice() ? 3.4 : ['lava', 'jungle', 'water', 'egypt', 'haunted', 'roof', 'sky'].includes(court.deco) ? 4.3 : 3.8);   // the long celebrations get room to play timeScale = 0.35;   // the tutorial gets you back to it faster shake = Math.max(shake, 8); crowdJump = 1;
@@ -6812,7 +6814,7 @@ function drawPlayerBody(p) {
     feet = [1, -1].map(k => ({ x: F.x + k * p.facing * sp, y: GROUND - (k > 0 ? tap : 0) }));
   } else {
     // rising: legs long; near the top: front knee tucks, back leg trails; falling: reach for the floor
-    const ph = clamp((p.vy + 350) / 700, 0, 1), tuck = p.flipTuck != null && p.celeb && p.celeb.kind === 'FLIPS' && p.celeb.fl > 0 ? p.flipTuck : Math.sin(ph * Math.PI) * (p.dive > 0 ? 0.3 : 1);
+    const ph = clamp((p.vy + 350) / 700, 0, 1), tuck = p.flipTuck != null && ((p.celeb && p.celeb.kind === 'FLIPS' && p.celeb.fl > 0) || (p.react && p.react.kind === 'emo' && p.react.fl > 0)) ? p.flipTuck : Math.sin(ph * Math.PI) * (p.dive > 0 ? 0.3 : 1);
     const kick = p.dive > 0 ? 0 : Math.sin(time * 15 + p.wob) * 0.12;
     const fl = 1.9 - tuck * 0.85, bl = 1.85 - tuck * 0.3;
     const fade = (ball.holder === p && t.pressed && t.pressT > TAP) || (p.holdShot && p.shoot > 0.12);
@@ -12506,7 +12508,9 @@ function brkFill(r, mine, myWin, myScore) {   // finish round r: your game's res
     if (m === mine) { brk.w[r][m] = myWin ? 0 : (a === 0 ? b : a); brk.sc[r][m] = myScore; }
     else { const w = brkSim(a, b), to = BRK_TO(r), ls = Math.floor(rand(Math.floor(to * 0.35), to - 1)); brk.w[r][m] = w; brk.sc[r][m] = w === a ? [to, ls] : [ls, to]; } }
 }
-function brkDiff(t, r) { const L = ['rookie', 'pro', 'legend'], base = t.r > 0.72 ? 2 : t.r > 0.45 ? 1 : 0; return L[Math.min(2, Math.max(base, r >= 1 ? 1 : 0) + (r === 2 && base < 2 ? 1 : 0))]; }
+function brkDiff(t, r) {   // v205: tournament bots are harder by default: Pro at the least, Legend or tougher in the final, and never easier than your own setting
+  const L = ['rookie', 'pro', 'cup1', 'legend', 'cup2'], strong = t.r > 0.72 ? 1 : 0, mine = Math.max(1, ['rookie', 'pro', 'legend'].indexOf(diff) === 2 ? 3 : 1);
+  return L[Math.min(4, Math.max(mine, [1, 2, 3][r] + strong))]; }
 function openBrk() {
   if (!brk && SV.brk && SV.brk.T) brk = SV.brk; if (!brk) newBrk(); brk.playing = false;
   const B = brk, done = B.out || B.champ != null, rv = B.reveal; B.reveal = -1;
@@ -12564,45 +12568,187 @@ function brkPodium(r, won) {   // after the final: the podium. 3rd is the team y
   const third = semi ? P(semi) : { name: '?', color: '#5a4a78' };
   setTimeout(() => cupPodium(won ? [me, P(fo), third] : [P(champ), me, third], won), 900);
 }
-// ---- v175 emotes: 1-8 on the keyboard, or the smiley button. They show over your player, and online everyone sees them
-const EMOTES = [['wave', '👋', 'Wave'], ['laugh', '😂', 'Haha'], ['fire', '🔥', 'On fire'], ['cry', '😭', 'Crying'], ['gg', '🤝', 'GG'], ['shh', '🤫', 'Shh'], ['flex', '💪', 'Flex'], ['goat', '🐐', 'GOAT']];
-let emotes = [], emoteCD = [0, 0];
-function emoteP(T) { const ps = players.filter(p => p.team === T); if (!ps.length) return null; if (ball.holder && ball.holder.team === T) return ball.holder; return ps.reduce((m, p) => Math.abs(p.x - ball.x) < Math.abs(m.x - ball.x) ? p : m); }
-function emoteFor(T, k, fromNet) {
-  const E = EMOTES.find(e => e[0] === k); if (!E || T < 0 || T > 1 || attract) return;
-  if (!fromNet && netGuest()) { if ((emoteCD[T] || 0) > time) return; emoteCD[T] = time + 1.2; try { net.conn.send({ t: 'emo', k }); } catch (e) {} return; }   // the host shows it to everyone
-  if (!fromNet && (emoteCD[T] || 0) > time) return; emoteCD[T] = time + 1.2;
-  const p = emoteP(T); if (!p) return; emotes = emotes.filter(e => e.p !== p); emotes.push({ p, e: E[1], t: 0, c: teams[T].color });
+// ---- v175 emotes: 1-8 on the keyboard, or the smiley button
+// ---- v205: emotes are real moves now. Your hooper actually backflips, dances, moonwalks or ground-pounds on the court (online too, since the host runs them).
+// Four are free; the rest are bought in the Shop (Emotes tab, stored in SV.bought as 'emote:key'). Keys 1-8 play what's on your emote bar (SV.emoSlots). Bots emote too.
+const EMOTES = [   // [key, shop icon, name, price, seconds, blurb]
+  ['wave', '👋', 'Wave', 0, 1.6, 'A big wave over your head.'],
+  ['clap', '👏', 'Slow clap', 0, 1.9, 'Clap... clap... clap.'],
+  ['flex', '💪', 'Flex', 0, 1.6, 'Show off the guns.'],
+  ['laugh', '😂', 'Laugh', 0, 1.8, 'Doubled over, cracking up.'],
+  ['shh', '🤫', 'Shh', 150, 1.6, 'Finger to the lips. Quiet, please.'],
+  ['cry', '😭', 'Cry', 150, 2.0, 'Hands on your face, tears everywhere.'],
+  ['skypoint', '☝️', 'Sky point', 150, 1.6, 'Both arms up to the sky.'],
+  ['roof', '🙌', 'Raise the roof', 220, 1.8, 'Pump the ceiling with both hands.'],
+  ['dance', '🕺', 'Hop dance', 260, 2.2, 'Bounce to the beat, arms swinging.'],
+  ['floss', '💃', 'Floss', 320, 2.0, 'Swing the arms and hips side to side.'],
+  ['robot', '🤖', 'Robot', 320, 2.0, 'Stiff, snappy robot arms.'],
+  ['spin', '🌀', 'Spin move', 360, 1.1, 'Hop and spin round and round.'],
+  ['moonwalk', '🌙', 'Moonwalk', 420, 1.9, 'Glide backwards while facing forwards.'],
+  ['backflip', '🤸', 'Backflip', 500, 1.1, 'A clean standing backflip.'],
+  ['frontflip', '🔄', 'Front flip', 500, 1.1, 'Tuck and roll forwards through the air.'],
+  ['pound', '💥', 'Ground pound', 750, 1.4, 'Jump up and slam the floor. Everyone near you bounces.'],
+  ['dbflip', '🎪', 'Double backflip', 1400, 1.5, 'Two full backflips, bouncy castle style.'],
+];
+const EMO = Object.fromEntries(EMOTES.map(E => [E[0], E]));
+const emoOwned = k => !!EMO[k] && (EMO[k][3] <= 0 || bought('emote', k));
+function emoBarKeys() {   // what keys 1-8 play: your chosen slots, topped up with the rest of what you own
+  const own = EMOTES.filter(E => emoOwned(E[0])).map(E => E[0]), s = (Array.isArray(SV.emoSlots) ? SV.emoSlots : []).filter(k => emoOwned(k));
+  for (const k of own) if (s.length < 8 && !s.includes(k)) s.push(k);
+  return s.slice(0, 8);
+}
+function emoToBar(k) { const s = emoBarKeys().filter(x => x !== k); s.unshift(k); SV.emoSlots = s.slice(0, 8); }
+let emoteCD = [0, 0];
+const emoBusy = p => !p || p.celeb || p.down > 0 || p.dunkAnim || p.hang > 0 || p.iceShatter || p.posterT > 0.05;
+function emoteP(T) {   // who does it: a teammate without the ball if there is one, so the attack keeps going
+  const ps = players.filter(p => p.team === T && !emoBusy(p)); if (!ps.length) return null;
+  const free = ps.filter(p => ball.holder !== p); const L = free.length ? free : ps;
+  return L.reduce((m, p) => Math.abs(p.x - ball.x) < Math.abs(m.x - ball.x) ? p : m);
+}
+function emoteFor(T, k, fromNet, bot) {
+  const E = EMO[k]; if (!E || T < 0 || T > 1 || attract) return;
+  if (!fromNet && !bot && !emoOwned(k)) return;
+  if (!fromNet && netGuest()) { if ((emoteCD[T] || 0) > time) return; emoteCD[T] = time + 1.2; try { net.conn.send({ t: 'emo', k }); } catch (e) {} return; }   // the host runs it for everyone
+  if (!fromNet && (emoteCD[T] || 0) > time) return; emoteCD[T] = time + Math.min(1.4, E[4]);
+  const p = emoteP(T); if (!p) return;
+  if (p.react && p.react.kind === 'emo' && p.react.fl > 0) return;   // never cut a flip off mid-air
+  p.flipTuck = null; p.react = { kind: 'emo', emo: k, t: 0, dur: E[4], say: null, good: true, f: p.facing || 1 };
   tone(880, 0.06, 'triangle', 0.04, 1.4); setTimeout(() => tone(1320, 0.06, 'triangle', 0.03), 70);
-  if (netHost() && !fromNet) { try { net.conn.send({ t: 'emo', T, k }); } catch (e) {} }
-  else if (netHost() && fromNet) { try { net.conn.send({ t: 'emo', T, k }); } catch (e) {} }
+  if (netHost()) { try { net.conn.send({ t: 'emo', T, k }); } catch (e) {} }
+  if (!bot && !fromNet && !(net && net.ready) && teams[1 - T] && teams[1 - T].cpu && Math.random() < 0.3) setTimeout(() => { try { if (state === 'play' || state === 'scored') emoteFor(1 - T, pick(['laugh', 'shh', 'wave', 'flex', 'dance', 'robot']), false, true); } catch (e) {} }, 800);   // the bots answer back sometimes
 }
-function drawEmoteIcons() {
-  if (!emotes.length) return; const el = 1 / 60; emotes = emotes.filter(e => (e.t += el) < 2.1 && players.includes(e.p));
-  for (const e of emotes) { const k = e.t < 0.18 ? ease(e.t / 0.18) * 1.15 : e.t < 0.3 ? 1.15 - 0.15 * (e.t - 0.18) / 0.12 : 1, a = clamp((2.1 - e.t) / 0.3, 0, 1), x = e.p.Hd.x, y = e.p.Hd.y - e.p.headR - 44 - e.t * 6;
-    ctx.save(); ctx.globalAlpha = a; ctx.translate(x, y); ctx.scale(k, k); ctx.rotate(Math.sin(e.t * 9) * 0.06 * (e.t < 0.8 ? 1 : 0));
-    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = e.c; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, 21, 0, 7); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(-6, 18); ctx.lineTo(0, 29); ctx.lineTo(6, 18); ctx.fill(); ctx.strokeStyle = e.c; ctx.beginPath(); ctx.moveTo(-6, 19.5); ctx.lineTo(0, 29); ctx.lineTo(6, 19.5); ctx.stroke();
-    ctx.font = '24px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(e.e, 0, 1.5); ctx.restore(); }
-  ctx.textBaseline = 'alphabetic';
+function botEmote(T, happy) {   // bots celebrate with real moves too
+  if (attract || tutorial() || practice() || !teams[T] || !teams[T].cpu || (net && net.ready && !netHost())) return;
+  emoteFor(T, pick(happy ? ['backflip', 'dance', 'flex', 'roof', 'skypoint', 'floss', 'moonwalk', 'robot', 'spin', 'frontflip', 'pound', 'dbflip', 'shh', 'laugh'] : ['cry', 'clap', 'cry', 'wave']), false, true);
 }
-{ const _oc = drawOopCues; drawOopCues = function () { _oc.apply(this, arguments); try { drawEmoteIcons(); } catch (e) {} }; }
+function emoPose(p) {
+  const r = p.react; if (emoBusy(p) || ball.holder === p) return null;
+  if (teams[p.team].pressed && state === 'play' && !teams[p.team].cpu && !(r.fl > 0)) return null;
+  const u = r.t, f = r.f, s = Math.sin, k = r.emo;
+  switch (k) {
+    case 'wave': return { phi: 2.75 + s(u * 13) * 0.32, reach: 1, phiB: 0.25, lean: -0.05 * f };
+    case 'clap': return { phi: 1.55 + (s(u * 7) > 0 ? 0.24 : 0), reach: 0.62, phiB: 1.55 + (s(u * 7) > 0 ? 0.24 : 0), lean: 0.05 * f };
+    case 'flex': return { phi: 2.05, reach: 0.5 + (s(u * 9) > 0 ? 0.06 : 0), phiB: 2.05, lean: s(u * 6) * 0.05 };
+    case 'laugh': return { phi: 0.85, reach: 0.5, phiB: 0.85, lean: 0.3 * f + s(u * 28) * 0.06 };
+    case 'shh': return { phi: 2.55, reach: 0.34, phiB: 0.3, lean: 0.06 * f };
+    case 'cry': return { phi: 2.62, reach: 0.38, phiB: 2.62, lean: 0.22 * f + s(u * 20) * 0.03 };
+    case 'skypoint': return { phi: 3.12, reach: 1, phiB: 3.0, lean: -0.16 * f };
+    case 'roof': { const b = Math.abs(s(u * 9)); return { phi: 2.75 + b * 0.35, reach: 0.5 + b * 0.5, phiB: 2.75 + b * 0.35, lean: 0 }; }
+    case 'dance': return Math.floor(u * 2.4) % 2 ? { phi: 2.7, reach: 1, phiB: 0.6, lean: 0.12 * f } : { phi: 0.6, reach: 0.7, phiB: 2.7, lean: -0.12 * f };
+    case 'floss': { const w = s(u * 11); return { phi: 0.55 + w * 0.5, reach: 1, phiB: 0.55 - w * 0.5, lean: -w * 0.14 }; }
+    case 'robot': { const P = [[1.55, 0.55, 0.2], [1.55, 0.55, 1.55], [3.0, 1, 1.55], [0.2, 1, 3.0]][Math.floor(u * 4) % 4]; return { phi: P[0], reach: P[1], phiB: P[2], lean: 0 }; }
+    case 'moonwalk': return { phi: 0.3 + s(u * 10) * 0.18, reach: 1, phiB: 0.3 - s(u * 10) * 0.18, lean: -0.1 * f };
+    case 'spin': return { phi: 1.55, reach: 1, phiB: 1.55, lean: 0 };
+    case 'pound': return r.slam ? { phi: 1.95, reach: 0.5, phiB: 1.95, lean: 0 } : r.up && p.vy > 0 ? { phi: 1.0, reach: 1, phiB: 1.0, lean: 0.1 * f } : { phi: 3.1, reach: 1, phiB: 3.1, lean: 0 };
+    case 'backflip': case 'frontflip': case 'dbflip': {
+      if (r.fl > 0) { const q = clamp((u - r.t0) / r.T, 0, 1), tk = s(Math.PI * q); return { phi: lerp(3.0, 1.05, tk), reach: lerp(1, 0.55, tk), phiB: lerp(3.0, 1.05, tk), lean: 0 }; }   // hugging the knees
+      return r.n > 0 ? { phi: 2.95, reach: 1, phiB: 2.95, lean: 0 } : { phi: 0.2, reach: 1, phiB: 0.2, lean: 0 };   // arms back on the dip, up on the landing
+    }
+  }
+  return null;
+}
+function emoEnd(p) { const r = p.react; if (r && r.fl > 0) { p.a = 0; p.w = 0; p.y = Math.min(p.y, GROUND); syncPts(p); } p.flipTuck = null; if (r && r.emo === 'spin' || r && r.emo === 'moonwalk') p.facing = r.f; p.react = null; }
+function emoStep(p, r, dt) {
+  if (!p.grounded) p.airVy = Math.max(p.airVy || 0, p.vy); else { if ((p.airVy || 0) > 620 && !attract) courtPuff(p.F.x, GROUND, 0.45, 4); p.airVy = 0; }
+  r.t += dt; const u = r.t, k = r.emo, g = court.g || 1400, f = r.f;
+  if (emoBusy(p) || p.stun > 0) { emoEnd(p); return; }
+  if (!(r.fl > 0) && state === 'play' && !teams[p.team].cpu && teams[p.team].pressed) { emoEnd(p); return; }   // you started playing: the emote stops
+  if (u > r.dur && !(r.fl > 0)) { emoEnd(p); return; }
+  if (k === 'clap' && Math.floor(u * 7 / Math.PI) !== r.cl) { r.cl = Math.floor(u * 7 / Math.PI); if (r.cl % 2) hiss(0.04, 0.03); }
+  if (k === 'cry' && Math.random() < dt * 14) for (const sx of [-1, 1]) spark(p.Hd.x + sx * p.headR * 0.5, p.Hd.y, '#7fd4ff', sx * rand(20, 70), rand(-90, -20), false);
+  if (k === 'laugh' && p.grounded && Math.floor(u * 3) !== r.bn) { r.bn = Math.floor(u * 3); p.vy = -110; p.grounded = false; p.y = GROUND - 1; }
+  if (k === 'dance' && p.grounded && Math.floor(u * 2.4) !== r.beat) { r.beat = Math.floor(u * 2.4); p.vy = -240 * Math.sqrt(g / 1400); p.vx = rand(-40, 40); p.grounded = false; p.y = GROUND - 1; }
+  if (k === 'floss' && p.grounded) p.vx *= 0.8;
+  if (k === 'robot' && Math.floor(u * 4) !== r.st) { r.st = Math.floor(u * 4); tone(520 + (r.st % 4) * 90, 0.04, 'square', 0.02); }
+  if (k === 'moonwalk') { p.facing = f; if (p.grounded) { const nx = p.x - f * 120 * dt; p.vx = nx > 60 && nx < W - 60 ? -f * 120 : 0; } if (Math.random() < dt * 10) courtPuff(p.F.x, GROUND, 0.15, 1); }
+  if (k === 'spin') { if (!r.hop && p.grounded) { r.hop = true; p.vy = -380 * Math.sqrt(g / 1400); p.grounded = false; p.y = GROUND - 1; } p.facing = Math.floor(u / 0.09) % 2 ? -f : f; }
+  if (k === 'pound') {
+    if (!r.up && p.grounded) { r.up = true; p.vy = -640 * Math.sqrt(g / 1400); p.vx = 0; p.grounded = false; p.y = GROUND - 1; tone(330, 0.12, 'triangle', 0.04, 1.5); }
+    else if (r.up && !r.slam && !p.grounded && p.vy > 0) p.vy = Math.max(p.vy, 1100);
+    else if (r.up && !r.slam && p.grounded && u > 0.15) { r.slam = true; shake = Math.max(shake, 10); courtPuff(p.x, GROUND, 1.1, 9); tone(70, 0.3, 'sine', 0.12, 0.5); hiss(0.12, 0.06);
+      for (const q of players) if (q !== p && !emoBusy(q) && q.grounded && Math.abs(q.x - p.x) < 170) { q.vy = -280; q.grounded = false; q.y = GROUND - 1; }
+      r.dur = Math.max(r.dur, u + 0.5); }
+  }
+  if (k === 'backflip' || k === 'frontflip' || k === 'dbflip') {
+    const big = k === 'dbflip', dirA = k === 'frontflip' ? f : -f;
+    if (!(r.fl > 0) && !r.n) {   // a quick dip, then up
+      if (!p.grounded) { r.t = Math.min(r.t, 0.05); return; }   // wait to land first
+      if (r.dip === undefined) r.dip = u;
+      const dk = clamp((u - r.dip) / 0.16, 0, 1); p.squash = Math.max(p.squash, 0.5 * Math.sin(dk * Math.PI * 0.5)); p.a += (0 - p.a) * Math.min(1, dt * 20); p.vx *= 0.5; syncPts(p);
+      if (dk >= 1) { r.fl = 1; r.t0 = u; r.x0 = clamp(p.x, 90, W - 90); r.T = big ? 0.95 : 0.66; r.turns = big ? 2 : 1; r.H = (big ? 230 : 160) * Math.sqrt(1400 / g); p.grounded = false; tone(440, 0.14, 'triangle', 0.05, 1.6); }
+    }
+    if (r.fl > 0) {
+      const q = clamp((u - r.t0) / r.T, 0, 1), e = q < 0.12 ? 0.5 * (q / 0.12) ** 2 * 0.12 / 0.94 : q > 0.88 ? 1 - 0.5 * ((1 - q) / 0.12) ** 2 * 0.12 / 0.94 : (q - 0.06) / 0.88;   // fast, even spin with soft ends
+      const ang = dirA * Math.PI * 2 * r.turns * e, hh = p.L * 0.55, tuck = Math.sin(Math.PI * clamp((q - 0.05) / 0.85, 0, 1));
+      p.a = ang; p.w = 0; p.squash = 0; p.sqV = 0; p.flipTuck = Math.min(1, tuck * 1.15);
+      const baseY = GROUND - r.H * 4 * q * (1 - q), offY = hh * (Math.cos(ang) - 1);   // spin round the hips, not the feet
+      p.x = r.x0 - hh * Math.sin(ang); p.y = Math.min(GROUND - 0.5, baseY + offY); p.vx = 0; p.vy = -r.H * 4 * (1 - 2 * q) / r.T; p.grounded = false; syncPts(p); armSync(p);
+      if (q >= 1) { r.fl = 0; r.n = 1; p.flipTuck = null; p.a = 0; p.w = 0; p.y = GROUND; p.vy = 0; p.grounded = true; p.x = r.x0; p.squash = 0.35; p.sqV = 0; syncPts(p);
+        for (let i = 0; i < 16; i++) spark(p.Hd.x, p.Hd.y - 10, pick([MUSTARD, teams[p.team].color, CREAM]), rand(-200, 200), rand(-280, -40), true);
+        r.dur = u + 0.4; }
+    }
+  }
+}
+{ const _rp0 = reactPose; reactPose = function (p) { const r = p.react; if (r && r.kind === 'emo') return emoPose(p); return _rp0.apply(this, arguments); }; }
+{ const _rs0 = reactStep; reactStep = function (p, dt) { const r = p.react; if (r && r.kind === 'emo') { emoStep(p, r, dt); return; } return _rs0.apply(this, arguments); }; }
+{ const _re0 = react; react = function (p, kind) { if (p && p.react && p.react.kind === 'emo' && kind !== 'emo' && p.react.t < p.react.dur) return; return _re0.apply(this, arguments); }; }   // a cheer or a groan never cuts off your emote
 addEventListener('keydown', e => {
   const n = /^Digit([1-8])$/.exec(e.code); if (!n || e.repeat || attract || paused || !$('menu').hidden || !$('panel').hidden || !document.body.classList.contains('ingame')) return;
   if (state !== 'play' && state !== 'scored' && state !== 'intro') return; if (mode === 4 || (contest && contest.kind)) return;
-  emoteFor(net && net.ready ? Math.max(0, netMyTeam()) : 0, EMOTES[+n[1] - 1][0]);
+  const k = emoBarKeys()[+n[1] - 1]; if (k) emoteFor(net && net.ready ? Math.max(0, netMyTeam()) : 0, k);
 });
 { const hb = $('hudBtns'), b = document.createElement('button'); b.id = 'bEmote'; b.className = 'ib'; b.type = 'button'; b.title = 'Emotes (1-8)'; b.setAttribute('aria-label', 'Emotes');
   b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="8.8" cy="10" r="1.4"/><circle cx="15.2" cy="10" r="1.4"/><path d="M7.5 14a5 5 0 0 0 9 0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
   const pb = $('bPause'); if (pb) hb.insertBefore(b, pb); else hb.appendChild(b);
-  const pop2 = document.createElement('div'); pop2.id = 'emoBar'; pop2.hidden = true; pop2.innerHTML = EMOTES.map((E, i) => `<button type="button" data-emo="${E[0]}" title="${E[2]} (${i + 1})" aria-label="${E[2]}" data-keep>${E[1]}</button>`).join(''); $('wrap').appendChild(pop2);
+  const pop2 = document.createElement('div'); pop2.id = 'emoBar'; pop2.hidden = true; $('wrap').appendChild(pop2);
+  const fill = () => { pop2.innerHTML = emoBarKeys().map((k, i) => `<button type="button" data-emo="${k}" title="${EMO[k][2]} (${i + 1})" aria-label="${EMO[k][2]}" data-keep><span>${EMO[k][1]}</span><small>${i + 1}</small></button>`).join('') + '<button type="button" class="emoshop" data-emoshop title="Get more emotes in the Shop" aria-label="Get more emotes" data-keep>＋</button>'; };
   for (const ev of ['pointerdown', 'touchstart']) { b.addEventListener(ev, e => e.stopPropagation(), { passive: true }); pop2.addEventListener(ev, e => e.stopPropagation(), { passive: true }); }
-  b.addEventListener('click', e => { pop2.hidden = !pop2.hidden; e.currentTarget.blur(); });
-  pop2.addEventListener('click', e => { const t = e.target.closest('[data-emo]'); if (!t) return; emoteFor(net && net.ready ? Math.max(0, netMyTeam()) : 0, t.dataset.emo); pop2.hidden = true; });
+  b.addEventListener('click', e => { if (pop2.hidden) fill(); pop2.hidden = !pop2.hidden; e.currentTarget.blur(); });
+  pop2.addEventListener('click', e => {
+    if (e.target.closest('[data-emoshop]')) { pop2.hidden = true; toast('More emotes', 'Buy backflips, the moonwalk, ground pounds and more in the Shop, under Emotes.'); return; }
+    const t = e.target.closest('[data-emo]'); if (!t) return; emoteFor(net && net.ready ? Math.max(0, netMyTeam()) : 0, t.dataset.emo); pop2.hidden = true; });
   setInterval(() => { const on = document.body.classList.contains('ingame') && !attract && mode !== 4 && $('menu').hidden; if (b.hidden === on) b.hidden = !on; if (!on && !pop2.hidden) pop2.hidden = true; }, 250); }
-addCSS(`<style>#emoBar{position:absolute;z-index:7;right:calc(var(--u,1px)*12);top:calc(var(--u,1px)*58);display:grid;grid-template-columns:repeat(4,1fr);gap:calc(var(--u,1px)*6);padding:calc(var(--u,1px)*8);border-radius:calc(var(--u,1px)*14);background:rgba(18,9,31,.92);border:2px solid rgba(255,255,255,.14);box-shadow:0 8px 24px rgba(0,0,0,.4)}
-#emoBar[hidden]{display:none!important}#emoBar button{width:calc(var(--u,1px)*44);height:calc(var(--u,1px)*44);border-radius:calc(var(--u,1px)*10);border:0;background:rgba(255,255,255,.08);font-size:calc(var(--u,1px)*24);cursor:pointer;line-height:1}#emoBar button:hover,#emoBar button:focus-visible{background:rgba(255,255,255,.2);transform:scale(1.08)}
-html body.pnl #emoBar{display:none!important}</style>`);
+// the Shop's Emotes tab
+SHOP_TABS.push(['emotes', 'Emotes']);
+{ const _si = shopItems; shopItems = function (tab) {
+    if (tab !== 'emotes') return _si.apply(this, arguments); const bar = emoBarKeys();
+    return EMOTES.map(E => [E[0], E[2], meterRarity(E[3]), E[3], `<span class="emoi" data-em="${E[0]}">${E[1]}</span>`, emoOwned(E[0]), bar.includes(E[0])]); }; }
+{ const _sp = shopPreview; shopPreview = function (tab, it) {
+    if (tab !== 'emotes' || !it) return _sp.apply(this, arguments);
+    const [key, name, [rn, rc], price, , own, worn] = it, E = EMO[key], slot = emoBarKeys().indexOf(key) + 1;
+    const btn = worn ? `<button type="button" class="btn alt" disabled><b>Key ${slot}</b></button>` : own ? '<button type="button" class="btn red" data-shopact="wear"><b>Put on emote bar</b></button>' : `<button type="button" class="btn red" data-shopact="buy"><b>Buy · ${price.toLocaleString()}</b></button>`;
+    return `<div class="shopv-icon"><span class="emoi big" data-em="${key}">${E[1]}</span></div><div class="shopv-info"><b>${name}</b><span style="color:${rc}">${rn}</span><small data-keep>${E[5]}</small>${own ? '<small>Owned</small>' : `<small class="shopv-price">${COIN_SVG}${price.toLocaleString()}</small>`}</div>${btn}${!own && coinsOf() < price ? `<small class="shopv-need">You need ${(price - coinsOf()).toLocaleString()} more coins.</small>` : ''}`; }; }
+{ const _os = openShop; openShop = function () { const r = _os.apply(this, arguments); if (shopTab === 'emotes') document.querySelectorAll('#panel .shopt small.own').forEach(x => { if (x.textContent === 'Wearing') x.textContent = 'On bar'; }); return r; }; }
+document.addEventListener('click', e => {   // buy or equip an emote (runs before the Shop's own handler)
+  const act = e.target.closest && e.target.closest('#panel [data-shopact]'); if (!act || shopTab !== 'emotes') return;
+  e.stopImmediatePropagation(); const E = EMO[shopSel]; if (!E) return; const [key, , name, price] = E;
+  if (act.dataset.shopact === 'buy' && !emoOwned(key)) {
+    if (coinsOf() < price) { toast('Not enough coins', `${name} costs ${price.toLocaleString()}. You have ${coinsOf().toLocaleString()}.`); tone(220, 0.08, 'square', 0.03); return; }
+    SV.coins = coinsOf() - price; SV.bought = { ...(SV.bought || {}), ['emote:' + key]: 1 };
+    toast('Bought!', `${name} is yours. It's on key 1 of your emote bar.`); tone(988, 0.12, 'triangle', 0.05); setTimeout(() => tone(1319, 0.16, 'triangle', 0.05), 90);
+  }
+  if (emoOwned(key)) emoToBar(key);
+  persist(); syncCoins(); openShop();
+}, true);
+addCSS(`<style>#emoBar{position:absolute;z-index:7;right:calc(var(--u,1px)*12);top:calc(var(--u,1px)*58);display:grid;grid-template-columns:repeat(3,1fr);gap:calc(var(--u,1px)*6);padding:calc(var(--u,1px)*8);border-radius:calc(var(--u,1px)*14);background:rgba(18,9,31,.92);border:2px solid rgba(255,255,255,.14);box-shadow:0 8px 24px rgba(0,0,0,.4)}
+#emoBar[hidden]{display:none!important}#emoBar button{position:relative;width:calc(var(--u,1px)*48);height:calc(var(--u,1px)*48);border-radius:calc(var(--u,1px)*10);border:0;background:rgba(255,255,255,.08);font-size:calc(var(--u,1px)*24);cursor:pointer;line-height:1;color:#fff}#emoBar button:hover,#emoBar button:focus-visible{background:rgba(255,255,255,.2);transform:scale(1.08)}
+#emoBar button small{position:absolute;right:calc(var(--u,1px)*3);bottom:calc(var(--u,1px)*2);font:700 calc(var(--u,1px)*10)/1 system-ui,sans-serif;opacity:.6}#emoBar .emoshop{font-size:calc(var(--u,1px)*22);background:rgba(255,190,46,.18);color:#ffbe2e}
+html body.pnl #emoBar{display:none!important}
+.emoi{display:inline-block;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}.emoi.big{font-size:56px;margin:28px 0 8px}
+.shopt:hover .emoi,.shopv .emoi{animation:emo-bob .8s ease-in-out infinite}
+.shopt:hover .emoi[data-em="backflip"],.shopv .emoi[data-em="backflip"],.shopt:hover .emoi[data-em="dbflip"],.shopv .emoi[data-em="dbflip"]{animation:emo-bflip 1.1s cubic-bezier(.5,0,.5,1) infinite}
+.shopt:hover .emoi[data-em="frontflip"],.shopv .emoi[data-em="frontflip"]{animation:emo-fflip 1.1s cubic-bezier(.5,0,.5,1) infinite}
+.shopt:hover .emoi[data-em="spin"],.shopv .emoi[data-em="spin"]{animation:emo-spin .9s ease-in-out infinite}
+.shopt:hover .emoi[data-em="moonwalk"],.shopv .emoi[data-em="moonwalk"]{animation:emo-moon 1.8s linear infinite}
+.shopt:hover .emoi[data-em="pound"],.shopv .emoi[data-em="pound"]{animation:emo-pound 1.2s ease-in infinite}
+.shopt:hover .emoi[data-em="floss"],.shopv .emoi[data-em="floss"],.shopt:hover .emoi[data-em="robot"],.shopv .emoi[data-em="robot"]{animation:emo-sway .5s steps(2) infinite}
+@keyframes emo-bob{50%{transform:translateY(-6px)}}@keyframes emo-bflip{0%,15%{transform:translateY(0) rotate(0)}55%{transform:translateY(-22px) rotate(-200deg)}85%,100%{transform:translateY(0) rotate(-360deg)}}
+@keyframes emo-fflip{0%,15%{transform:translateY(0) rotate(0)}55%{transform:translateY(-22px) rotate(200deg)}85%,100%{transform:translateY(0) rotate(360deg)}}
+@keyframes emo-spin{0%{transform:scaleX(1)}25%{transform:scaleX(-1) translateY(-8px)}50%{transform:scaleX(1) translateY(-10px)}75%{transform:scaleX(-1) translateY(-8px)}100%{transform:scaleX(1)}}
+@keyframes emo-moon{0%{transform:translateX(14px)}50%{transform:translateX(-14px)}50.01%{transform:translateX(-14px) scaleX(-1)}100%{transform:translateX(14px) scaleX(-1)}}
+@keyframes emo-pound{0%{transform:translateY(0)}45%{transform:translateY(-26px)}60%{transform:translateY(2px) scale(1.25,.8)}75%,100%{transform:translateY(0)}}
+@keyframes emo-sway{0%{transform:rotate(-12deg)}100%{transform:rotate(12deg)}}
+@media (prefers-reduced-motion:reduce){.emoi{animation:none!important}}</style>`);
 // ---- v179 online now: a live "N online" pill in the home top bar. Every open copy of the game joins one Supabase Realtime presence channel, and the pill counts who is in it
 // ---- v183: each copy also shares its username (or Guest when not signed in), and tapping the pill lists who is online
 let onlineN = 0, onlineBus = null;
@@ -12987,8 +13133,9 @@ html body .hx-lbc{flex:1 1 0;min-height:0;overflow:hidden}
 // ---- v203: the lobby chat sits at the bottom of Play Online and of the Online room, with a Share code button, so a host can post their room code and others tap Join
 { const _oo = openOnline; openOnline = function () { _oo.apply(this, arguments); try { lobbyChat && lobbyChat.mount($('panelBody')); } catch (e) {} }; }
 { const _rr = renderRoom; renderRoom = function () { _rr.apply(this, arguments); try { if ($('roomBody') && lobbyChat) lobbyChat.mount($('panelBody')); } catch (e) {} }; }
-const GAME_VERSION = 203;
+const GAME_VERSION = 205;
 const UPDATES = [
+  [205, 'Real emotes, tougher bots', ['Emotes are real moves now: your hooper actually waves, flosses, moonwalks, backflips or ground-pounds on the court, and online everyone sees it.', 'Four emotes are free. Buy more in the Shop under Emotes, from Shh to the Double backflip. New ones go on key 1 of your emote bar (keys 1-8, or the smiley button).', 'Bots emote too: they celebrate their buckets, sulk when you score, and sometimes answer your emotes.', 'Every bot is harder: quicker reactions, better shooting, smarter defense and more alley-oops.', 'Tournaments: games go to 15, 18 and 21, the early rounds pay less (the title still pays 300), and the bots start at Pro and get tougher every round.']],
   [203, 'Chat in online rooms', ['The lobby chat is now on the Play Online screen and inside online rooms, so you can tell people your room code while you wait.', 'In a room, tap Share code to post your code in chat. Anyone can tap Join on that message to hop straight into your room.', 'Same chat rules as before: 120 characters, a short cooldown, swear words starred out, links removed, and Mute on every name.']],
   [202, 'Same version online', ['Online: both players now need the same version of the game. If one of you is out of date, the game says who and offers an Update now button, instead of starting a match where one screen freezes.']],
   [201, 'Smooth online games', ['Online: the player who joins no longer gets stuck on a frozen screen. Busy moments sent more than the connection could carry in one go; they now go in pieces.', 'If someone\'s connection hiccups, the game waits for them and picks back up without a bot taking their spot or the match restarting.', '"Reconnecting" and "Back online" notes no longer pile up and keep popping up after a game ends.']],
@@ -13217,7 +13364,7 @@ const UPDATES = [
   [47, 'Polish Drop', ['Custom title cards for every court, better blocks, behind-the-back passes, real power-up icons and ice blocks.']],
   [46, 'New Look', ['A full UI revamp, court celebrations, and baskets that always count.']],
 ];
-const UPD_DATES = {203: '2026-12-07', 202: '2026-12-07', 201: '2026-12-07', 200: '2026-12-07', 199: '2026-12-07', 198: '2026-12-07', 197: '2026-12-07', 195: '2026-12-07', 194: '2026-12-07', 192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
+const UPD_DATES = {205: '2026-12-12', 204: '2026-12-12', 203: '2026-12-07', 202: '2026-12-07', 201: '2026-12-07', 200: '2026-12-07', 199: '2026-12-07', 198: '2026-12-07', 197: '2026-12-07', 195: '2026-12-07', 194: '2026-12-07', 192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
 const updDate = v => { if (UPD_DATES[v]) return UPD_DATES[v]; if (v < 63) return ''; for (let x = v + 1; x <= GAME_VERSION; x++) if (UPD_DATES[x]) return UPD_DATES[x]; return ''; };
 const updFmt = iso => { if (!iso) return 'Before Nov 18, 2026'; const dt = new Date(iso + 'T12:00:00'), same = dt.toDateString() === new Date().toDateString(); return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + (same ? ' · Today' : ''); };
 function updCard([v, t, items], latest) {
