@@ -1,5 +1,5 @@
 -- Hoop Havoc anti-cheat (2026-12-12): closes the hole easy_hk used to reach level 100, and removes easy_hk.
--- Run AFTER secure-saves.sql and username-moderation.sql (if you ever run those again, run this after them).
+-- Run AFTER secure-saves.sql (and after username-moderation.sql if you use it). If you ever run those again, run this after them.
 -- Open https://supabase.com/dashboard/project/sylhrqjtktxifjkptvdm/sql/new (the game's project), paste, Run. Safe to run again.
 --
 -- The hole: a player's FIRST save could bring an "old on-device save" across with up to level 100 of XP, and until
@@ -15,10 +15,27 @@
 -- The table at the end lists other new players (account made after 2026-12-07) at level 25 or higher, to look over.
 
 do $$ begin
-  if to_regclass('public.saves') is null or to_regclass('public.name_checks') is null or to_regprocedure('public.hh_name_verdict(text, boolean, text)') is null then
-    raise exception 'WRONG PROJECT or setup missing: pick the project whose URL has sylhrqjtktxifjkptvdm (main branch), and run secure-saves.sql and username-moderation.sql there first.';
+  if to_regclass('public.saves') is null or to_regclass('public.hh_config') is null or to_regprocedure('public.hh_n(jsonb, text)') is null then
+    raise exception 'WRONG PROJECT or setup missing: pick the project whose URL has sylhrqjtktxifjkptvdm (main branch), and run secure-saves.sql there first.';
   end if;
 end $$;
+
+-- banned names, kept here too so this works even if username-moderation.sql was never run
+create table if not exists public.hh_banned_names (name text primary key, at timestamptz not null default now());
+alter table public.hh_banned_names enable row level security;
+revoke all on public.hh_banned_names from anon, authenticated;
+
+-- saves can't keep a banned name
+create or replace function public.hh_saves_banned_name() returns trigger
+language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  if exists (select 1 from public.hh_banned_names b where b.name = lower(coalesce(new.data ->> 'username', ''))) then
+    new.data := new.data || '{"username":""}'::jsonb;
+  end if;
+  return new;
+end $$;
+drop trigger if exists hh_saves_banned_name on public.saves;
+create trigger hh_saves_banned_name before insert or update of data on public.saves for each row execute function public.hh_saves_banned_name();
 
 -- ---------- 1. imports are over ----------
 update public.hh_config set v = '2000-01-01T00:00:00Z' where k = 'import_before';
@@ -100,12 +117,14 @@ begin
   if found then
     res := public.hh_check(r.data, p, r.bank, extract(epoch from now() - coalesce(r.checked_at, r.updated_at)));
     d := res -> 'data';
-    update public.saves set data = d, bank = res -> 'bank', checked_at = now(), updated_at = now() where user_id = uid;
+    update public.saves set data = d, bank = res -> 'bank', checked_at = now(), updated_at = now() where user_id = uid
+      returning data into d;   -- as stored (a banned name is taken out)
   else
     -- every new save starts from nothing, with a small starting allowance
     res := public.hh_check('{}'::jsonb, p, '{"xp":1500,"coins":1500,"wins":3,"cups":1,"greens":30,"dunks":30,"ach":10}'::jsonb, 0);
     d := res -> 'data';
-    insert into public.saves (user_id, data, bank, checked_at, updated_at) values (uid, d, res -> 'bank', now(), now());
+    insert into public.saves (user_id, data, bank, checked_at, updated_at) values (uid, d, res -> 'bank', now(), now())
+      returning data into d;
   end if;
   perform public.hh_board(uid, d);
   return d;
@@ -149,11 +168,14 @@ begin
   get diagnostics c = row_count;
   delete from public.saves s using public.hh_banned b where s.user_id = b.user_id;
   delete from public.leaderboard l using public.hh_banned b where l.user_id = b.user_id;
-  perform public.hh_name_verdict(n, false, left('banned: ' || coalesce(why, ''), 200));   -- nobody can take the name again
+  insert into public.hh_banned_names (name) values (lower(n)) on conflict do nothing;   -- nobody can take the name again
+  if to_regprocedure('public.hh_name_verdict(text, boolean, text)') is not null then   -- and the name check (username-moderation.sql) turns it down too
+    execute 'select public.hh_name_verdict($1, false, $2)' using n, left('banned: ' || coalesce(why, ''), 200);
+  end if;
   return c;
 end $$;
 
-revoke execute on function public.hh_check(jsonb, jsonb, jsonb, numeric), public.hh_ban(text, text) from public, anon, authenticated;
+revoke execute on function public.hh_check(jsonb, jsonb, jsonb, numeric), public.hh_ban(text, text), public.hh_saves_banned_name() from public, anon, authenticated;
 revoke execute on function public.hh_save(jsonb), public.hh_merge_guest(text) from public, anon;
 grant execute on function public.hh_save(jsonb), public.hh_merge_guest(text) to authenticated;
 
