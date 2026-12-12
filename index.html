@@ -1751,7 +1751,7 @@ function steerOf(ti, p) {
   else if (mode === 2) s += (keys.Period || keys.KeyL || keys.ArrowRight ? 1 : 0) - (keys.Comma || keys.KeyJ || keys.ArrowLeft ? 1 : 0);
   return clamp(s, -1, 1);
 }
-// v205 controls: W A D (and Space) or I J L or the arrow keys hop and steer. Q / U pass, E / O lob. Two on one keyboard: left is W A D Q E, right is I J L U O (or the arrows) with K for Ultimate
+// v206 controls: W A D (and Space) or I J L or the arrow keys hop and steer. Q / U pass, E / O lob. Two on one keyboard: left is W A D Q E, right is I J L U O (or the arrows) with K for Ultimate
 function steerKeys() { return (keys.KeyD || keys.KeyL || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.KeyJ || keys.ArrowLeft ? 1 : 0); }
 function jumpKeys() { return !!(keys.KeyW || keys.Space || keys.KeyI || keys.ArrowUp); }
 function humanPressed(ti) {
@@ -1936,7 +1936,7 @@ function onRelease(ti) {
   if (tap && wasFake) return;
   if (tap && h.fakeT > 0 && !wasFake && !t.cpu) { fakeLob(h); return; }
   if (t.pressT > TAP) {
-    // v205: a quick press is a hop, not a weak little shot. The shot only goes up once you've held long enough to mean it
+    // v206: a quick press is a hop, not a weak little shot. The shot only goes up once you've held long enough to mean it
     if (!t.cpu && t.charge < MIN_SHOT && !(h.oop > 0)) { t.charge = 0; t.lastWasTap = !wasFake; return; }
     throwBall(h);
   }
@@ -2178,7 +2178,7 @@ function stuffDunk(p, q, hp) {
   vx = vx * 0.5 + hvx * 0.6; vy = vy * 0.5 + hvy * 0.4;              // and ride the swing
   if (Math.sign(vx) !== away || Math.abs(vx) < 220) vx = away * Math.max(220, Math.abs(vx));   // never back through the rim
   const glass = away === sB && Math.abs(hp.boardX - ball.x) < 75 && !hp.shattered;   // swatted into the backboard: pinned
-  const grab = !glass && Math.random() < 0.5;   // v205: 50/50 the blocker catches it, or swats it far
+  const grab = !glass && Math.random() < 0.5;   // v206: 50/50 the blocker catches it, or swats it far
   if (!grab && !glass) { vx = away * Math.max(Math.abs(vx) * 1.5, 700); vy = Math.min(vy, -260); }
   vx = clamp(vx, -1100, 1100); vy = clamp(vy, -560, 380);
   ball.vx = 0; ball.vy = 0; ball.spin = away * 6; ball.trail.length = 0;
@@ -2206,7 +2206,7 @@ function lobFor(ti) {
   const h = ball.holder, t = teams[ti];
   if (state !== 'play' || !h || h.team !== ti || h.oop > 0 || h.dive > 0 || time < (h.passCD || 0)) return;
   if (h.dunkAnim) { dunkDish(h); return; }
-  // v205: the lob button only ever lobs (never a pass), from anywhere on the court. From far out it's a long, floaty lob across the court toward your hoop
+  // v206: the lob button only ever lobs (never a pass), from anywhere on the court. From far out it's a long, floaty lob across the court toward your hoop
   const mate = lobTarget(h) || lobTargetFar(h) || h;
   if (mate === h && window.__lobStat) window.__lobStat('thrown', h);
   t.charge = canGlass(h, mate) && Math.abs(hoops[ti].cx - mate.x) < 120 ? 0.1 : 0.22; t.pressed = false; t.pressT = 0;   // a clean lob, never a weak shot (right by the rim it banks off the glass)
@@ -2358,7 +2358,7 @@ function lobTarget(p) {
   }
   return best;
 }
-function lobTargetFar(p) {   // v205: any teammate closer to our hoop, however far away (the cross-court lob)
+function lobTargetFar(p) {   // v206: any teammate closer to our hoop, however far away (the cross-court lob)
   const hp = hoops[p.team], myD = Math.abs(hp.cx - p.x); let best = null, bd = 1e9;
   for (const q of players) if (q.team === p.team && q !== p && !(q.down > 0) && !q.iceShatter && !q.wsplat) { const d = Math.abs(hp.cx - q.x); if (d < myD - 60 && d < bd) { bd = d; best = q; } }
   return best;
@@ -4403,7 +4403,7 @@ function stepPlayers(dt) {
         if (dunker && dunker.dunkAnim && victim.team !== dunker.team && ball.holder === dunker && !(victim.down > 0) && aboveBall(victim, 6)) { stuffDunk(dunker, victim, dunker.dunkAnim.hp); continue; }   // met him above the ball: that's a block
         const hpD = dunker && dunker.dunkAnim ? dunker.dunkAnim.hp || hoops[dunker.team] : null, toward = hpD ? Math.sign(hpD.cx - dunker.x) || dunker.facing : 0;
         // only the defender you actually dunk on: in front of you on the way to the rim, under the rim, and below the slam
-        const dunkedOn = hpD && (victim.x - dunker.x) * toward > -14 && Math.abs(victim.x - hpD.cx) < 135 && victim.Hd.y > dunker.hand.y - 24 && !victim.wsplat;   // v205: a little more forgiving, so real posters count
+        const dunkedOn = hpD && (victim.x - dunker.x) * toward > -14 && Math.abs(victim.x - hpD.cx) < 135 && victim.Hd.y > dunker.hand.y - 24 && !victim.wsplat;   // v206: a little more forgiving, so real posters count
         if (dunker && dunker.dunkAnim && victim.team !== dunker.team && !dunker.dunkAnim.poster && dunkedOn) {
           dunker.dunkAnim.poster = true; posterVictim(victim, dunker);
           pop('POSTERIZED!', victim.Hd.x, victim.Hd.y - 40, '#ff4f6d'); shake = Math.max(shake, 10);
@@ -4717,7 +4717,7 @@ function updateBall(dt) {
     ball.vx = 0; ball.vy = 0; ball.sq = Math.max(ball.sq, pn.glass ? 0.12 : 0.08);
     if (pn.t > 0) return;
     ball.vx = pn.glass ? -pn.sB * 70 : pn.vx; ball.vy = pn.glass ? 30 : pn.vy; ball.pin = null;
-    // v205: half of all blocks get caught. The blocker keeps it in the palm and comes down with the ball
+    // v206: half of all blocks get caught. The blocker keeps it in the palm and comes down with the ball
     if (pn.grab && pn.q && !(pn.q.down > 0) && !pn.q.wsplat && state === 'play') { ball.vx = 0; ball.vy = 0; ball.thrower = null; catchBall(pn.q); ball.protectUntil = time + 0.8; pop('AND SNATCHED IT!', pn.q.Hd.x, pn.q.Hd.y - 92, '#ffc83d'); tone(660, 0.1, 'triangle', 0.05); if (window.__E) window.__E('blockcatch'); }
     else if (!pn.glass) { for (let i = 0; i < 10; i++) spark(ball.x, ball.y, pick(['#ff4f6d', '#ffffff']), pn.vx * rand(0.1, 0.4), pn.vy * rand(0.1, 0.4) + rand(-80, 80), true); }
   }
@@ -4867,7 +4867,7 @@ function updateBall(dt) {
     if (ball.immune > 0 && ball.thrower && ball.thrower.team === p.team) continue; // passes clear teammates
     if (ball.lob && p.team === ball.shotTeam) continue; // lobs sail over your own team
     if (ball.lob && ball.lob === ball.thrower && ball.vy < 0) continue;            // and self-lobs clear defenders on the way up
-    if (p.hang > 0 || p.wsplat) continue;   // v205: splatted (or flying into the wall): not on the court
+    if (p.hang > 0 || p.wsplat) continue;   // v206: splatted (or flying into the wall): not on the court
     if (ball.green && ball.shot && p.team === ball.shotTeam) continue;   // a green can't be ruined by your own team
     if (collideSeg(p.F.x, p.F.y, p.Hd.x, p.Hd.y, 9 * p.scale, 0.45, p.F, p.Hd)) { if (gtH && p.team !== ball.shotTeam) ball.goaltend = gtH; else ball.green = false; ball.shot = false; }
     // raised arms swat shots away, but never from behind the shooter's back (only from the side the ball is heading)
@@ -4882,7 +4882,7 @@ function updateBall(dt) {
         const away = -Math.sign(hoops[ball.shotTeam].cx - ball.x) || -p.facing;
         let nx = ball.x - p.hand.x, ny = ball.y - p.hand.y; const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
         const reach = ball.r + 6 * p.scale; ball.x = p.hand.x + nx * reach; ball.y = p.hand.y + ny * reach;
-        const grab = Math.random() < 0.5;   // v205: 50/50 it's caught, or swatted way off into the stands
+        const grab = Math.random() < 0.5;   // v206: 50/50 it's caught, or swatted way off into the stands
         ball.pin = { t: grab ? 0.12 : 0.07, q: p, grab, ox: ball.x - p.hand.x, oy: ball.y - p.hand.y, vx: away * clamp(860 + Math.abs(p.hv.x) * 0.5, 860, 1300), vy: clamp(-340 + p.hv.y * 0.35, -620, 160) };
         ball.vx = 0; ball.vy = 0; ball.spin = away * 40; p.swatT = 0.3;
         ball.green = false; ball.shot = false; ball.shotTeam = -1; ball.oop = false; ball.lob = null;
@@ -11305,7 +11305,7 @@ function netDec(v, ctx) {
 }
 // the game globals the drawing code reads (checked at start: anything missing or not settable is left out)
 
-// ---- v205 posterized = SPLATTED. Get dunked on and you burst into a cloud of your team's paint, Splatoon style: it sprays the floor,
+// ---- v206 posterized = SPLATTED. Get dunked on and you burst into a cloud of your team's paint, Splatoon style: it sprays the floor,
 // the walls and the screen, you're gone for a beat, then you drop back in. Paint on the court fades over the next few points
 let inkDrops = [], inkStains = [], inkScreen = [];
 function inkBurst(v, dunker) {
@@ -13086,9 +13086,9 @@ html body .hx-lbc{flex:1 1 0;min-height:0;overflow:hidden}
 // ---- v203: the lobby chat sits at the bottom of Play Online and of the Online room, with a Share code button, so a host can post their room code and others tap Join
 { const _oo = openOnline; openOnline = function () { _oo.apply(this, arguments); try { lobbyChat && lobbyChat.mount($('panelBody')); } catch (e) {} }; }
 { const _rr = renderRoom; renderRoom = function () { _rr.apply(this, arguments); try { if ($('roomBody') && lobbyChat) lobbyChat.mount($('panelBody')); } catch (e) {} }; }
-const GAME_VERSION = 205;
+const GAME_VERSION = 206;
 const UPDATES = [
-  [205, 'New keys, lobs, blocks and splats', ['New keys: hop with W, I or the up arrow, and steer with A and D, J and L, or the left and right arrows. Pass is Q or U, lob is E or O, and K sets off the Ultimate for the right-hand player.', 'Two on one keyboard: left is W A D with Q and E, right is I J L with U and O.', 'E is always a lob now, never a pass. From far away it throws a long lob across the court toward your hoop.', 'A quick press is just a hop. The shot bar only shows, and the ball only goes up, once you hold long enough, so no more tiny accidental shots.', 'Blocks: half the time the blocker catches the ball, the other half it gets swatted far away.', 'Get dunked on and you splat into paint all over the floor, the walls and the screen, then drop back in. Posters also fill the dunker\'s Ultimate.', 'The tutorial no longer has the off the glass lesson.']],
+  [206, 'New keys, lobs, blocks and splats', ['New keys: hop with W, I or the up arrow, and steer with A and D, J and L, or the left and right arrows. Pass is Q or U, lob is E or O, and K sets off the Ultimate for the right-hand player.', 'Two on one keyboard: left is W A D with Q and E, right is I J L with U and O.', 'E is always a lob now, never a pass. From far away it throws a long lob across the court toward your hoop.', 'A quick press is just a hop. The shot bar only shows, and the ball only goes up, once you hold long enough, so no more tiny accidental shots.', 'Blocks: half the time the blocker catches the ball, the other half it gets swatted far away.', 'Get dunked on and you splat into paint all over the floor, the walls and the screen, then drop back in. Posters also fill the dunker\'s Ultimate.', 'The tutorial no longer has the off the glass lesson.']],
   [203, 'Chat in online rooms', ['The lobby chat is now on the Play Online screen and inside online rooms, so you can tell people your room code while you wait.', 'In a room, tap Share code to post your code in chat. Anyone can tap Join on that message to hop straight into your room.', 'Same chat rules as before: 120 characters, a short cooldown, swear words starred out, links removed, and Mute on every name.']],
   [202, 'Same version online', ['Online: both players now need the same version of the game. If one of you is out of date, the game says who and offers an Update now button, instead of starting a match where one screen freezes.']],
   [201, 'Smooth online games', ['Online: the player who joins no longer gets stuck on a frozen screen. Busy moments sent more than the connection could carry in one go; they now go in pieces.', 'If someone\'s connection hiccups, the game waits for them and picks back up without a bot taking their spot or the match restarting.', '"Reconnecting" and "Back online" notes no longer pile up and keep popping up after a game ends.']],
@@ -13317,7 +13317,7 @@ const UPDATES = [
   [47, 'Polish Drop', ['Custom title cards for every court, better blocks, behind-the-back passes, real power-up icons and ice blocks.']],
   [46, 'New Look', ['A full UI revamp, court celebrations, and baskets that always count.']],
 ];
-const UPD_DATES = {205: '2026-12-12', 203: '2026-12-07', 202: '2026-12-07', 201: '2026-12-07', 200: '2026-12-07', 199: '2026-12-07', 198: '2026-12-07', 197: '2026-12-07', 195: '2026-12-07', 194: '2026-12-07', 192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
+const UPD_DATES = {206: '2026-12-12', 203: '2026-12-07', 202: '2026-12-07', 201: '2026-12-07', 200: '2026-12-07', 199: '2026-12-07', 198: '2026-12-07', 197: '2026-12-07', 195: '2026-12-07', 194: '2026-12-07', 192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
 const updDate = v => { if (UPD_DATES[v]) return UPD_DATES[v]; if (v < 63) return ''; for (let x = v + 1; x <= GAME_VERSION; x++) if (UPD_DATES[x]) return UPD_DATES[x]; return ''; };
 const updFmt = iso => { if (!iso) return 'Before Nov 18, 2026'; const dt = new Date(iso + 'T12:00:00'), same = dt.toDateString() === new Date().toDateString(); return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + (same ? ' · Today' : ''); };
 function updCard([v, t, items], latest) {
