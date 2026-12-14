@@ -817,7 +817,7 @@ body.pnl #menu .hhtr{visibility:hidden}
           <button type="button" data-d="auto" aria-pressed="false">Auto</button>
         </div>
       </div>
-      <button type="button" class="coinpill" id="coinPill" aria-label="Coins: open the shop"></button><div class="lvl" id="lvlStrip"><b id="lvlN">Level 1</b><span class="xpbar"><i id="lvlBar"></i></span><small id="lvlTxt">0 / 100 XP</small><button type="button" id="bVer" class="verbtn">v214: What's new</button></div>
+      <button type="button" class="coinpill" id="coinPill" aria-label="Coins: open the shop"></button><div class="lvl" id="lvlStrip"><b id="lvlN">Level 1</b><span class="xpbar"><i id="lvlBar"></i></span><small id="lvlTxt">0 / 100 XP</small><button type="button" id="bVer" class="verbtn">v215: What's new</button></div>
     </div>
     <aside class="howto" aria-label="How to play">
       <h2>How to play</h2>
@@ -1237,10 +1237,14 @@ const HAVOC = {
   quake: { name: 'Earthquake', desc: 'The floor shakes.', c: '#ff9d3d' }, storm: { name: 'Wind storm', desc: 'Big wind this point.', c: '#7fd4ff' },
   mega: { name: 'Mega hoops', desc: 'Huge rims.', c: '#5dff7a' }, super: { name: 'Super bounce', desc: 'The ball goes wild.', c: '#ff5fd2' }, giant: { name: 'Giant ball', desc: 'A ball the size of a car tire.', c: '#ffb347' },
   tiny: { name: 'Tiny hoops', desc: 'Rims the size of a cup.', c: '#ff4f6d' }, moon: { name: 'Moon gravity', desc: 'Float like an astronaut.', c: '#c9c9ff' }, bowl: { name: 'Bowling ball', desc: 'Heavy. Very heavy.', c: '#6c7bff' },
-  stilts: { name: 'Wembys', desc: 'Everyone is seven foot plus.', c: '#ffd34d' } };
+  stilts: { name: 'Wembys', desc: 'Everyone is seven foot plus.', c: '#ffd34d' },
+  bobble: { name: 'Bobbleheads', desc: 'Giant heads on everyone.', c: '#ff9de0' }, noodle: { name: 'Noodle arms', desc: 'Floppy arms everywhere.', c: '#9dff6a' },
+  shorty: { name: 'Shorties', desc: 'Everyone is tiny and bouncy.', c: '#7ff0ff' }, beach: { name: 'Beach ball', desc: 'Big, light and floaty.', c: '#ffe46a' },
+  moving: { name: 'Moving hoops', desc: 'The rims slide up and down.', c: '#ff8a5c' }, hot: { name: 'Hot hoops', desc: 'Every basket is worth +1 more.', c: '#ff5a3d' } };
 let pregame = null;
 let pendingHavoc = null, havocHold = false;
-let havocNext = 7, havocCard = null, lastHavoc = -9, lastHavocKind = null, stipQ = null;
+let havocNext = 5, havocCard = null, lastHavoc = -9, lastHavocKind = null, stipQ = null;
+let fastBreak = null, showdown = false, showdownBeat = 0;   // v215: a steal or block turned into a quick bucket earns +1; a tied game at match point is next bucket wins
 let hoops = [], players = [], ball = {}, orb = null, powerT = 6, wind = 0;
 let state = 'intro', stateT = 0, timeScale = 1, attract = true, paused = false, mode = 1, diff = 'pro', teamSize = 2;
 let goalCount = 0;
@@ -1385,11 +1389,11 @@ function startRound(fresh = true) {
     hoopT = rules().plain || Math.random() < 0.4 ? HOOP_TYPES[0] : pick(HOOP_TYPES.slice(1), hoopT);
     wind = 0;   // calm air unless a Havoc storm rolls in
   }
-  chaos = null;
+  chaos = null; fastBreak = null;
   wind = 0;   // the wind turns around every point, so nobody keeps the good side
   pendingHavoc = null; havocHold = false;
   if (fresh && !attract && !practice() && !daily && goalCount > 1 && !rules().calm && !rules().nohavoc && (rules().allhavoc || round >= havocNext && !isMatchPoint(0) && !isMatchPoint(1))) {   // now and then: a Havoc Round
-    chaos = pick(['quake', 'mega', 'super', 'giant', 'tiny', 'moon', 'bowl', 'stilts'], lastHavocKind); lastHavoc = round; lastHavocKind = chaos; havocNext = round + 8 + Math.floor(Math.random() * 5);
+    chaos = pick(['quake', 'mega', 'super', 'giant', 'tiny', 'moon', 'bowl', 'stilts', 'bobble', 'noodle', 'shorty', 'beach', 'moving', 'hot'], lastHavocKind); lastHavoc = round; lastHavocKind = chaos; havocNext = round + 5 + Math.floor(Math.random() * 4);   // v215: six new twists, and they come round a bit more often
     if (chaos === 'giant') ballT = BALLS[7];
     if (chaos === 'tiny') hoopT = HOOP_TYPES[2];
     if (chaos === 'moon') court = { ...court, g: Math.round(court.g * 0.5) };
@@ -1398,6 +1402,11 @@ function startRound(fresh = true) {
     wind = 0;
     if (chaos === 'mega') hoopT = HOOP_TYPES[1];
     if (chaos === 'super') ballT = BALLS[5];
+    if (chaos === 'bobble') body = BODIES[3];
+    if (chaos === 'noodle') body = BODIES[4];
+    if (chaos === 'shorty') body = BODIES[2];
+    if (chaos === 'beach') ballT = BALLS[1];
+    if (chaos === 'moving') hoopT = HOOP_TYPES[3];
     const hv = HAVOC[chaos];
     pendingHavoc = () => { havocCard = { t: 0, ...hv, key: chaos, havoc: true }; say(`Havoc round! ${hv.name}.`, true); tone(196, 0.35, 'sawtooth', 0.05, 2); tone(147, 0.5, 'square', 0.04, 1.5); roar(0.9, 0.07); shake = Math.max(shake, 10); };   // shown once the court title is done
   }
@@ -1428,7 +1437,7 @@ function newMatch(isAttract) {
   if (SV.pname && !attract && !(net && net.ready) && !tutorial() && !teams[0].roster[0].starPerk) teams[0].roster[0].pname = SV.pname;
   if (SV.pname2 && !attract && !(net && net.ready) && !tutorial() && teams[0].roster[1] && !teams[0].roster[1].starPerk) teams[0].roster[1].pname = SV.pname2;
   mvpT = {}; halfDone = false; highlights = []; shots = []; teams.forEach(t => { t.hype = 0; t.hypeUntil = 0; t.hypeReady = false; if (!ultNet()) t.ultId = null; });
-  round = 0; havocNext = 6 + Math.floor(Math.random() * 3); startRound();
+  round = 0; havocNext = 4 + Math.floor(Math.random() * 3); showdown = false; startRound();   // v215: the first Havoc round comes a little sooner
 }
 
 /* ---------- Audio ---------- */
@@ -2196,7 +2205,7 @@ function stuffDunk(p, q, hp) {
   pop(glass ? 'PINNED!' : 'STUFFED!', q.Hd.x, q.Hd.y - 64, '#ff4f6d'); pop(glass ? 'ON THE GLASS' : 'DENIED AT THE RIM', q.Hd.x, q.Hd.y - 96, '#ffffff');
   boom(0.24); roar(1.6, 0.14); buzz(80); crowdJump = Math.max(crowdJump || 0, 1.2);
   if (glass) tone(180, 0.25, 'square', 0.05, 0.6);
-  const T = teams[q.team]; if (T.stats) T.stats.blocks = (T.stats.blocks || 0) + 1;
+  const T = teams[q.team]; if (T.stats) T.stats.blocks = (T.stats.blocks || 0) + 1; fastBreak = { team: q.team, t: time };
   if (!attract && !practice() && !blockReplay) {
     lastBlockReplay = time;
     blockReplay = { at: time + 0.6, keyAbs: recBase + rec.length, whoIdx: players.indexOf(q), hoopIdx: hoops.indexOf(hp), color: T.color, title: glass ? 'PINNED' : 'STUFFED', sub: `#${q.num} ${q.pname}  ·  DUNK BLOCK`, quick: true };
@@ -4874,7 +4883,7 @@ function updateBall(dt) {
       const reach = ball.r + 22 * p.scale * ((starOf(p) || {}).hands || 1);
       if (Math.hypot(p.hand.x - ball.x, p.hand.y - ball.y) < reach || Math.hypot(p.Hd.x - ball.x, p.Hd.y - ball.y) < reach * 0.8) {
         ball.goaltend = null; ball.green = false; ball.shot = false; ball.carom = false; catchBall(p);
-        callout('SNATCHED!', p.Hd.x, p.Hd.y - 96, '#7fe3ff'); tone(980, 0.08, 'square', 0.05); tone(1470, 0.14, 'triangle', 0.04);
+        fastBreak = { team: p.team, t: time }; callout('SNATCHED!', p.Hd.x, p.Hd.y - 96, '#7fe3ff'); tone(980, 0.08, 'square', 0.05); tone(1470, 0.14, 'triangle', 0.04);
         fbCard(p, { title: 'SNATCHED', col: '#7fe3ff', sub: 'Plucked out of the air' }, true);
         if (teams[p.team].stats) teams[p.team].stats.blocks++; hypeAdd(p.team, 0.2); shake = Math.max(shake, 6);
         break;
@@ -4913,7 +4922,7 @@ function updateBall(dt) {
           blockReplay = { at: time + 0.5, keyAbs: recBase + rec.length, whoIdx: players.indexOf(p), hoopIdx: hoops.indexOf(hoops[1 - p.team]), color: teams[p.team].color,
             title: pick(['REJECTED', 'SWATTED', 'NOT IN MY HOUSE', 'DENIED']), sub: `#${p.num} ${p.pname}  ·  BLOCK`, quick: true };
         }
-        buzz(50); pop(pick(['GET THAT OUTTA HERE!', 'REJECTED!', 'NOT IN MY HOUSE!', 'SWATTED!']), p.Hd.x, p.Hd.y - 64, '#ff4f6d'); callout('BLOCKED!', p.Hd.x, p.Hd.y - 100, '#ff4f6d');
+        buzz(50); pop(pick(['GET THAT OUTTA HERE!', 'REJECTED!', 'NOT IN MY HOUSE!', 'SWATTED!']), p.Hd.x, p.Hd.y - 64, '#ff4f6d'); callout('BLOCKED!', p.Hd.x, p.Hd.y - 100, '#ff4f6d'); fastBreak = { team: p.team, t: time };
         if (teams[p.team].stats) teams[p.team].stats.blocks++; hypeAdd(p.team, 0.3);
         hitstop = Math.max(hitstop, 0.1); slowT = Math.max(slowT, 0.4); shake = Math.max(shake, 16); flashA = Math.max(flashA, 0.3);
         roar(1.2, 0.12); tone(110, 0.25, 'square', 0.07, 0.5); hiss(0.2, 0.08);
@@ -4958,6 +4967,7 @@ function interactions() {
       for (let k = 0; k < 10; k++) spark(bx0, by0, pick([t.color, '#ffffff']), rand(-200, 200), rand(-220, 40), false);
       const clean = !shielded || Math.random() < 0.6;
       if (clean) { ball.holder = null; h.cool = 0.5; h.oop = 0; h.dive = 0; ball.shotTeam = -1; ball.oop = false; ball.lob = null; catchBall(p); p.cool = 0; ball.protectUntil = time + 0.6; } else knockLoose(p.hv);
+      fastBreak = { team: p.team, t: time };
       fbCard(p, { title: 'STEAL', col: '#ffb23d', sub: clean ? 'Clean pickpocket' : 'Poked loose', tag: (starOf(p) || {}).thief ? 'Pickpocket' : '' }, true);
       fbCard(h, { title: 'STRIPPED', col: '#ff6a5e', sub: 'Keep your body between them and the ball' }, false, true);
       ball.stolenAt = time; if (p.team === 0) tutEv('snatch'); if (t.stats) t.stats.steals++; hypeAdd(teams.indexOf(t), 0.2); if (!teams[p.team].cpu) react(p, 'flex', 0.5); pop('STEAL!', p.Hd.x, p.Hd.y - 50, '#ffffff'); callout('STOLEN!', p.Hd.x, p.Hd.y - 96, '#ffb23d'); break;
@@ -5046,7 +5056,8 @@ function scored(ti, hp) {
   if (sh !== -1 && sh !== ti) { txt = 'OWN GOAL'; sub = 'Wrong hoop!'; if (ball.thrower) setTimeout(() => quip(ball.thrower, ['Wrong hoop!!', 'Oops...', 'That counts?!', 'Not again...'], false, 1.6), 50); }
   else if (ball.oop) { oopStats.scores++; pts = 2; txt = ball.oopSelf ? 'SELF-OOP!' : 'ALLEY-OOP!'; if (ball.dunkName) add(ball.dunkName); if (!ball.oopSelf && lobFrom && lobFrom.team === ti && time - lobFrom.t < 5 && Math.abs(lobFrom.x - hp.cx) > W / 2) { pts = 3; txt = 'FULL-COURT OOP!'; add('Across the court'); } }
   else if (ball.dunk) { pts = 2; txt = (ball.dunkName || 'SLAM DUNK') + '!'; }
-  else if (Math.abs(ball.shotX - hp.boardX) > DEEP) { pts = 3; txt = 'FROM DOWNTOWN!'; deep = true; }
+  else if (Math.abs(ball.shotX - hp.boardX) > DEEP) { pts = 3; txt = 'FROM DOWNTOWN!'; deep = true;
+    if (sh === ti && Math.abs(ball.shotX - hp.boardX) > W * 0.62 && !ball.oop) { txt = 'FROM THE LOGO!'; bon = 1; add('Logo shot +1'); slowT = Math.max(slowT, 0.6); shake = Math.max(shake, 14); if (!attract) { roar(1.8, 0.14); crowdJump = Math.max(crowdJump || 0, 1.4); } } }   // v215: a heave from past half court is worth an extra point
   if (sh === ti && ball.putback) { txt = 'PUTBACK SLAM!'; add('Putback'); }
   else if (sh === ti && ball.tip) { txt = 'TIP-IN!'; add('Putback'); }
   if (sh === ti && ball.cns) add('Catch & shoot');
@@ -5069,10 +5080,13 @@ function scored(ti, hp) {
     boom(0.16);
   }
   if (sh === ti && ball.fire) { bon = 1; add('On fire +1'); }
+  if (sh === ti && fastBreak && fastBreak.team === ti && time - fastBreak.t < 4.5 && !practice()) { if (!bon) add('Fast break +1'); else add('Fast break'); bon = 1; if (!attract) { pop('FAST BREAK!', hp.cx, hp.rimY - 120, '#ffb23d'); roar(1.4, 0.11); } }   // v215: turn a steal or a block into a quick bucket
   pts += bon;   // bonuses never stack past +1
   ball._dbl = false;
   if (sh === ti && teams[ti].power && teams[ti].power.id === 'DOUBLE' && !goldenRound) { pts += 2; ball._dbl = true; add('Double points +2'); teams[ti].power = null; }
   if (goldenRound && sh === ti) { pts += 2; add('Golden ball +2'); }
+  if (chaos === 'hot' && sh === ti) { pts += 1; add('Hot hoops +1'); }
+  fastBreak = null;
   blockReplay = null;
   const _was = teams[ti].score, _opp = teams[1 - ti].score;
   ball.airChk = false;
@@ -5091,6 +5105,7 @@ function scored(ti, hp) {
     else if (now === 0) say = ['ALL TIED UP!', CREAM];
     else if (A.run >= 6) say = [`${A.run}-0 RUN!`, A.color];
     else if (isMatchPoint(ti) && !(_was + 2 >= WIN && (!rules().by2 || _was + 2 - B0 >= 2))) { say = ['MATCH POINT!', MUSTARD]; roar(1.0, 0.09); }
+    if (!hasWon(ti) && !hasWon(1 - ti) && !rules().by2 && A.score === B.score && isMatchPoint(0) && isMatchPoint(1)) { say = ['NEXT BUCKET WINS!', '#ff4f6d']; roar(1.6, 0.12); showdown = true; }   // v215: tied at match point is sudden death
     if (say) pop(say[0], W / 2, 122, say[1]);
   }
   if (sh === ti && txt === 'NOTHING BUT NET!' && !attract) hiss(0.28, 0.06);
@@ -5590,6 +5605,12 @@ function havocGlyph(key, r) {   // a little white emblem for each twist, drawn a
   else if (key === 'giant' || key === 'bowl') { ctx.beginPath(); ctx.arc(0, 0, (key === 'giant' ? 0.62 : 0.5) * r, 0, 7); ctx.stroke(); if (key === 'bowl') { for (const [x, y] of [[-0.15, -0.2], [0.1, -0.25], [0, 0]]) { ctx.beginPath(); ctx.arc(x * r, y * r, 0.07 * r, 0, 7); ctx.fill(); } } else { ln([[-0.62, 0], [0.62, 0]]); ln([[0, -0.62], [0, 0.62]]); } }
   else if (key === 'moon') { ctx.beginPath(); ctx.arc(0, 0, 0.55 * r, 0.6, Math.PI * 2 - 0.6); ctx.arc(0.25 * r, 0, 0.42 * r, Math.PI * 2 - 0.9, 0.9, true); ctx.closePath(); ctx.fill(); }
   else if (key === 'stilts') { ctx.beginPath(); ctx.arc(0, -0.55 * r, 0.14 * r, 0, 7); ctx.fill(); ln([[0, -0.4], [0, 0.2]]); ln([[0, 0.2], [-0.2, 0.7]]); ln([[0, 0.2], [0.2, 0.7]]); ln([[-0.3, -0.15], [0.3, -0.15]]); }
+  else if (key === 'bobble') { ctx.beginPath(); ctx.arc(0, -0.25 * r, 0.42 * r, 0, 7); ctx.fill(); ln([[0, 0.17], [0, 0.45]]); ln([[0, 0.45], [-0.2, 0.7]]); ln([[0, 0.45], [0.2, 0.7]]); }
+  else if (key === 'noodle') { ctx.beginPath(); ctx.arc(0, -0.5 * r, 0.14 * r, 0, 7); ctx.fill(); ln([[0, -0.35], [0, 0.25]]); ctx.beginPath(); ctx.moveTo(0, -0.2 * r); ctx.bezierCurveTo(-0.4 * r, -0.5 * r, -0.5 * r, 0.1 * r, -0.7 * r, -0.1 * r); ctx.moveTo(0, -0.2 * r); ctx.bezierCurveTo(0.4 * r, 0.1 * r, 0.5 * r, -0.5 * r, 0.7 * r, -0.3 * r); ctx.stroke(); ln([[0, 0.25], [-0.2, 0.65]]); ln([[0, 0.25], [0.2, 0.65]]); }
+  else if (key === 'shorty') { ctx.beginPath(); ctx.arc(0, 0.05 * r, 0.16 * r, 0, 7); ctx.fill(); ln([[0, 0.2], [0, 0.45]]); ln([[0, 0.45], [-0.15, 0.65]]); ln([[0, 0.45], [0.15, 0.65]]); ln([[-0.4, -0.35], [0, -0.6], [0.4, -0.35]]); }
+  else if (key === 'beach') { ctx.beginPath(); ctx.arc(0, 0, 0.58 * r, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.ellipse(0, 0, 0.2 * r, 0.58 * r, 0, 0, 7); ctx.stroke(); ln([[-0.58, 0], [0.58, 0]]); }
+  else if (key === 'moving') { ctx.beginPath(); ctx.ellipse(0, 0, 0.42 * r, 0.16 * r, 0, 0, 7); ctx.stroke(); ln([[0, -0.3], [0, -0.7]]); ln([[-0.15, -0.55], [0, -0.7], [0.15, -0.55]]); ln([[0, 0.3], [0, 0.7]]); ln([[-0.15, 0.55], [0, 0.7], [0.15, 0.55]]); }
+  else if (key === 'hot') { ctx.beginPath(); ctx.moveTo(0, -0.7 * r); ctx.bezierCurveTo(0.55 * r, -0.2 * r, 0.5 * r, 0.6 * r, 0, 0.62 * r); ctx.bezierCurveTo(-0.5 * r, 0.6 * r, -0.55 * r, 0, -0.15 * r, -0.3 * r); ctx.quadraticCurveTo(-0.05 * r, 0, 0, -0.7 * r); ctx.fill(); }
   else if (key === 'gold') { ctx.beginPath(); ctx.arc(0, 0, 0.5 * r, 0, 7); ctx.stroke(); ctx.font = `${r * 0.8}px ${HYPE}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('+2', 0, r * 0.05); }
   else { ln([[0, -0.5], [0, 0.15]]); ctx.beginPath(); ctx.arc(0, 0.45 * r, 0.09 * r, 0, 7); ctx.fill(); }   // a warning "!"
   ctx.lineCap = 'butt';
@@ -9867,7 +9888,7 @@ function startGame(m, target = 21, tour = false) {
   setTimeout(introCall, 650);
   audio(); mode = m; WIN = target; if (SV.rules && SV.rules.quick && target === 21 && (m === 1 || m === 2) && tour !== true && tour !== 'daily') WIN = 11; pstats = { shots: 0, greens: 0, makes: 0, dunks: 0 };
   tut = m === 4 ? { step: 0, ev: {}, base: {}, okT: 0, t: 0 } : null; $('bSkip').hidden = m !== 4; if (document.activeElement) document.activeElement.blur();
-  goalCount = 0; lastHavoc = -9; lastHavocKind = null;
+  goalCount = 0; lastHavoc = -9; lastHavocKind = null; showdown = false; fastBreak = null;
   teams[0].cpu = false; teams[1].cpu = m === 1; teams[0].botD = teams[1].botD = null;   // mode 3 = practice: no opponents
   $('over').hidden = true; $('pause').hidden = true; paused = false;
   setGameUI(true); newMatch(false);
@@ -13428,8 +13449,9 @@ html body .hx-lbc{flex:1 1 0;min-height:0;overflow:hidden}
 // ---- v203: the lobby chat sits at the bottom of Play Online and of the Online room, with a Share code button, so a host can post their room code and others tap Join
 { const _oo = openOnline; openOnline = function () { _oo.apply(this, arguments); try { lobbyChat && lobbyChat.mount($('panelBody')); } catch (e) {} }; }
 { const _rr = renderRoom; renderRoom = function () { _rr.apply(this, arguments); try { if ($('roomBody') && lobbyChat) lobbyChat.mount($('panelBody')); } catch (e) {} }; }
-const GAME_VERSION = 214;
+const GAME_VERSION = 215;
 const UPDATES = [
+  [215, 'Bigger moments', ['Fast breaks: turn a steal or a block into a basket within a few seconds and it is worth +1.', 'Logo shots: make one from past half court and it counts for 4, with the crowd on its feet.', 'Next bucket wins: when the score is tied at match point, the screen pulses red with a heartbeat until someone scores.', 'Six new Havoc rounds: Bobbleheads, Noodle arms, Shorties, Beach ball, Moving hoops and Hot hoops, where every basket is worth +1 more.', 'Havoc rounds come round a little more often, and the first one shows up sooner.', 'The bots are just as tough, and they get the same bonuses.']],
   [214, 'Less scrambling, fewer cheap falls', ['A ball rolling slowly on the floor is easier to scoop up: land on it or right next to it and it is yours, so fewer loose balls turn into long scrambles.', 'Bumping into someone in the air no longer flattens them unless it is a real flying hit. Lighter bumps just rock them for a moment, and the ball stays in their hands.', 'Someone running along the floor can no longer knock a player out of the air.', 'The bots are just as tough, and they follow the same rules.']],
   [213, 'Fairer at the rim', ['Getting dunked on is less brutal: you are back on your feet in about half the time.', 'You only get posterized when you are right under the rim in front of the dunker, not when you brush them from the side.', 'Blocking a dunk is a little easier: a hand close to the top of the ball now counts.', 'The slow-motion chance to contest a dunk kicks in from a bit further away.', 'The bots are still just as tough everywhere else.', 'The update list now shows the right dates for the latest updates.']],
   [212, 'Tougher bots, ball tracker', ['Bots are harder at every level: quicker reactions, cleaner releases, more greens, and more of their near misses rattle in.', 'Bots defend better: they close out on shooters from further away and jump with you when you go up at the rim.', 'Tournament finals and the Legend bots are the toughest yet.', 'When the ball (or a player) flies above the top of the screen, a little marker shows where it is.', 'The Pick a username box no longer pops up the moment you open the game. It waits until after your first game, or until you have been on the home screen for a bit.']],
@@ -13668,7 +13690,7 @@ const UPDATES = [
   [47, 'Polish Drop', ['Custom title cards for every court, better blocks, behind-the-back passes, real power-up icons and ice blocks.']],
   [46, 'New Look', ['A full UI revamp, court celebrations, and baskets that always count.']],
 ];
-const UPD_DATES = {214: '2026-12-14', 213: '2026-12-13', 212: '2026-12-13', 211: '2026-12-12', 210: '2026-12-12', 209: '2026-12-12', 208: '2026-12-12', 207: '2026-12-12', 206: '2026-12-12', 204: '2026-12-12', 203: '2026-12-07', 202: '2026-12-07', 201: '2026-12-07', 200: '2026-12-07', 199: '2026-12-07', 198: '2026-12-07', 197: '2026-12-07', 195: '2026-12-07', 194: '2026-12-07', 192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
+const UPD_DATES = {215: '2026-12-14', 214: '2026-12-14', 213: '2026-12-13', 212: '2026-12-13', 211: '2026-12-12', 210: '2026-12-12', 209: '2026-12-12', 208: '2026-12-12', 207: '2026-12-12', 206: '2026-12-12', 204: '2026-12-12', 203: '2026-12-07', 202: '2026-12-07', 201: '2026-12-07', 200: '2026-12-07', 199: '2026-12-07', 198: '2026-12-07', 197: '2026-12-07', 195: '2026-12-07', 194: '2026-12-07', 192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
 const updDate = v => { if (UPD_DATES[v]) return UPD_DATES[v]; if (v < 63) return ''; for (let x = v + 1; x <= GAME_VERSION; x++) if (UPD_DATES[x]) return UPD_DATES[x]; return ''; };
 const updFmt = iso => { if (!iso) return 'Before Nov 18, 2026'; const dt = new Date(iso + 'T12:00:00'), same = dt.toDateString() === new Date().toDateString(); return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + (same ? ' · Today' : ''); };
 function updCard([v, t, items], latest) {
@@ -13741,6 +13763,9 @@ function drawHypeScreen(dt) {
   if (chaos && HAVOC[chaos] && state !== 'over' && !attract) {   // Havoc round: the screen edges throb in its colour
     const c = HAVOC[chaos].c, a2 = 0.1 + 0.025 * Math.sin(time * 1.6); ctx.save(); ctx.setTransform(scale, 0, 0, scale, OXP, 0);
     const vg = ctx.createRadialGradient(W / 2, H / 2, H * 0.5, W / 2, H / 2, W * 0.66); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, c); ctx.globalAlpha = a2; ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H); ctx.restore(); }
+  if (showdown && state === 'play' && !attract) {   // v215: next bucket wins, the edges pulse red with the heartbeat
+    const ph = (0.9 - showdownBeat) / 0.9, a2 = 0.08 + 0.16 * Math.max(0, 1 - ph * 3) + 0.08 * Math.max(0, 1 - Math.abs(ph - 0.2) * 5); ctx.save(); ctx.setTransform(scale, 0, 0, scale, OXP, 0);
+    const vg = ctx.createRadialGradient(W / 2, H / 2, H * 0.45, W / 2, H / 2, W * 0.64); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, '#ff2a3d'); ctx.globalAlpha = a2; ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H); ctx.restore(); }
   const f = hypeFlash; if (!f) return; f.t += dt; if (f.t > 1.4) { hypeFlash = null; return; }
   /* compact slanted ribbon that whips in from the team's side, holds, then whips out */
   ctx.save(); ctx.setTransform(scale, 0, 0, scale, OXP, 0); const sd = f.i ? 1 : -1, T = f.t;
@@ -13780,6 +13805,8 @@ function hypeAdd(i, v) {
 // ---- per frame: contest clocks, earthquakes, magnets ----
 function frameExtras(el) {
   if (paused || attract) return;
+  if (showdown && (state === 'over' || hasWon(0) || hasWon(1))) showdown = false;
+  if (showdown && state === 'play') { showdownBeat -= el; if (showdownBeat <= 0) { showdownBeat = 0.9; tone(62, 0.12, 'sine', 0.09, 0.8); setTimeout(() => tone(55, 0.14, 'sine', 0.07, 0.8), 170); } }   // v215: a heartbeat while the next bucket wins
   if (state === 'play' && ball.holder && Math.random() < el * 0.5) {
     const h = ball.holder, mate = players.find(q => q.team === h.team && q !== h && !q.react && q.grounded);
     if (mate && Math.abs(mate.x - hoops[mate.team].cx) < 170 && Math.abs(h.x - hoops[h.team].cx) > 220) quip(mate, ['Ball!', "I'm open!", 'Lob it!', 'Here!', 'Up top!'], true, 1.1);
