@@ -14615,9 +14615,9 @@ function ctlHTML() {
   return `<div class="h3">Controls</div>${keysOn ? `<p class="ctlp">Tap an action, then press the key you want for it. A key that's already taken swaps over. Esc cancels.</p>
     <div class="ctlgrid">${KB_ACTS.slice(0, 6).map(row).join('')}</div>
     <div class="h3 ctlsub">Emote keys</div><div class="ctlgrid ctl8">${KB_ACTS.slice(6).map(row).join('')}</div>
-    <div class="ctlfoot"><button type="button" class="pick" data-kbreset ${Object.keys(kbSaved()).length ? '' : 'disabled'}>Reset keys<small>Back to W A D, E, Q, R and 1 to 8</small></button></div>` : ''}
+    <div class="ctlfoot"><button type="button" class="pick" data-kbreset ${Object.keys(kbSaved()).length ? '' : 'disabled'}>Reset keys<small>Back to the usual keys</small></button></div>` : ''}
     <div class="h3 ctlsub">Emote bar</div><p class="ctlp">Pick which emote sits in each slot. Get more in the Shop, under Emotes.</p>
-    <div class="emogrid">${bar.map((k, i) => `<label class="emosl"><kbd>${keysOn ? kbName(kbCode('emo' + (i + 1))) : i + 1}</kbd><span class="emoi">${k ? EMO[k][1] : '·'}</span><select data-eslot="${i}" aria-label="Emote slot ${i + 1}">${own.map(E => `<option value="${E[0]}"${E[0] === k ? ' selected' : ''}>${E[2]}</option>`).join('')}</select></label>`).join('')}</div>`;
+    <div class="emogrid">${bar.map((k, i) => `<label class="emosl"><kbd>${keysOn ? kbName(kbCode('emo' + (i + 1))) : i + 1}</kbd><span class="emoi">${k ? EMO[k][1] : '·'}</span><select data-eslot="${i}" aria-label="Emote slot ${i + 1}">${k ? '' : '<option value="" selected>Empty</option>'}${own.map(E => `<option value="${E[0]}"${E[0] === k ? ' selected' : ''}>${E[2]}</option>`).join('')}</select></label>`).join('')}</div>`;
 }
 function ctlMount() {
   const pb = $('panelBody'); if (!pb || $('panel').hidden) return; let box = pb.querySelector('#ctlBox');
@@ -14645,19 +14645,19 @@ document.addEventListener('change', e => {
 addCSS(`<style>#ctlBox{margin:0 0 14px}#ctlBox .ctlp{margin:0 0 8px;font-size:13px;opacity:.85}#ctlBox .ctlsub{margin-top:12px}
 #ctlBox .ctlgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px}#ctlBox .ctl8{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}
 #ctlBox .ctlk{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;color:var(--cream,#fff0cf);background:rgba(255,255,255,.06);border:2px solid rgba(255,255,255,.14);border-radius:8px;font:600 13px/1.1 inherit;cursor:pointer;text-align:left}
-#ctlBox .ctlk:hover,#ctlBox .ctlk:focus-visible{background:rgba(255,255,255,.14)}#ctlBox .ctlk.moved kbd{background:#ffbe2e;color:#1a0f26}
-#ctlBox .ctlk kbd{min-width:2.2em;padding:4px 7px;text-align:center;border-radius:6px;background:rgba(0,0,0,.4);border:2px solid rgba(255,255,255,.25);font:700 13px/1 system-ui,sans-serif;white-space:nowrap}
-#ctlBox .ctlk.wait{border-color:#5dff7a;animation:ctlw 0.9s ease-in-out infinite}#ctlBox .ctlk.wait kbd{background:#5dff7a;color:#0b0612}@keyframes ctlw{50%{box-shadow:0 0 0 4px rgba(93,255,122,.35)}}
+#ctlBox .ctlk:hover,#ctlBox .ctlk:focus-visible{background:rgba(255,255,255,.14)}#ctlBox .ctlk.moved kbd{background:#ffbe2e;color:#1a0f26!important}
+#ctlBox .ctlk kbd{min-width:2.2em;padding:4px 7px;text-align:center;border-radius:6px;background:rgba(0,0,0,.4);border:2px solid rgba(255,255,255,.25);font:700 13px/1 system-ui,sans-serif;white-space:nowrap;color:var(--cream,#fff0cf)!important}
+#ctlBox .ctlk.wait{border-color:#5dff7a;animation:ctlw 0.9s ease-in-out infinite}#ctlBox .ctlk.wait kbd{background:#5dff7a;color:#0b0612!important}@keyframes ctlw{50%{box-shadow:0 0 0 4px rgba(93,255,122,.35)}}
 #ctlBox .ctlk.pop{animation:ctlp .35s ease-out}@keyframes ctlp{40%{transform:scale(1.06)}}
 #ctlBox .ctlfoot{margin-top:8px}#ctlBox .ctlfoot .pick{width:auto}
 #ctlBox .emogrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
 #ctlBox .emosl{display:flex;align-items:center;gap:6px;padding:6px 8px;background:rgba(255,255,255,.06);border:2px solid rgba(255,255,255,.14);border-radius:8px}
-#ctlBox .emosl kbd{min-width:1.8em;padding:3px 5px;text-align:center;border-radius:5px;background:rgba(0,0,0,.4);font:700 12px/1 system-ui,sans-serif}#ctlBox .emosl .emoi{font-size:20px}
+#ctlBox .emosl kbd{min-width:1.8em;padding:3px 5px;text-align:center;border-radius:5px;background:rgba(0,0,0,.4);font:700 12px/1 system-ui,sans-serif;color:var(--cream,#fff0cf)!important}#ctlBox .emosl .emoi{font-size:20px}
 #ctlBox .emosl select{flex:1 1 auto;min-width:0;font:600 13px/1.2 inherit;color:inherit;background:transparent;border:0;outline:0;cursor:pointer}#ctlBox .emosl select option{color:#111}
 #ctlBox .emosl:focus-within{border-color:var(--cream,#fff0cf)}
 .shopv .emoslots{width:100%;display:flex;flex-direction:column;gap:6px}.shopv .emoslots>small{opacity:.8}.shopv .emoslots>div{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
 .shopv .emoslots button{position:relative;height:42px;border-radius:8px;border:2px solid rgba(255,255,255,.18);background:rgba(255,255,255,.07);color:var(--cream,#fff0cf);cursor:pointer;font:700 13px/1 system-ui,sans-serif}
-.shopv .emoslots button i{position:absolute;left:4px;top:3px;font-style:normal;font-size:14px;opacity:.75}.shopv .emoslots button b{position:absolute;right:6px;bottom:5px}
+.shopv .emoslots button i{position:absolute;left:4px;top:3px;font-style:normal;font-size:14px;opacity:.75}.shopv .emoslots button b{position:absolute;right:6px;bottom:5px;color:inherit!important}
 .shopv .emoslots button[aria-pressed="true"]{background:#5dff7a;color:#0b0612;border-color:#0b0612}.shopv .emoslots button:hover{background:rgba(255,255,255,.18)}
 #emoBar .emoedit{color:#7fe3ff;background:rgba(127,227,255,.14)}</style>`);
 })();
