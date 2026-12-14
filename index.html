@@ -817,7 +817,7 @@ body.pnl #menu .hhtr{visibility:hidden}
           <button type="button" data-d="auto" aria-pressed="false">Auto</button>
         </div>
       </div>
-      <button type="button" class="coinpill" id="coinPill" aria-label="Coins: open the shop"></button><div class="lvl" id="lvlStrip"><b id="lvlN">Level 1</b><span class="xpbar"><i id="lvlBar"></i></span><small id="lvlTxt">0 / 100 XP</small><button type="button" id="bVer" class="verbtn">v219: What's new</button></div>
+      <button type="button" class="coinpill" id="coinPill" aria-label="Coins: open the shop"></button><div class="lvl" id="lvlStrip"><b id="lvlN">Level 1</b><span class="xpbar"><i id="lvlBar"></i></span><small id="lvlTxt">0 / 100 XP</small><button type="button" id="bVer" class="verbtn">v220: What's new</button></div>
     </div>
     <aside class="howto" aria-label="How to play">
       <h2>How to play</h2>
@@ -1245,7 +1245,7 @@ const HAVOC = {
   tennis: { name: 'Tennis ball', desc: 'Tiny, fast and bouncy.', c: '#d7ef4b' }, melon: { name: 'Watermelon', desc: 'Heavy and it barely bounces.', c: '#3cc95a' }, soccer: { name: 'Soccer ball', desc: 'A football on a hoops court.', c: '#e8e8e8' } };
 const HV_BODY = { stilts: 1, shorty: 2, bobble: 3, noodle: 4, giants: 5, longarms: 6 }, HV_BALL = { giant: 7, bowl: 2, super: 5, beach: 1, tennis: 3, melon: 4, soccer: 6 };   // v216: for Double Havoc
 let pregame = null;
-let pendingHavoc = null, havocHold = false;
+let pendingHavoc = null, havocHold = false, goldQ = null;
 let havocNext = 5, havocCard = null, lastHavoc = -9, lastHavocKind = null, stipQ = null;
 let fastBreak = null, showdown = false, showdownBeat = 0;
 let postered = new Set(), hatKey = null, hatN = 0;   // v216: who got dunked on this match (for revenge), and who is on a scoring run
@@ -1397,7 +1397,7 @@ function startRound(fresh = true) {
   }
   chaos = null; fastBreak = null;
   wind = 0;   // the wind turns around every point, so nobody keeps the good side
-  pendingHavoc = null; havocHold = false;
+  pendingHavoc = null; havocHold = false; goldQ = null;
   if (fresh && !attract && !practice() && !daily && goalCount > 1 && !rules().calm && !rules().nohavoc && (rules().allhavoc || round >= havocNext && !isMatchPoint(0) && !isMatchPoint(1))) {   // now and then: a Havoc Round
     chaos = pick(['quake', 'mega', 'super', 'giant', 'tiny', 'moon', 'bowl', 'stilts', 'bobble', 'noodle', 'shorty', 'beach', 'moving', 'hot', 'giants', 'longarms', 'tennis', 'melon', 'soccer'], lastHavocKind); lastHavoc = round; lastHavocKind = chaos; havocNext = round + 5 + Math.floor(Math.random() * 4);   // v215: six new twists, and they come round a bit more often
     if (chaos === 'giant') ballT = BALLS[7];
@@ -1430,7 +1430,7 @@ function startRound(fresh = true) {
   if (!attract && mode !== 4 && !SV.maps.includes(court.deco)) { SV.maps.push(court.deco); persist(); if (SV.maps.length >= 12) unlock('maps'); }
   goldenRound = !attract && !practice() && !chaos && (rules().golden || goalCount > 0 && Math.random() < 0.12);   // every so often: a golden ball worth double
   if (!attract && !practice() && goalCount > 0 && !(isMatchPoint(0) && isMatchPoint(1))) for (let i = 0; i < 2; i++) if (isMatchPoint(i)) { const D = teams[1 - i]; afterIntro(() => { if (state === 'play' || state === 'intro') { pop('DE-FENSE! DE-FENSE!', W / 2, 160, D.color); roar(1.2, 0.08); } }, 400); }   // v216: the crowd begs for a stop
-  if (goldenRound) afterIntro(() => { havocCard = { t: 0, name: 'Golden ball', desc: 'Every basket gets +2 this point.', c: '#ffd34d', tag: 'Bonus' }; tone(988, 0.2, 'triangle', 0.06); setTimeout(() => tone(1319, 0.3, 'triangle', 0.06), 120); }, 120);
+  if (goldenRound) afterIntro(() => { goldQ = { t: 0, name: 'Golden ball', desc: 'Every basket gets +2 this point.', c: '#ffd34d', tag: 'Bonus' }; }, 120);   // v220: shown once the court title is done, not on top of it
   if (tutorial()) { teams[1].cpu = tutCast() === 'block'; }
   if (mode === 3 && !attract && !contest) { const on = !!(SV.pracDummy && SV.pracDummy !== 'off'); teams[1].cpu = on; if (on) Object.assign(teams[1], { name: 'DUMMY', color: '#9aa3b5', dark: '#4d5268' }); }
   if (tutorial()) { court = COURTS[0]; ballT = BALLS[0]; body = BODIES[0]; hoopT = HOOP_TYPES[0]; wind = 0; }
@@ -2648,7 +2648,7 @@ let callouts = [];
 /* ---------- v159: 2K-style feedback cards ----------
    One card per moment beside the player: a big grade in caps, a line of detail, and for shots a timing bar
    (the green window in the middle, a tick where you let go) plus how well the shot was covered. */
-let fbCards = [];
+let fbCards = [], meterRects = [];
 const COVER = [[0.12, 'WIDE OPEN', '#7fe3ff'], [0.3, 'OPEN', '#5dff7a'], [0.55, 'LIGHTLY CONTESTED', '#ffc83d'], [0.8, 'HEAVILY CONTESTED', '#ff9d3d'], [9, 'SMOTHERED', '#ff6a5e']];
 const coverOf = c => COVER.find(r => c < r[0]);
 function fbShown(p) { return !attract && state !== 'replay' && p && teams[p.team] && !teams[p.team].cpu; }
@@ -2684,7 +2684,7 @@ function fbSwipe(p, title, sub) {   // a failed reach-in: only for people, and n
   fbCard(p, { title, col: '#9aa0b8', sub });
 }
 function drawFb() {
-  if (!fbCards.length) return;
+  if (!fbCards.length) { meterRects.length = 0; return; }
   fbCards = fbCards.filter(q => time - q.born < q.life && players.includes(q.p));
   const was = noCase; noCase = true;   // grades are shouted in caps, like the big callouts
   const placed = [];   // cards never sit on top of each other: a later one moves up
@@ -2693,10 +2693,16 @@ function drawFb() {
     ctx.font = `italic 16px ${DISPLAY}`; const tw = ctx.measureText(q.title).width;
     ctx.font = `600 11.5px ${TEXT}`; const sw = q.sub ? ctx.measureText(q.sub).width : 0, cw = q.cover ? ctx.measureText(q.cover).width + 14 : 0;
     const w = Math.max(124, tw + 24, sw + 22, cw + 22), h = 26 + (q.bar ? 11 : 0) + (q.sub || q.cover ? 15 : 0);
-    const side = q.p.x > W - 230 ? -1 : 1, x = clamp(q.p.Hd.x + side * 44 - (side < 0 ? w : 0), 8, W - w - 8), y0 = clamp(q.p.Hd.y - q.p.headR - h - 52, 70, H - h - 90);   // above the name tag
+    // v220: a card picks the side of its player with the fewest things under it (shot meters, the ball, other cards), then keeps that side
+    const y0 = clamp(q.p.Hd.y - q.p.headR - h - 52, 96, H - h - 90);   // above the name tag, below the scoreboard
+    const xAt = sd => clamp(q.p.Hd.x + sd * 44 - (sd < 0 ? w : 0), 8, W - w - 8);
+    const hits = (x, y) => { let n = 0; for (const r of placed.concat(meterRects)) if (x < r.x + r.w + 6 && x + w + 6 > r.x && y < r.y + r.h + 6 && y + h + 6 > r.y) n++;
+      if (ball && !ball.holder && x - 14 < ball.x && ball.x < x + w + 14 && y - 14 < ball.y && ball.y < y + h + 14) n += 2; return n; };
+    if (!q.side || q.side === 0) { const a1 = q.p.x > W - 230 ? -1 : 1; q.side = hits(xAt(-a1), y0) < hits(xAt(a1), y0) ? -a1 : a1; }
+    const x = xAt(q.side);
     let y = y0;
-    for (let k = 0; k < 6; k++) { const hit = placed.find(r => x < r.x + r.w + 6 && x + w + 6 > r.x && y < r.y + r.h + 6 && y + h + 6 > r.y); if (!hit) break; y = hit.y - h - 8; }
-    y = Math.max(8, y); placed.push({ x, y, w, h });
+    for (let k = 0; k < 6; k++) { const hit = placed.concat(meterRects).find(r => x < r.x + r.w + 6 && x + w + 6 > r.x && y < r.y + r.h + 6 && y + h + 6 > r.y); if (!hit) break; y = hit.y - h - 8; }
+    y = Math.max(96, y); placed.push({ x, y, w, h });
     ctx.save(); ctx.globalAlpha = a; ctx.translate(x + w / 2, y + h / 2); ctx.scale(pin, pin); ctx.translate(-w / 2, -h / 2);
     ctx.fillStyle = 'rgba(14,9,22,.66)'; rr(0, 0, w, h, 9); ctx.fill();   // minimal: a soft dark pill, no outline or drop shadow
     ctx.fillStyle = q.col; rr(5, 6, 2.5, h - 12, 1.25); ctx.fill();          // a thin grade-colour line
@@ -2721,6 +2727,7 @@ function drawFb() {
     ctx.restore();
   }
   noCase = was; ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'; ctx.globalAlpha = 1;
+  meterRects.length = 0;
 }
 function callout(txt, x, y, c) { return;   // big on-court callouts are switched off (by request)
   if (attract || state === 'replay') return; callouts = callouts.filter(q => q.t > 0.4 && q.txt !== txt); callouts.push({ txt, x: clamp(x, 120, W - 120), y: clamp(y, 70, H - 120), c, t: 0, rot: rand(-0.09, 0.09) }); }
@@ -2750,8 +2757,10 @@ function pop(txt, x, y, c) {
   // v218: pop-ups are back to the v215 look (the v216 trophy-card style is gone)
   // stack callouts instead of drawing them on top of each other
   // stack callouts using their real width, so long prompts never overlap
-  const w = txt.length * 10;
+  let w = txt.length * 12; try { const was = noCase; noCase = true; ctx.font = `italic 23px ${DISPLAY}`; w = ctx.measureText(txt).width + 12; noCase = was; } catch (e) {}   // v220: real width
+  x = clamp(x, w / 2 + 14, W - w / 2 - 14); y = clamp(y, 120, H - 90);   // never half off the court edge or under the scoreboard
   for (let k = 0; k < 6; k++) { const hit = pops.find(q => q.t < 0.8 && Math.abs(q.x - x) < ((q.w || 150) + w) / 2 + 6 && Math.abs(q.y - y) < 30); if (!hit) break; y = hit.y - 32; }
+  if (y < 110) { const low = pops.filter(q => q.t < 0.8 && Math.abs(q.x - x) < 200).reduce((m, q) => Math.max(m, q.y), 0); y = Math.min(H - 90, low + 32); }   // a full stack grows down instead of off the top
   pops.push({ txt, x, y, c, t: 0, w });
 }
 function knockLoose(byHand) {
@@ -5826,10 +5835,35 @@ function drawHavocAch(dt) {   // v216 trophy-card look, unused since v218
   const y = 20 - (1 - back) * 120 - out * out * 120, a = clamp(u / 0.06, 0, 1) * (1 - out);
   ctx.save(); ctx.setTransform(scale, 0, 0, scale, OXP, 0); achCard(W / 2, y, c.c || MUSTARD, (c.tag || (c.havoc ? 'Havoc round' : 'Bonus')) + (c.havoc ? ' unlocked' : ''), String(c.name), c.desc || '', u, a, c.key || (c.tag === 'Bonus' ? 'gold' : '!')); ctx.restore();
 }
+function drawHavocMini(dt) {   // v220: during live play the twist shows as a slim banner under the scoreboard, clear of the hoops and the action
+  const c = havocCard, dur = 2.6; c.t += dt; if (c.t > dur) { havocCard = null; return; }
+  const t = c.t, inK = ease(clamp(t / 0.25, 0, 1)), a = clamp(t / 0.12, 0, 1) * (1 - ease(clamp((t - (dur - 0.4)) / 0.4, 0, 1)));
+  noCase = true;
+  try {
+    ctx.save(); ctx.setTransform(scale, 0, 0, scale, OXP, 0); ctx.globalAlpha = a;
+    const tag = String(c.tag || (c.havoc ? 'Havoc round' : 'Bonus')).toUpperCase(), nm = String(c.name).toUpperCase(), desc = String(c.desc || '');
+    ctx.font = `800 10px ${TEXT}`; const tw = ctx.measureText(tag).width + 14;
+    ctx.font = `22px ${HYPE}`; const nw = ctx.measureText(nm).width;
+    ctx.font = `600 12.5px ${TEXT}`; const dw = Math.min(ctx.measureText(desc).width, 520);
+    const BW = clamp(Math.max(tw + 12 + nw, dw) + 70, 300, 620), BH = desc ? 58 : 44, x0 = W / 2 - BW / 2, y0 = 92 - (1 - inK) * 30;
+    rr(x0, y0, BW, BH, 14); ctx.fillStyle = 'rgba(18,11,32,.9)'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = c.c || MUSTARD; ctx.stroke();
+    ctx.save(); ctx.translate(x0 + 28, y0 + BH / 2); ctx.fillStyle = c.c || MUSTARD; ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, 17, 0, 7); ctx.fill(); ctx.stroke(); ctx.scale(17 / 46, 17 / 46); try { havocGlyph(c.key || (c.tag === 'Bonus' ? 'gold' : ''), 40); } catch (e) {} ctx.restore();
+    const tx = x0 + 54, ty = y0 + (desc ? 18 : BH / 2);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    rr(tx, ty - 8, tw, 16, 8); ctx.fillStyle = c.c || MUSTARD; ctx.fill(); ctx.font = `800 10px ${TEXT}`; ctx.fillStyle = '#140c22'; ctx.fillText(tag, tx + 7, ty + 0.5);
+    ctx.font = `22px ${HYPE}`; const room = x0 + BW - 14 - (tx + tw + 10), f = Math.min(1, room / Math.max(1, nw));
+    ctx.save(); ctx.translate(tx + tw + 10, ty + 2); ctx.scale(f, f); ctx.textAlign = 'center'; twill(nm, nw / 2, 0, 22, c.c || MUSTARD, INK, 1); ctx.restore();
+    if (desc) { ctx.font = `600 12.5px ${TEXT}`; ctx.fillStyle = CREAM; ctx.textAlign = 'left'; const full = ctx.measureText(desc).width, room2 = BW - 68; ctx.save(); ctx.translate(tx, y0 + 41); if (full > room2) ctx.scale(room2 / full, 1); ctx.fillText(desc, 0, 0); ctx.restore(); }
+    ctx.restore();
+  } finally { noCase = false; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.globalAlpha = 1; }
+}
 function drawHavoc(dt) {   // the twist intro: a hazard band slams across, an emblem, a glitchy title and what it does
   const c = havocCard; if (!c || attract) return;
-  const dur = c.havoc ? 2.7 : 2.3; c.t += dt; if (c.t > dur) { havocCard = null; return; }
-  const t = c.t, inK = ease(Math.min(1, t / 0.22)), outK = ease(clamp((t - (dur - 0.35)) / 0.35, 0, 1)), a = 1 - outK;
+  if (c.mini == null) c.mini = state !== 'intro';   // v220: shown during live play, it's a slim banner, not a big card over the court
+  if (c.mini) return drawHavocMini(dt);
+  if (state !== 'intro' && c.leave == null) c.leave = c.t;   // v220: the big card gets out of the way at tip-off
+  const dur = c.leave != null ? Math.min(c.havoc ? 2.7 : 2.3, c.leave + 0.25) : c.havoc ? 2.7 : 2.3; c.t += dt; if (c.t > dur) { havocCard = null; return; }
+  const t = c.t, inK = ease(Math.min(1, t / 0.22)), outK = c.leave != null ? ease(clamp((t - c.leave) / 0.25, 0, 1)) : ease(clamp((t - (dur - 0.35)) / 0.35, 0, 1)), a = 1 - outK;
   const X0 = -OXP / scale, WW = W + 2 * OXP / scale, cy = H * 0.4, CW = 600, CH = c.desc ? 176 : 150, L = -CW / 2;
   ctx.save(); ctx.setTransform(scale, 0, 0, scale, OXP, 0);
   { const g = ctx.createRadialGradient(W / 2, cy, 60, W / 2, cy, W * 0.75); g.addColorStop(0, 'rgba(10,6,20,.25)'); g.addColorStop(1, 'rgba(10,6,20,.8)'); ctx.globalAlpha = 0.75 * a * inK; ctx.fillStyle = g; ctx.fillRect(X0, 0, WW, H); }   // the court dims around the card
@@ -7550,7 +7584,7 @@ function drawOopCues() {
   for (const q2 of pops) { if (q2.ach) continue;
     const pin = q2.t < 0.1 ? 1.35 - 3.5 * q2.t : 1;   // callouts land with a little punch
     ctx.globalAlpha = clamp(1 - q2.t / 0.9, 0, 1) * clamp(q2.t / 0.05, 0, 1); ctx.font = `italic 23px ${DISPLAY}`;
-    ctx.save(); ctx.translate(q2.x, q2.y); ctx.scale(pin, pin); twill(q2.txt, 0, 0, 23, q2.c, null); ctx.restore();
+    ctx.save(); ctx.textAlign = 'center'; ctx.translate(q2.x, Math.max(112, q2.y)); ctx.scale(pin, pin); twill(q2.txt, 0, 0, 23, q2.c, null); ctx.restore();
   }
   ctx.globalAlpha = 1;
   drawCallouts(); ctx.globalAlpha = 1; ctx.textAlign = 'left';
@@ -7825,7 +7859,9 @@ html body #panel .shopgrid .shopt small.price{background:rgba(255,197,61,.12);pa
 setTimeout(syncCoins, 0);
 function meterBar(p, charge, need, res, a, lobOn, gw = GW) {   // the human player's chosen meter; the CPU and player 2 use the Classic 2K meter
   const id = p && teams[p.team] && !teams[p.team].cpu && p.team === 0 ? meterEq() : 'classic', M = METERS.find(x => x[0] === id) || METERS[0];
-  return M[3] === 'original' ? meterBarOriginal(p, charge, need, res, a, lobOn, gw) : meterStyled(M, p, charge, need, res, a, lobOn, gw);
+  const m = M[3] === 'original' ? meterBarOriginal(p, charge, need, res, a, lobOn, gw) : meterStyled(M, p, charge, need, res, a, lobOn, gw);
+  if (m && isFinite(m.x) && isFinite(m.top) && meterRects.length < 8) meterRects.push({ x: m.x - 22, y: m.top - 22, w: 44, h: (m.mh || 120) + 34, at: time });   // v220: feedback cards keep clear of shot meters
+  return m;
 }
 function meterBarOriginal(p, charge, need, res, a, lobOn, gw = GW) {
   const x = p.Hd.x - p.facing * 40, mh = 84, top = p.Hd.y - 30 - mh / 2;
@@ -10061,6 +10097,7 @@ function frame(now) {
   if (pregame) drawPregame();
   if (reelCard) drawReelCard(Math.min(0.05, el || 0.016));
   if (tut && tutorial()) drawTutBig();
+  if (!havocCard && goldQ && !pregame && state === 'play' && !paused) { havocCard = goldQ; goldQ = null; tone(988, 0.2, 'triangle', 0.06); setTimeout(() => tone(1319, 0.3, 'triangle', 0.06), 120); }
   if (!havocCard && stipQ && !pregame && state === 'play' && !paused) { const L = stipQ; stipQ = null;
     havocCard = { t: 0, tag: L.length > 1 ? 'This point' : 'This point: ' + L[0][0].toLowerCase(), name: L.map(x => x[1]).join(' + '), desc: L.map(x => (L.length > 1 ? x[0] + ': ' : '') + (STIP_INFO[x[1]] || x[1]).toLowerCase()).join('. ').replace(/^./, m => m.toUpperCase()) + '.', c: L[0][2] }; tone(523, 0.12, 'triangle', 0.05); setTimeout(() => tone(784, 0.16, 'triangle', 0.05), 90); }
   if (havocCard) drawHavoc(Math.min(0.05, el || 0.016));
@@ -13672,8 +13709,9 @@ html body .hx-lbc{flex:1 1 0;min-height:0;overflow:hidden}
 // ---- v203: the lobby chat sits at the bottom of Play Online and of the Online room, with a Share code button, so a host can post their room code and others tap Join
 { const _oo = openOnline; openOnline = function () { _oo.apply(this, arguments); try { lobbyChat && lobbyChat.mount($('panelBody')); } catch (e) {} }; }
 { const _rr = renderRoom; renderRoom = function () { _rr.apply(this, arguments); try { if ($('roomBody') && lobbyChat) lobbyChat.mount($('panelBody')); } catch (e) {} }; }
-const GAME_VERSION = 219;
+const GAME_VERSION = 220;
 const UPDATES = [
+  [220, 'Pop-ups that stay out of the way', ['Havoc twists, Golden Ball and the "this point" rules now show as a slim banner under the scoreboard during play, instead of a big card over the hoops.', 'The big Havoc card leaves at tip-off, and Golden Ball waits for the court title instead of landing on top of it.', 'Grade cards like Stripped and Steal pick the side of the player with room, so they no longer cover a shot meter or the ball.', 'Callouts stay fully on screen near the sidelines and never slide under the scoreboard.']],
   [219, '30 jerseys and 20 emotes', ['30 new jerseys in the Shop: Classic Hoops, Candy Cane, Watermelon, Zebra, Leopard, Dalmatian, Pixel Art, Rainbow Road, Plaid, Brick Wall, Code Rain, Lava Lamp, Marble, Honeycomb, Starry Night, Frozen, Thunderstorm, Neon Grid, Dragon Scales, Northern Lights, Hologram, MVP Legend and more. Some of them move.', '20 new emotes: Thumbs up, Salute, Shrug, Facepalm, Heart hands, Jumping jacks, Chicken dance, Sprinkler, Air guitar, Drum roll, Nap time, Zen, Swim, Hype up, Belt raise, Party popper, Levitate, Fireworks, Thunder call and Crowned.', 'The big emotes come with effects: hearts, confetti, fireworks, lightning, a crown and gold raining down.', 'New jerseys and emotes have to be bought, whatever your level. Put a new emote on any slot from the Shop or Settings under Controls.']],
   [218, 'Pop-ups are back', ['Pop-ups look like they did before: callouts pop up over the play and float away, Havoc rounds get their big hazard-band intro again, and notes are back to the old style.', 'The trophy-card look from v216 is gone. Everything else from v216 and v217 stays.']],
   [217, '100 new looks, and coins that count', ['100 new things to buy: 25 sneakers, 25 headbands, 20 ball trails, 15 jersey colours and 15 shot meters, from Common all the way to Mythic.', 'Coins are worth more now. Games, level-ups, quests and tournaments pay out less, and everything in the Shop costs more, so saving up for a Legendary actually means something. You keep every coin you already have.', 'New items have to be bought, whatever your level.', 'Pick your emote bar: choose exactly which emote sits in each of the 8 slots, in Settings under Controls, or straight from the Shop.', 'Custom keybinds: set your own keys for hop and shoot, steering, lob, pass, Ultimate and all 8 emote slots. A key that is already taken swaps over, and Reset puts everything back.', 'The pause menu and the emote bar show your own keys.']],
@@ -13917,7 +13955,7 @@ const UPDATES = [
   [47, 'Polish Drop', ['Custom title cards for every court, better blocks, behind-the-back passes, real power-up icons and ice blocks.']],
   [46, 'New Look', ['A full UI revamp, court celebrations, and baskets that always count.']],
 ];
-const UPD_DATES = {219: '2026-12-14', 218: '2026-12-14', 217: '2026-12-14', 216: '2026-12-14', 215: '2026-12-14', 214: '2026-12-14', 213: '2026-12-13', 212: '2026-12-13', 211: '2026-12-12', 210: '2026-12-12', 209: '2026-12-12', 208: '2026-12-12', 207: '2026-12-12', 206: '2026-12-12', 204: '2026-12-12', 203: '2026-12-07', 202: '2026-12-07', 201: '2026-12-07', 200: '2026-12-07', 199: '2026-12-07', 198: '2026-12-07', 197: '2026-12-07', 195: '2026-12-07', 194: '2026-12-07', 192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
+const UPD_DATES = {220: '2026-12-14', 219: '2026-12-14', 218: '2026-12-14', 217: '2026-12-14', 216: '2026-12-14', 215: '2026-12-14', 214: '2026-12-14', 213: '2026-12-13', 212: '2026-12-13', 211: '2026-12-12', 210: '2026-12-12', 209: '2026-12-12', 208: '2026-12-12', 207: '2026-12-12', 206: '2026-12-12', 204: '2026-12-12', 203: '2026-12-07', 202: '2026-12-07', 201: '2026-12-07', 200: '2026-12-07', 199: '2026-12-07', 198: '2026-12-07', 197: '2026-12-07', 195: '2026-12-07', 194: '2026-12-07', 192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
 const updDate = v => { if (UPD_DATES[v]) return UPD_DATES[v]; if (v < 63) return ''; for (let x = v + 1; x <= GAME_VERSION; x++) if (UPD_DATES[x]) return UPD_DATES[x]; return ''; };
 const updFmt = iso => { if (!iso) return 'Before Nov 18, 2026'; const dt = new Date(iso + 'T12:00:00'), same = dt.toDateString() === new Date().toDateString(); return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + (same ? ' · Today' : ''); };
 function updCard([v, t, items], latest) {
