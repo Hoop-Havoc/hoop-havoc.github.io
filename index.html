@@ -818,7 +818,7 @@ body.pnl #menu .hhtr{visibility:hidden}
           <button type="button" data-d="auto" aria-pressed="false">Auto</button>
         </div>
       </div>
-      <button type="button" class="coinpill" id="coinPill" aria-label="Coins: open the shop"></button><div class="lvl" id="lvlStrip"><b id="lvlN">Level 1</b><span class="xpbar"><i id="lvlBar"></i></span><small id="lvlTxt">0 / 100 XP</small><button type="button" id="bVer" class="verbtn">v222: What's new</button></div>
+      <button type="button" class="coinpill" id="coinPill" aria-label="Coins: open the shop"></button><div class="lvl" id="lvlStrip"><b id="lvlN">Level 1</b><span class="xpbar"><i id="lvlBar"></i></span><small id="lvlTxt">0 / 100 XP</small><button type="button" id="bVer" class="verbtn">v223: What's new</button></div>
     </div>
     <aside class="howto" aria-label="How to play">
       <h2>How to play</h2>
@@ -1234,17 +1234,20 @@ const teams = [
   { name:'ICE POPS', color:'#2f7de1', dark:'#1b4e94', score:0, pressed:false, pressT:0, charge:0, cdir:1, power:null, frozen:0, cpu:true, ai:{press:false,timer:0,held:0,holdFor:0,tol:0.05} },
 ];
 let court = COURTS[0], ballT = BALLS[0], body = BODIES[0], hoopT = HOOP_TYPES[0];
-const HAVOC = {
-  quake: { name: 'Earthquake', desc: 'The floor shakes.', c: '#ff9d3d' }, storm: { name: 'Wind storm', desc: 'Big wind this point.', c: '#7fd4ff' },
-  mega: { name: 'Mega hoops', desc: 'Huge rims.', c: '#5dff7a' }, super: { name: 'Super bounce', desc: 'The ball goes wild.', c: '#ff5fd2' }, giant: { name: 'Giant ball', desc: 'A ball the size of a car tire.', c: '#ffb347' },
-  tiny: { name: 'Tiny hoops', desc: 'Rims the size of a cup.', c: '#ff4f6d' }, moon: { name: 'Moon gravity', desc: 'Float like an astronaut.', c: '#c9c9ff' }, bowl: { name: 'Bowling ball', desc: 'Heavy. Very heavy.', c: '#6c7bff' },
-  stilts: { name: 'Wembys', desc: 'Everyone is seven foot plus.', c: '#ffd34d' },
-  bobble: { name: 'Bobbleheads', desc: 'Giant heads on everyone.', c: '#ff9de0' }, noodle: { name: 'Noodle arms', desc: 'Floppy arms everywhere.', c: '#9dff6a' },
-  shorty: { name: 'Shorties', desc: 'Everyone is tiny and bouncy.', c: '#7ff0ff' }, beach: { name: 'Beach ball', desc: 'Big, light and floaty.', c: '#ffe46a' },
-  moving: { name: 'Moving hoops', desc: 'The rims slide up and down.', c: '#ff8a5c' }, hot: { name: 'Hot hoops', desc: 'Every basket is worth +1 more.', c: '#ff5a3d' },
-  giants: { name: 'Giants', desc: 'Everyone is big and heavy.', c: '#b48cff' }, longarms: { name: 'Long arms', desc: 'Extra reach for everybody.', c: '#5fe0b0' },
-  tennis: { name: 'Tennis ball', desc: 'Tiny, fast and bouncy.', c: '#d7ef4b' }, melon: { name: 'Watermelon', desc: 'Heavy and it barely bounces.', c: '#3cc95a' }, soccer: { name: 'Soccer ball', desc: 'A football on a hoops court.', c: '#e8e8e8' } };
-const HV_BODY = { stilts: 1, shorty: 2, bobble: 3, noodle: 4, giants: 5, longarms: 6 }, HV_BALL = { giant: 7, bowl: 2, super: 5, beach: 1, tennis: 3, melon: 4, soccer: 6 };   // v216: for Double Havoc
+const HAVOC = {   // v223: Havoc rounds are world events now; the ball, the players and the hoops stay normal
+  quake: { name: 'Earthquake', desc: 'The floor shakes and throws everyone up.', c: '#ff9d3d' }, moon: { name: 'Moon gravity', desc: 'Float like an astronaut.', c: '#c9c9ff' },
+  jupiter: { name: 'Jupiter gravity', desc: 'Everything drops like a rock.', c: '#ff7b54' }, storm: { name: 'Wind storm', desc: 'A big wind blows the ball across the court.', c: '#7fd4ff' },
+  ice: { name: 'Ice storm', desc: 'The floor freezes over. Everyone slides.', c: '#9fe8ff' }, heat: { name: 'Heat wave', desc: 'Every basket is worth +1 more.', c: '#ff5a3d' },
+  meteor: { name: 'Meteor shower', desc: 'Meteors crash down and launch anyone nearby.', c: '#ffb347' }, twister: { name: 'Twister', desc: 'A twister roams the floor and tosses whatever it catches.', c: '#b48cff' } };
+const HV_GRAV = ['moon', 'jupiter'], HV_WX = ['quake', 'storm', 'ice', 'heat', 'meteor', 'twister'];   // v223: Double Havoc pairs a gravity event with a weather event
+let chaos2 = null, meteors = [], twister = null, hvT = 0;
+const hv = k => chaos === k || chaos2 === k;
+function hvApply(k) {   // v223: what each world event changes
+  if (k === 'moon') court = { ...court, g: Math.round(court.g * 0.5) };
+  if (k === 'jupiter') court = { ...court, g: Math.round(court.g * 1.35) };
+  if (k === 'ice') court = { ...court, fr: Math.min(court.fr, 0.02) };
+  if (k === 'storm') wind = (Math.random() < 0.5 ? -1 : 1) * rand(120, 165);
+}
 let pregame = null;
 let pendingHavoc = null, havocHold = false, goldQ = null;
 let havocNext = 5, havocCard = null, lastHavoc = -9, lastHavocKind = null, stipQ = null;
@@ -1396,33 +1399,16 @@ function startRound(fresh = true) {
     hoopT = rules().plain || Math.random() < 0.4 ? HOOP_TYPES[0] : pick(HOOP_TYPES.slice(1), hoopT);
     wind = 0;   // calm air unless a Havoc storm rolls in
   }
-  chaos = null; fastBreak = null;
+  chaos = null; chaos2 = null; meteors = []; twister = null; hvT = rand(0.6, 1.2); fastBreak = null;
   wind = 0;   // the wind turns around every point, so nobody keeps the good side
   pendingHavoc = null; havocHold = false; goldQ = null; havocCard = null;
   if (fresh && !attract && !practice() && !daily && (goalCount > 1 || rules().allhavoc) && !rules().calm && !rules().nohavoc && (rules().allhavoc || round >= havocNext && !isMatchPoint(0) && !isMatchPoint(1))) {   // now and then: a Havoc Round
-    chaos = pick(['quake', 'mega', 'super', 'giant', 'tiny', 'moon', 'bowl', 'stilts', 'bobble', 'noodle', 'shorty', 'beach', 'moving', 'hot', 'giants', 'longarms', 'tennis', 'melon', 'soccer'], lastHavocKind); lastHavoc = round; lastHavocKind = chaos; havocNext = round + 5 + Math.floor(Math.random() * 4);   // v215: six new twists, and they come round a bit more often
-    if (chaos === 'giant') ballT = BALLS[7];
-    if (chaos === 'tiny') hoopT = HOOP_TYPES[2];
-    if (chaos === 'moon') court = { ...court, g: Math.round(court.g * 0.5) };
-    if (chaos === 'bowl') ballT = BALLS[2];
-    if (chaos === 'stilts') body = BODIES[1];
-    wind = 0;
-    if (chaos === 'mega') hoopT = HOOP_TYPES[1];
-    if (chaos === 'super') ballT = BALLS[5];
-    if (chaos === 'bobble') body = BODIES[3];
-    if (chaos === 'noodle') body = BODIES[4];
-    if (chaos === 'shorty') body = BODIES[2];
-    if (chaos === 'beach') ballT = BALLS[1];
-    if (chaos === 'moving') hoopT = HOOP_TYPES[3];
-    if (chaos === 'giants') body = BODIES[5];
-    if (chaos === 'longarms') body = BODIES[6];
-    if (chaos === 'tennis') ballT = BALLS[3];
-    if (chaos === 'melon') ballT = BALLS[4];
-    if (chaos === 'soccer') ballT = BALLS[6];
-    let hv2 = null;   // v216: Double Havoc, now and then a body twist and a ball twist at once
-    if (Math.random() < 0.25 && (HV_BODY[chaos] || HV_BALL[chaos])) { const L = Object.keys(HV_BODY[chaos] ? HV_BALL : HV_BODY), k2 = pick(L); hv2 = HAVOC[k2]; if (HV_BODY[k2]) body = BODIES[HV_BODY[k2]]; else ballT = BALLS[HV_BALL[k2]]; }
-    const hv = hv2 ? { ...HAVOC[chaos], name: HAVOC[chaos].name + ' + ' + hv2.name, desc: 'Double Havoc! ' + HAVOC[chaos].desc + ' ' + hv2.desc } : HAVOC[chaos];
-    pendingHavoc = () => { havocCard = { t: 0, ...hv, key: chaos, havoc: true }; say(`Havoc round! ${hv.name}.`, true); tone(196, 0.35, 'sawtooth', 0.05, 2); tone(147, 0.5, 'square', 0.04, 1.5); roar(0.9, 0.07); shake = Math.max(shake, 10); };   // shown once the court title is done
+    chaos = pick(HV_GRAV.concat(HV_WX), lastHavocKind); lastHavoc = round; lastHavocKind = chaos; havocNext = round + 5 + Math.floor(Math.random() * 4);   // v223: world events only
+    wind = 0; hvApply(chaos);
+    let hv2 = null;   // Double Havoc, now and then: a gravity event and a weather event at once
+    if (Math.random() < 0.25) { chaos2 = pick(HV_GRAV.includes(chaos) ? HV_WX : HV_GRAV); hv2 = HAVOC[chaos2]; hvApply(chaos2); }
+    const hvc = hv2 ? { ...HAVOC[chaos], name: HAVOC[chaos].name + ' + ' + hv2.name, desc: 'Double Havoc! ' + HAVOC[chaos].desc + ' ' + hv2.desc } : HAVOC[chaos];
+    pendingHavoc = () => { havocCard = { t: 0, ...hvc, key: chaos, havoc: true }; say(`Havoc round! ${hvc.name}.`, true); tone(196, 0.35, 'sawtooth', 0.05, 2); tone(147, 0.5, 'square', 0.04, 1.5); roar(0.9, 0.07); shake = Math.max(shake, 10); };   // shown once the court title is done
   }
   if (contest && contest.kind === 'dunk') contest.t = 9;
   if (tut) tut.needSetup = true;
@@ -2766,6 +2752,7 @@ function pop(txt, x, y, c) {
   x = clamp(x, w / 2 + 14, W - w / 2 - 14); y = clamp(y, 120, H - 90);   // never half off the court edge or under the scoreboard
   for (let k = 0; k < 6; k++) { const hit = pops.find(q => q.t < 0.8 && Math.abs(q.x - x) < ((q.w || 150) + w) / 2 + 6 && Math.abs(q.y - y) < 30); if (!hit) break; y = hit.y - 32; }
   if (y < 110) { const low = pops.filter(q => q.t < 0.8 && Math.abs(q.x - x) < 200).reduce((m, q) => Math.max(m, q.y), 0); y = Math.min(H - 90, low + 32); }   // a full stack grows down instead of off the top
+  if (!tutorial()) return;   // v223: no more callout text over the court (the tutorial keeps its prompts); the sounds, crowd and announcer still react
   pops.push({ txt, x, y, c, t: 0, w });
 }
 function knockLoose(byHand) {
@@ -5278,7 +5265,7 @@ function scored(ti, hp) {
   ball._dbl = false;
   if (sh === ti && teams[ti].power && teams[ti].power.id === 'DOUBLE' && !goldenRound) { pts += 2; ball._dbl = true; add('Double points +2'); teams[ti].power = null; }
   if (goldenRound && sh === ti) { pts += 2; add('Golden ball +2'); }
-  if (chaos === 'hot' && sh === ti) { pts += 1; add('Hot hoops +1'); }
+  if (hv('heat') && sh === ti) { pts += 1; add('Heat wave +1'); }
   fastBreak = null;
   blockReplay = null;
   const _was = teams[ti].score, _opp = teams[1 - ti].score;
@@ -5804,7 +5791,11 @@ function havocGlyph(key, r) {   // a little white emblem for each twist, drawn a
   else if (key === 'shorty') { ctx.beginPath(); ctx.arc(0, 0.05 * r, 0.16 * r, 0, 7); ctx.fill(); ln([[0, 0.2], [0, 0.45]]); ln([[0, 0.45], [-0.15, 0.65]]); ln([[0, 0.45], [0.15, 0.65]]); ln([[-0.4, -0.35], [0, -0.6], [0.4, -0.35]]); }
   else if (key === 'beach') { ctx.beginPath(); ctx.arc(0, 0, 0.58 * r, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.ellipse(0, 0, 0.2 * r, 0.58 * r, 0, 0, 7); ctx.stroke(); ln([[-0.58, 0], [0.58, 0]]); }
   else if (key === 'moving') { ctx.beginPath(); ctx.ellipse(0, 0, 0.42 * r, 0.16 * r, 0, 0, 7); ctx.stroke(); ln([[0, -0.3], [0, -0.7]]); ln([[-0.15, -0.55], [0, -0.7], [0.15, -0.55]]); ln([[0, 0.3], [0, 0.7]]); ln([[-0.15, 0.55], [0, 0.7], [0.15, 0.55]]); }
-  else if (key === 'hot') { ctx.beginPath(); ctx.moveTo(0, -0.7 * r); ctx.bezierCurveTo(0.55 * r, -0.2 * r, 0.5 * r, 0.6 * r, 0, 0.62 * r); ctx.bezierCurveTo(-0.5 * r, 0.6 * r, -0.55 * r, 0, -0.15 * r, -0.3 * r); ctx.quadraticCurveTo(-0.05 * r, 0, 0, -0.7 * r); ctx.fill(); }
+  else if (key === 'jupiter') { ctx.beginPath(); ctx.arc(0, 0, 0.4 * r, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.ellipse(0, 0, 0.72 * r, 0.2 * r, -0.35, 0, 7); ctx.stroke(); ln([[-0.32, -0.12], [0.3, -0.12]]); ln([[-0.34, 0.12], [0.3, 0.12]]); }
+  else if (key === 'ice') { for (let k = 0; k < 3; k++) { const a = k * Math.PI / 3, c = Math.cos(a), s2 = Math.sin(a); ln([[-c * 0.62, -s2 * 0.62], [c * 0.62, s2 * 0.62]]); for (const e of [-1, 1]) { const bx = c * 0.4 * e, by = s2 * 0.4 * e; ln([[bx + (-s2 - c * e) * 0.16, by + (c - s2 * e) * 0.16], [bx, by], [bx + (s2 - c * e) * 0.16, by + (-c - s2 * e) * 0.16]]); } } }
+  else if (key === 'meteor') { ctx.beginPath(); ctx.arc(0.25 * r, 0.25 * r, 0.26 * r, 0, 7); ctx.fill(); ln([[0.05, 0.05], [-0.6, -0.6]]); ln([[0.25, -0.12], [-0.3, -0.62]]); ln([[-0.12, 0.25], [-0.62, -0.3]]); }
+  else if (key === 'twister') { ln([[-0.62, -0.55], [0.62, -0.55]]); ln([[-0.45, -0.28], [0.5, -0.28]]); ln([[-0.28, 0], [0.32, 0]]); ln([[-0.12, 0.26], [0.2, 0.26]]); ln([[0, 0.52], [0.1, 0.52]]); }
+  else if (key === 'hot' || key === 'heat') { ctx.beginPath(); ctx.moveTo(0, -0.7 * r); ctx.bezierCurveTo(0.55 * r, -0.2 * r, 0.5 * r, 0.6 * r, 0, 0.62 * r); ctx.bezierCurveTo(-0.5 * r, 0.6 * r, -0.55 * r, 0, -0.15 * r, -0.3 * r); ctx.quadraticCurveTo(-0.05 * r, 0, 0, -0.7 * r); ctx.fill(); }
   else if (key === 'giants' || key === 'longarms') { const g = key === 'giants'; ctx.beginPath(); ctx.arc(0, -0.5 * r, (g ? 0.2 : 0.13) * r, 0, 7); ctx.fill(); ln([[0, -0.3], [0, 0.2]]); ln([[0, 0.2], [-0.25, 0.7]]); ln([[0, 0.2], [0.25, 0.7]]); ln(g ? [[-0.35, -0.1], [0, -0.2], [0.35, -0.1]] : [[-0.8, 0.1], [0, -0.2], [0.8, 0.1]]); }
   else if (key === 'tennis' || key === 'soccer') { ctx.beginPath(); ctx.arc(0, 0, 0.5 * r, 0, 7); ctx.stroke(); if (key === 'tennis') { ctx.beginPath(); ctx.arc(-0.55 * r, 0, 0.4 * r, -0.9, 0.9); ctx.stroke(); ctx.beginPath(); ctx.arc(0.55 * r, 0, 0.4 * r, Math.PI - 0.9, Math.PI + 0.9); ctx.stroke(); } else { ctx.beginPath(); for (let i = 0; i < 5; i++) { const an = -Math.PI / 2 + i * Math.PI * 2 / 5; ctx.lineTo(Math.cos(an) * 0.2 * r, Math.sin(an) * 0.2 * r); } ctx.closePath(); ctx.fill(); } }
   else if (key === 'melon') { ctx.beginPath(); ctx.ellipse(0, 0, 0.62 * r, 0.42 * r, 0, 0, 7); ctx.stroke(); for (const x of [-0.25, 0, 0.25]) { ctx.beginPath(); ctx.ellipse(x * r, 0, 0.08 * r, 0.38 * r, 0, 0, 7); ctx.stroke(); } }
@@ -5845,31 +5836,60 @@ function drawHavocAch(dt) {   // v216 trophy-card look, unused since v218
   const y = 20 - (1 - back) * 120 - out * out * 120, a = clamp(u / 0.06, 0, 1) * (1 - out);
   ctx.save(); ctx.setTransform(scale, 0, 0, scale, OXP, 0); achCard(W / 2, y, c.c || MUSTARD, (c.tag || (c.havoc ? 'Havoc round' : 'Bonus')) + (c.havoc ? ' unlocked' : ''), String(c.name), c.desc || '', u, a, c.key || (c.tag === 'Bonus' ? 'gold' : '!')); ctx.restore();
 }
-function drawHavocMini(dt) {   // v220: during live play the twist shows as a slim banner under the scoreboard, clear of the hoops and the action
-  const c = havocCard, dur = 2.6; c.t += dt; if (c.t > dur) { havocCard = null; return; }
-  const t = c.t, inK = ease(clamp(t / 0.25, 0, 1)), a = clamp(t / 0.12, 0, 1) * (1 - ease(clamp((t - (dur - 0.4)) / 0.4, 0, 1)));
+function drawHavocMini(dt) {   // v223: every Havoc round, Golden Ball and this-point card uses this slim banner under the scoreboard, dressed up
+  const c = havocCard, dur = c.havoc ? 3.1 : 2.7; c.t += dt; if (c.t > dur) { havocCard = null; return; }
+  const t = c.t, k = clamp(t / 0.42, 0, 1), back = k < 1 ? 1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * Math.pow(k - 1, 2) : 1, outK = ease(clamp((t - (dur - 0.4)) / 0.4, 0, 1)), a = clamp(t / 0.1, 0, 1) * (1 - outK);
+  const col = /^#[0-9a-f]{6}$/i.test(c.c || '') ? c.c : MUSTARD, A = h => col + h;
   noCase = true;
   try {
     ctx.save(); ctx.setTransform(scale, 0, 0, scale, OXP, 0); ctx.globalAlpha = a;
     const tag = String(c.tag || (c.havoc ? 'Havoc round' : 'Bonus')).toUpperCase(), nm = String(c.name).toUpperCase(), desc = String(c.desc || '');
-    ctx.font = `800 10px ${TEXT}`; const tw = ctx.measureText(tag).width + 14;
-    ctx.font = `22px ${HYPE}`; const nw = ctx.measureText(nm).width;
-    ctx.font = `600 12.5px ${TEXT}`; const dw = Math.min(ctx.measureText(desc).width, 520);
-    const BW = clamp(Math.max(tw + 12 + nw, dw) + 70, 300, 620), BH = desc ? 58 : 44, x0 = W / 2 - BW / 2, y0 = 92 - (1 - inK) * 30;
-    rr(x0, y0, BW, BH, 14); ctx.fillStyle = 'rgba(18,11,32,.9)'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = c.c || MUSTARD; ctx.stroke();
-    ctx.save(); ctx.translate(x0 + 28, y0 + BH / 2); ctx.fillStyle = c.c || MUSTARD; ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, 17, 0, 7); ctx.fill(); ctx.stroke(); ctx.scale(17 / 46, 17 / 46); try { havocGlyph(c.key || (c.tag === 'Bonus' ? 'gold' : ''), 40); } catch (e) {} ctx.restore();
-    const tx = x0 + 54, ty = y0 + (desc ? 18 : BH / 2);
-    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    rr(tx, ty - 8, tw, 16, 8); ctx.fillStyle = c.c || MUSTARD; ctx.fill(); ctx.font = `800 10px ${TEXT}`; ctx.fillStyle = '#140c22'; ctx.fillText(tag, tx + 7, ty + 0.5);
-    ctx.font = `22px ${HYPE}`; const room = x0 + BW - 14 - (tx + tw + 10), f = Math.min(1, room / Math.max(1, nw));
-    ctx.save(); ctx.translate(tx + tw + 10, ty + 2); ctx.scale(f, f); ctx.textAlign = 'center'; twill(nm, nw / 2, 0, 22, c.c || MUSTARD, INK, 1); ctx.restore();
-    if (desc) { ctx.font = `600 12.5px ${TEXT}`; ctx.fillStyle = CREAM; ctx.textAlign = 'left'; const full = ctx.measureText(desc).width, room2 = BW - 68; ctx.save(); ctx.translate(tx, y0 + 41); if (full > room2) ctx.scale(room2 / full, 1); ctx.fillText(desc, 0, 0); ctx.restore(); }
+    ctx.font = `800 10px ${TEXT}`; const tw = ctx.measureText(tag).width + 16;
+    ctx.font = `24px ${HYPE}`; const nw = ctx.measureText(nm).width;
+    ctx.font = `600 12.5px ${TEXT}`; const dw = Math.min(ctx.measureText(desc).width, 540);
+    const BW = clamp(Math.max(tw + 12 + nw, dw) + 84, 320, 660), BH = desc ? 64 : 50, x0 = W / 2 - BW / 2, y0 = 90 - (1 - back) * 70 - outK * 26, R = 16;
+    const pulse = 0.5 + 0.5 * Math.sin(t * 5);
+    // glow and drop shadow
+    ctx.save(); ctx.shadowColor = col; ctx.shadowBlur = 22 + pulse * 10; rr(x0, y0, BW, BH, R); ctx.fillStyle = '#140c22'; ctx.fill(); ctx.restore();
+    // rich panel: deep purple glass with the card's colour washing in from both ends
+    { const g = ctx.createLinearGradient(0, y0, 0, y0 + BH); g.addColorStop(0, '#2d1d48'); g.addColorStop(1, '#120a20'); rr(x0, y0, BW, BH, R); ctx.fillStyle = g; ctx.fill(); }
+    { const g = ctx.createLinearGradient(x0, 0, x0 + BW, 0); g.addColorStop(0, A('55')); g.addColorStop(0.35, A('10')); g.addColorStop(0.7, A('08')); g.addColorStop(1, A('44')); rr(x0, y0, BW, BH, R); ctx.fillStyle = g; ctx.fill(); }
+    ctx.save(); rr(x0, y0, BW, BH, R); ctx.clip();
+    { const g = ctx.createLinearGradient(0, y0, 0, y0 + BH * 0.5); g.addColorStop(0, 'rgba(255,255,255,.14)'); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = g; ctx.fillRect(x0, y0, BW, BH * 0.5); }   // glossy top
+    { const sw = x0 - 120 + ((t * 0.75) % 1.3) / 1.3 * (BW + 240), g = ctx.createLinearGradient(sw - 70, 0, sw + 70, 0); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,255,255,.2)'); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.save(); ctx.transform(1, 0, -0.5, 1, 0, 0); ctx.fillStyle = g; ctx.fillRect(sw - 70 + (y0 + BH / 2) * 0.5 - 40, y0, 220, BH); ctx.restore(); }   // a shine that sweeps across
     ctx.restore();
+    rr(x0, y0, BW, BH, R); ctx.lineWidth = 2.5; ctx.strokeStyle = col; ctx.stroke();
+    rr(x0 + 4, y0 + 4, BW - 8, BH - 8, R - 4); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,.16)'; ctx.stroke();
+    // the emblem: a glowing coin with a spinning dashed ring
+    const ex = x0 + 32, ey = y0 + BH / 2, ep = t < 0.4 ? 0.4 + 0.6 * ease(clamp((t - 0.05) / 0.35, 0, 1)) + Math.sin(clamp((t - 0.25) / 0.15, 0, 1) * Math.PI) * 0.12 : 1 + Math.sin(t * 5) * 0.03;
+    ctx.save(); ctx.translate(ex, ey); ctx.scale(ep, ep);
+    ctx.save(); ctx.rotate(t * 1.6); ctx.setLineDash([5, 4]); ctx.lineWidth = 2; ctx.strokeStyle = col; ctx.globalAlpha = a * 0.75; ctx.beginPath(); ctx.arc(0, 0, 23, 0, 7); ctx.stroke(); ctx.restore();
+    ctx.save(); ctx.shadowColor = col; ctx.shadowBlur = 14; const rg = ctx.createRadialGradient(-5, -6, 2, 0, 0, 19); rg.addColorStop(0, '#ffffff'); rg.addColorStop(0.25, col); rg.addColorStop(1, A('cc')); ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(0, 0, 18, 0, 7); ctx.fill(); ctx.restore();
+    ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(0, 0, 18, 0, 7); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, 14, Math.PI * 1.1, Math.PI * 1.6); ctx.stroke();
+    ctx.save(); ctx.scale(18 / 46, 18 / 46); try { havocGlyph(c.key || (c.tag === 'Bonus' ? 'gold' : ''), 40); } catch (e) {} ctx.restore();
+    ctx.restore();
+    // sparkles that twinkle around the emblem and along the rim
+    const star = (x, y, s) => { ctx.beginPath(); ctx.moveTo(x, y - s); ctx.quadraticCurveTo(x, y, x + s, y); ctx.quadraticCurveTo(x, y, x, y + s); ctx.quadraticCurveTo(x, y, x - s, y); ctx.quadraticCurveTo(x, y, x, y - s); ctx.fill(); };
+    ctx.fillStyle = '#fff6d6';
+    for (let i = 0; i < 7; i++) { const tw2 = Math.sin(t * 4 + i * 1.7), s = Math.max(0, tw2) * (i < 3 ? 5 : 4); if (s < 0.4) continue; const sx = i < 3 ? ex + Math.cos(i * 2.1 + 0.6) * 27 : x0 + 40 + hash(i + 3) * (BW - 80), sy = i < 3 ? ey + Math.sin(i * 2.1 + 0.6) * 27 : (i % 2 ? y0 + 1 : y0 + BH - 1); ctx.globalAlpha = a * (0.5 + 0.5 * tw2); star(sx, sy, s); }
+    ctx.globalAlpha = a;
+    // tag pill, name and what it does
+    const tx = x0 + 62, ty = y0 + (desc ? 20 : BH / 2);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    { const g = ctx.createLinearGradient(0, ty - 9, 0, ty + 9); g.addColorStop(0, '#ffffff'); g.addColorStop(0.35, col); g.addColorStop(1, col); rr(tx, ty - 9, tw, 18, 9); ctx.fillStyle = g; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = INK; ctx.stroke(); }
+    ctx.font = `800 10px ${TEXT}`; ctx.fillStyle = '#140c22'; ctx.fillText(tag, tx + 8, ty + 0.5);
+    ctx.font = `24px ${HYPE}`; const room = x0 + BW - 16 - (tx + tw + 10), f = Math.min(1, room / Math.max(1, nw));
+    ctx.save(); ctx.translate(tx + tw + 10, ty + 2); ctx.scale(f, f); ctx.textAlign = 'center'; twill(nm, nw / 2, 0, 24, col, INK, 1); ctx.restore();
+    if (desc) { ctx.font = `600 12.5px ${TEXT}`; ctx.fillStyle = CREAM; ctx.textAlign = 'left'; const full = ctx.measureText(desc).width, room2 = BW - 80; ctx.save(); ctx.translate(tx, y0 + 45); if (full > room2) ctx.scale(room2 / full, 1); ctx.fillText(desc, 0, 0); ctx.restore(); }
+    { const kk = clamp(1 - t / dur, 0, 1); rr(x0 + 18, y0 + BH - 6, BW - 36, 2.5, 1.25); ctx.fillStyle = 'rgba(255,255,255,.1)'; ctx.fill(); if (kk > 0.01) { rr(x0 + 18, y0 + BH - 6, (BW - 36) * kk, 2.5, 1.25); ctx.fillStyle = col; ctx.fill(); } }   // how long it stays up
+    ctx.restore();
+    if (t < dt * 1.5 && c.havoc) { tone(523, 0.18, 'triangle', 0.035); setTimeout(() => tone(784, 0.22, 'triangle', 0.03), 90); }
   } finally { noCase = false; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.globalAlpha = 1; }
 }
 function drawHavoc(dt) {   // the twist intro: a hazard band slams across, an emblem, a glitchy title and what it does
   const c = havocCard; if (!c || attract) return;
-  if (c.mini == null) c.mini = state !== 'intro';   // v220: shown during live play, it's a slim banner, not a big card over the court
+  c.mini = true;   // v223: every card uses the slim Golden Ball banner now, intro included
   if (c.mini) return drawHavocMini(dt);
   if (state !== 'intro' && c.leave == null) c.leave = c.t;   // v220: the big card gets out of the way at tip-off
   const dur = c.leave != null ? Math.min(c.havoc ? 2.7 : 2.3, c.leave + 0.25) : c.havoc ? 2.7 : 2.3; c.t += dt; if (c.t > dur) { havocCard = null; return; }
@@ -7977,7 +7997,7 @@ function drawHUD() {
     ctx.beginPath(); ctx.moveTo(ax + d * 10, ay); ctx.lineTo(ax - d * 3, ay - 7.5); ctx.lineTo(ax - d * 3, ay + 7.5); ctx.closePath(); ctx.fill();
   }
   // what's special about this game / this point, right under the scoreboard
-  { const tags = []; if (!practice()) { if (rules().by2) tags.push(['Win by 2', MUSTARD]); if (goldenRound) tags.push(['Golden ball: +2 a basket', '#ffd34d', 1, 'Golden ball: ']); if (chaos && HAVOC[chaos]) tags.push(['Havoc: ' + HAVOC[chaos].name, HAVOC[chaos].c, 1, 'Havoc: ']); }
+  { const tags = []; if (!practice()) { if (rules().by2) tags.push(['Win by 2', MUSTARD]); if (goldenRound) tags.push(['Golden ball: +2 a basket', '#ffd34d', 1, 'Golden ball: ']); if (chaos && HAVOC[chaos]) tags.push(['Havoc: ' + HAVOC[chaos].name + (chaos2 && HAVOC[chaos2] ? ' + ' + HAVOC[chaos2].name : ''), HAVOC[chaos].c, 1, 'Havoc: ']); }
     const sAge = time - roundStart, sA = attract || tutorial() || practice() || state === 'intro' ? 0 : clamp((10 - sAge) / 0.8, 0, 1) * clamp((sAge - INTRO) / 0.3, 0, 1);
     if (sA > 0) for (const [lab, nm] of stipList(false)) tags.push([lab + ': ' + nm, lab === 'Ball' ? '#ff9a4d' : lab === 'Players' ? '#5fe07a' : '#6fc4ff', sA, lab + ': ']);
     const stipT = tags.filter(t => /^(Ball|Players|Hoop): /.test(t[3] || '')), mainT = tags.filter(t => !stipT.includes(t)); let rowY = by + bh + 14;
@@ -10177,7 +10197,7 @@ function togglePause() {
   if (attract || state === 'over' || htOpen) return;
   paused = !paused; $('pause').hidden = !paused; setTimeout(() => { try { syncPrac(true); } catch (e) {} }, 0);
   if (paused) {
-    const inf = []; if (!practice()) { inf.push(inTour() ? 'Tournament ' + BRK_RND[brk.round].toLowerCase() : daily ? 'Daily challenge' : net && net.ready ? 'Online' : autoPlay ? 'CPU vs CPU' : mode === 2 ? 'Multiplayer' : contest ? 'Contest' : 'Vs the CPU'); inf.push('first to ' + WIN); if (rules().by2) inf.push('win by 2'); if (chaos && HAVOC[chaos]) inf.push('Havoc round: ' + HAVOC[chaos].name + ', +1 a basket'); if (goldenRound) inf.push('golden ball: +2 a basket'); }
+    const inf = []; if (!practice()) { inf.push(inTour() ? 'Tournament ' + BRK_RND[brk.round].toLowerCase() : daily ? 'Daily challenge' : net && net.ready ? 'Online' : autoPlay ? 'CPU vs CPU' : mode === 2 ? 'Multiplayer' : contest ? 'Contest' : 'Vs the CPU'); inf.push('first to ' + WIN); if (rules().by2) inf.push('win by 2'); if (chaos && HAVOC[chaos]) inf.push('Havoc round: ' + HAVOC[chaos].name + (chaos2 && HAVOC[chaos2] ? ' + ' + HAVOC[chaos2].name : '') + ', +1 a basket'); if (goldenRound) inf.push('golden ball: +2 a basket'); }
     $('pauseInfo').innerHTML = inf.filter(x => !/^first to/i.test(x)).map(x => `<span class="pchip">${x.replace(/^./, m => m.toUpperCase())}</span>`).join('') + `<span class="pchip" data-keep>v${GAME_VERSION}</span>`;
     $('bRestart').hidden = inTour();   // no restarting a tournament game: win it or lose it
     const key = (k, t) => `<span><kbd>${k}</kbd> ${t}</span>`;
@@ -11729,7 +11749,7 @@ startWallSplat = function (v, dunker) {
 { const _pv = posterVictim; posterVictim = function (v, dunker) {   // a poster is worth something: hype for the dunker's team, and the crowd goes up
     _pv(v, dunker);
     try { if (!attract) { hypeAdd(dunker.team, 0.25); crowdJump = Math.max(crowdJump || 0, 1.3); roar(1.8, 0.14); const T = teams[dunker.team]; if (T.stats) T.stats.posters = (T.stats.posters || 0) + 1; } } catch (e) {} }; }
-const NET_G = ['inkDrops', 'inkStains', 'inkScreen', 'iconPops', 'fxBolts', 'state', 'stateT', 'round', 'WIN', 'chaos', 'goldenRound', 'banner', 'pops', 'sub', 'flashA', 'shake', 'greenFx', 'greenBurst', 'timeScale', 'slowT', 'hitstop', 'wind', 'orb', 'powerT', 'meterFx', 'rings', 'wipe', 'crowdJump', 'quakeT',
+const NET_G = ['inkDrops', 'inkStains', 'inkScreen', 'iconPops', 'fxBolts', 'state', 'stateT', 'round', 'WIN', 'chaos', 'goldenRound', 'banner', 'pops', 'sub', 'flashA', 'shake', 'greenFx', 'greenBurst', 'timeScale', 'slowT', 'hitstop', 'wind', 'chaos2', 'meteors', 'twister', 'orb', 'powerT', 'meterFx', 'rings', 'wipe', 'crowdJump', 'quakeT',
   'fxStreaks', 'fxFlares', 'fxBulbs', 'fxSwipes', 'fxSkids', 'goalCount', 'halfDone', 'roundStart', 'quietIntro', 'replay', 'attack', 'recentDunks', 'blockReplay', 'htOpen', 'lastTouchT', 'pregame', 'havocCard', 'havocHold', 'doom', 'hypeFlash', 'pendingReplay', 'mvpT', 'shots', 'greenBurst', 'paused']
   .filter((n, i, a) => a.indexOf(n) === i && n !== 'paused').filter(n => { try { eval(`${n} = ${n};`); return true; } catch (e) { return false; } });
 const netGet = eval(`() => ({ ${NET_G.join(', ')} })`);
@@ -13726,8 +13746,9 @@ html body .hx-lbc{flex:1 1 0;min-height:0;overflow:hidden}
 // ---- v203: the lobby chat sits at the bottom of Play Online and of the Online room, with a Share code button, so a host can post their room code and others tap Join
 { const _oo = openOnline; openOnline = function () { _oo.apply(this, arguments); try { lobbyChat && lobbyChat.mount($('panelBody')); } catch (e) {} }; }
 { const _rr = renderRoom; renderRoom = function () { _rr.apply(this, arguments); try { if ($('roomBody') && lobbyChat) lobbyChat.mount($('panelBody')); } catch (e) {} }; }
-const GAME_VERSION = 222;
+const GAME_VERSION = 223;
 const UPDATES = [
+  [223, 'World event Havoc', ['No more callout words popping up over the court during play, like FAST BREAK, YEEHAW or STEAL. The Havoc banner and the Stripped grade cards stay.', 'Every Havoc round now shows as the Golden Ball style banner under the scoreboard, with a glowing rim, a shine sweep and sparkles.', 'Havoc rounds are world events now. The ball, the players and the hoops stay normal.', 'New events: Jupiter gravity, Ice storm, Heat wave (+1 a basket), Meteor shower and Twister. Earthquake, Moon gravity and Wind storm are back.', 'Meteors crash down and launch anyone near the crater. The twister roams the floor and tosses the ball and players it catches.', 'Double Havoc now pairs a gravity event with a weather event.']],
   [222, '50 fixes', ['Phones now show the game at its real size, with room kept clear of notches. Joining a friend’s game on a phone lets you steer with your thumb, and two fingers no longer cancel each other.', 'Turning your phone upright mid-game now pauses the game, and the Victory and Defeat titles fit every screen.', 'A perfect shot that hits a defender’s head now bounces like a normal shot, and a shot held to the top of the meter is always a miss.', 'Passes or loose balls that drop in now count 2 or 3 from where the ball really left the hand.', 'Players who are down can no longer jump, block shots or get posterized, and the ball passes through a shattered frozen player.', 'Stuffed alley-oops now knock the dunker away instead of carrying on to the rim.', 'Players can no longer be shoved past the side walls or get stuck on someone’s head against a wall.', 'CPU players keep a stolen ball instead of throwing up a hopeless shot, stop shooting from behind the backboard, and chase loose balls when their lob target goes down. They stay just as tough.', 'Havoc and Golden Ball banners wait while you pause, and an old banner can’t appear at the start of your next game.', 'Havoc Every Point now really means every point, golden-ball modes show their golden balls on Havoc points, and Moon gravity no longer stacks up point after point on One Court.', 'The freeze timer bar and the Ultimate meter now count down over their real length, and instant replays fill wide screens.', 'Shop previews show the colour, jersey, sneakers or headband you tapped, even with the plain outfit on, and headband tails match their design.', 'Custom keys and your emote bar are saved on your device too, a held key can’t stay pressed into the next game, and the gamepad no longer acts behind open menus.', 'Online play: the friend-left banner clears when you leave, Back during a retry really cancels, and a failed chat message can be sent again right away.', 'Signing in can no longer reload an older save over your last few seconds of progress.']],
   [221, 'Every cosmetic revised', ['All 56 headbands now have their own design: stripes, dots, checks, zigzags, flames, drips, stars and emblems, with glows and shimmer on the rare ones. MVP gets a gold crown, Champion a star.', 'Sneakers got real designs too: toe caps, high tops, coloured swooshes, zebra and camo prints, starry soles and underglows. Lava and Blaze Orange no longer look the same.', 'Look-alike team colours split apart: MVP Gold, Legend, Obsidian, Electric Cyan and Turquoise now look different from their neighbours.', 'Every ball trail and score effect has its own Shop icon, with no blanks and no repeats.', 'Shop and Locker previews show each headband and sneaker as it looks in game. Prices, coins and what you own stay the same.']],
   [220, 'Pop-ups that stay out of the way', ['Havoc twists, Golden Ball and the "this point" rules now show as a slim banner under the scoreboard during play, instead of a big card over the hoops.', 'The big Havoc card leaves at tip-off, and Golden Ball waits for the court title instead of landing on top of it.', 'Grade cards like Stripped and Steal pick the side of the player with room, so they no longer cover a shot meter or the ball.', 'Callouts stay fully on screen near the sidelines and never slide under the scoreboard.']],
@@ -13974,7 +13995,7 @@ const UPDATES = [
   [47, 'Polish Drop', ['Custom title cards for every court, better blocks, behind-the-back passes, real power-up icons and ice blocks.']],
   [46, 'New Look', ['A full UI revamp, court celebrations, and baskets that always count.']],
 ];
-const UPD_DATES = {222: '2026-12-15', 221: '2026-12-14', 220: '2026-12-14', 219: '2026-12-14', 218: '2026-12-14', 217: '2026-12-14', 216: '2026-12-14', 215: '2026-12-14', 214: '2026-12-14', 213: '2026-12-13', 212: '2026-12-13', 211: '2026-12-12', 210: '2026-12-12', 209: '2026-12-12', 208: '2026-12-12', 207: '2026-12-12', 206: '2026-12-12', 204: '2026-12-12', 203: '2026-12-07', 202: '2026-12-07', 201: '2026-12-07', 200: '2026-12-07', 199: '2026-12-07', 198: '2026-12-07', 197: '2026-12-07', 195: '2026-12-07', 194: '2026-12-07', 192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
+const UPD_DATES = {223: '2026-12-15', 222: '2026-12-15', 221: '2026-12-14', 220: '2026-12-14', 219: '2026-12-14', 218: '2026-12-14', 217: '2026-12-14', 216: '2026-12-14', 215: '2026-12-14', 214: '2026-12-14', 213: '2026-12-13', 212: '2026-12-13', 211: '2026-12-12', 210: '2026-12-12', 209: '2026-12-12', 208: '2026-12-12', 207: '2026-12-12', 206: '2026-12-12', 204: '2026-12-12', 203: '2026-12-07', 202: '2026-12-07', 201: '2026-12-07', 200: '2026-12-07', 199: '2026-12-07', 198: '2026-12-07', 197: '2026-12-07', 195: '2026-12-07', 194: '2026-12-07', 192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
 const updDate = v => { if (UPD_DATES[v]) return UPD_DATES[v]; if (v < 63) return ''; for (let x = v + 1; x <= GAME_VERSION; x++) if (UPD_DATES[x]) return UPD_DATES[x]; return ''; };
 const updFmt = iso => { if (!iso) return 'Before Nov 18, 2026'; const dt = new Date(iso + 'T12:00:00'), same = dt.toDateString() === new Date().toDateString(); return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + (same ? ' · Today' : ''); };
 function updCard([v, t, items], latest) {
@@ -14105,7 +14126,8 @@ function frameExtras(el) {
       else { contest.t = 9; contest.log.push(['Time Ran Out', 0]); contest.n++; pop('TIME!', W / 2, 200, '#ff4f6d'); tone(160, 0.4, 'square', 0.05); if (contest.n >= contest.max) finishContest(); else startRound(false); }
     }
   }
-  if (chaos === 'quake' && state === 'play') {
+  try { hvTick(el); } catch (e) {}
+  if (hv('quake') && state === 'play') {
     shake = Math.max(shake, 3.5); quakeT -= el;
     if (quakeT <= 0) {
       quakeT = rand(1.3, 2.3); shake = 16; tone(55, 0.5, 'sine', 0.12, 0.6);
@@ -14119,8 +14141,73 @@ function frameExtras(el) {
     if (best) { const k = 3.2 * el; ball.vx += (best.hand.x - ball.x) * k; ball.vy += (best.hand.y - ball.y) * k; if (Math.random() < 0.35) spark(ball.x, ball.y, '#e84d9c', rand(-40, 40), rand(-40, 40)); }
   }
 }
+function hvTick(el) {   // v223: the moving world events
+  if (hv('meteor') && state === 'play') {
+    hvT -= el;
+    if (hvT <= 0) { hvT = rand(1.1, 1.9); const tx = rand(90, W - 90), s = Math.random() < 0.5 ? -1 : 1; meteors.push({ x0: tx + s * 300, tx, t: 0, dur: 0.75 }); tone(1100, 0.55, 'sawtooth', 0.02, 0.2); }
+  }
+  for (let i = meteors.length - 1; i >= 0; i--) {
+    const m = meteors[i]; m.t += el; if (m.t < m.dur) continue;
+    if (!m.hit) {
+      m.hit = 1; shake = Math.max(shake, 12); tone(70, 0.45, 'sine', 0.12, 0.5); roar(0.5, 0.04);
+      for (let k = 0; k < (lite ? 10 : 22); k++) spark(m.tx + rand(-20, 20), GROUND - 4, pick(['#ffb347', '#ff5a3d', '#fff3c4']), rand(-280, 280), rand(-420, -80), true);
+      for (const p of players) if (Math.abs(p.x - m.tx) < 95 && p.grounded && !p.dunkAnim) { p.vy = -rand(330, 430); p.grounded = false; }
+      if (!ball.holder && !ball.frozen && Math.abs(ball.x - m.tx) < 110 && ball.y > GROUND - ball.r - 30) { ball.vy = -rand(420, 560); ball.vx += Math.sign(ball.x - m.tx || 1) * 120; }
+    }
+    if (m.t > m.dur + 1.1) meteors.splice(i, 1);
+  }
+  if (hv('twister') && (state === 'play' || state === 'scored' || state === 'intro')) {
+    if (!twister) twister = { x: Math.random() < 0.5 ? 130 : W - 130, d: Math.random() < 0.5 ? 1 : -1 };
+    const T = twister; if (state !== 'intro') T.x += T.d * 75 * el; if (T.x < 90) { T.x = 90; T.d = 1; } if (T.x > W - 90) { T.x = W - 90; T.d = -1; }
+    ball.twC = Math.max(0, (ball.twC || 0) - el);
+    if (state === 'play') {
+      if (!ball.holder && !ball.frozen && !ball.twC && Math.abs(ball.x - T.x) < 60 && ball.y > GROUND - 220) { ball.twC = 1.6; ball.vy = -rand(480, 620); ball.vx = T.d * rand(140, 220); tone(330, 0.3, 'triangle', 0.04, 1.6); }
+      for (const p of players) { p.twT = Math.max(0, (p.twT || 0) - el); if (!p.twT && Math.abs(p.x - T.x) < 40 && p.grounded && !p.dunkAnim) { p.vy = -rand(260, 340); p.grounded = false; p.twT = 1.4; } }
+    }
+  }
+}
+function drawHvFx(z, ccx, ccy) {   // v223: how each world event looks
+  const X0 = -OXP / scale, WW = W + 2 * OXP / scale, L = lite ? 0.5 : 1;
+  if (hv('ice')) {   // frost creeping up from the floor, and snow
+    const g = ctx.createLinearGradient(0, H * 0.55, 0, H); g.addColorStop(0, 'rgba(170,230,255,0)'); g.addColorStop(1, 'rgba(170,230,255,.22)'); ctx.fillStyle = g; ctx.fillRect(X0, 0, WW, H);
+    ctx.fillStyle = 'rgba(255,255,255,.75)'; for (let i = 0; i < 46 * L; i++) { const sp = 30 + hash(i) * 40, x = X0 + ((hash(i + 7) * WW + time * 12 + Math.sin(time + i) * 14) % WW + WW) % WW, y = (hash(i + 3) * H + time * sp) % H; ctx.beginPath(); ctx.arc(x, y, 1 + hash(i + 9) * 1.8, 0, 7); ctx.fill(); }
+  }
+  if (hv('heat')) {   // orange heat haze
+    const g = ctx.createLinearGradient(0, H * 0.4, 0, H); g.addColorStop(0, 'rgba(255,90,40,0)'); g.addColorStop(1, `rgba(255,110,40,${0.16 + 0.04 * Math.sin(time * 2)})`); ctx.fillStyle = g; ctx.fillRect(X0, 0, WW, H);
+    ctx.strokeStyle = 'rgba(255,190,120,.16)'; ctx.lineWidth = 2; for (let i = 0; i < 12 * L; i++) { const x = X0 + hash(i + 21) * WW, y0 = H - ((time * 40 + hash(i) * H) % (H * 0.55)); ctx.beginPath(); for (let k = 0; k < 6; k++) { const yy = y0 - k * 9; ctx.lineTo(x + Math.sin(time * 4 + k + i) * 5, yy); } ctx.stroke(); }
+  }
+  if (hv('storm') && wind) {   // wind streaks
+    const d = Math.sign(wind); ctx.strokeStyle = 'rgba(220,240,255,.28)'; ctx.lineWidth = 1.6;
+    for (let i = 0; i < 26 * L; i++) { const sp = 500 + hash(i) * 400, len = 40 + hash(i + 5) * 70, x = X0 + ((hash(i + 11) * WW + d * time * sp) % WW + WW) % WW, y = 60 + hash(i + 2) * (H - 120); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - d * len, y + Math.sin(time * 3 + i) * 3); ctx.stroke(); }
+  }
+  if (hv('moon')) { ctx.fillStyle = 'rgba(230,230,255,.6)'; for (let i = 0; i < 26 * L; i++) { const x = X0 + hash(i + 31) * WW, y = 20 + hash(i + 41) * H * 0.45, tw = 0.4 + 0.6 * Math.abs(Math.sin(time * 1.5 + i)); ctx.globalAlpha = tw * 0.7; ctx.fillRect(x, y, 2, 2); } ctx.globalAlpha = 1; }
+  if (hv('jupiter')) { const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(255,140,80,.12)'); g.addColorStop(0.5, 'rgba(255,140,80,0)'); g.addColorStop(1, 'rgba(120,40,20,.14)'); ctx.fillStyle = g; ctx.fillRect(X0, 0, WW, H); }
+  if (!meteors.length && !twister) return;
+  ctx.save(); ctx.setTransform(scale * z, 0, 0, scale * z, OXP + scale * (W / 2 - ccx * z), scale * (H / 2 - ccy * z));   // the court's own camera
+  for (const m of meteors) {
+    if (m.t < m.dur) {   // a burning rock streaking down
+      const k = m.t / m.dur, x = m.x0 + (m.tx - m.x0) * k, y = -140 + (GROUND + 140) * k * k, dx = (m.tx - m.x0) / m.dur, dy = 2 * (GROUND + 140) * k / m.dur, n = Math.hypot(dx, dy) || 1;
+      const g = ctx.createLinearGradient(x, y, x - dx / n * 150, y - dy / n * 150); g.addColorStop(0, 'rgba(255,200,90,.9)'); g.addColorStop(1, 'rgba(255,80,40,0)');
+      ctx.strokeStyle = g; ctx.lineWidth = 14; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - dx / n * 150, y - dy / n * 150); ctx.stroke(); ctx.lineCap = 'butt';
+      ctx.shadowColor = '#ff9d3d'; ctx.shadowBlur = 20; ctx.fillStyle = '#5a3020'; ctx.beginPath(); ctx.arc(x, y, 11, 0, 7); ctx.fill(); ctx.fillStyle = '#ffd27a'; ctx.beginPath(); ctx.arc(x - 3, y - 3, 5, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
+      ctx.globalAlpha = 0.35 + 0.3 * k; ctx.strokeStyle = '#ff5a3d'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(m.tx, GROUND + 2, 30 * k + 8, 6 * k + 2, 0, 0, 7); ctx.stroke(); ctx.globalAlpha = 1;   // where it lands
+    } else {   // the crater glows, then cools
+      const u = m.t - m.dur, a = clamp(1 - u / 1.1, 0, 1); ctx.globalAlpha = a; const g = ctx.createRadialGradient(m.tx, GROUND, 4, m.tx, GROUND, 70 + u * 60); g.addColorStop(0, 'rgba(255,200,90,.8)'); g.addColorStop(1, 'rgba(255,80,40,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(m.tx, GROUND, 70 + u * 60, 16 + u * 8, 0, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#ffd27a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(m.tx, GROUND, 20 + u * 150, 4 + u * 26, 0, 0, 7); ctx.stroke(); ctx.globalAlpha = 1;
+    }
+  }
+  if (twister) {   // a spinning funnel of dust
+    const T = twister, top = GROUND - 330;
+    for (let k = 0; k < 16; k++) { const f = k / 15, y = GROUND - f * (GROUND - top), w = 14 + f * f * 80, sway = Math.sin(time * 3 + f * 4) * 14 * f; ctx.globalAlpha = 0.16 + 0.18 * (1 - f); ctx.fillStyle = k % 2 ? '#b48cff' : '#d9cdf2'; ctx.beginPath(); ctx.ellipse(T.x + sway, y, w, 6 + f * 8, 0, 0, 7); ctx.fill(); }
+    ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 2; for (let k = 0; k < 6; k++) { const f = (k / 6 + time * 0.6) % 1, y = GROUND - f * (GROUND - top), w = 14 + f * f * 80, a0 = time * 7 + k; ctx.globalAlpha = 0.5 * (1 - f); ctx.beginPath(); ctx.ellipse(T.x + Math.sin(time * 3 + f * 4) * 14 * f, y, w, 6 + f * 8, 0, a0, a0 + 2.2); ctx.stroke(); }
+    ctx.globalAlpha = 0.7; ctx.fillStyle = '#7a6a9a'; for (let k = 0; k < 7 * L; k++) { const a = time * (4 + k) + k * 2, f = (k + 1) / 8, x = T.x + Math.cos(a) * (18 + f * 60), y = GROUND - f * 260 + Math.sin(a) * 5; ctx.fillRect(x - 2, y - 2, 4, 4); }
+    ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+}
 // ---- blackout: the lights go out, spotlights follow the action ----
 function drawWorldFx(z, ccx, ccy) {
+  if (chaos && chaos !== 'blackout' && state !== 'replay' && !attract) { try { ctx.save(); drawHvFx(z, ccx, ccy); } catch (e) {} finally { ctx.restore(); ctx.globalAlpha = 1; } }
   if (chaos !== 'blackout' || state === 'replay' || attract) return;
   ctx.fillStyle = `rgba(6,4,14,${0.86 + Math.sin(time * 9) * 0.02})`; ctx.fillRect(0, 0, W, H);   // lights out: the same dim as before, no spotlights
 }
