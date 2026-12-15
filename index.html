@@ -817,7 +817,7 @@ body.pnl #menu .hhtr{visibility:hidden}
           <button type="button" data-d="auto" aria-pressed="false">Auto</button>
         </div>
       </div>
-      <button type="button" class="coinpill" id="coinPill" aria-label="Coins: open the shop"></button><div class="lvl" id="lvlStrip"><b id="lvlN">Level 1</b><span class="xpbar"><i id="lvlBar"></i></span><small id="lvlTxt">0 / 100 XP</small><button type="button" id="bVer" class="verbtn">v220: What's new</button></div>
+      <button type="button" class="coinpill" id="coinPill" aria-label="Coins: open the shop"></button><div class="lvl" id="lvlStrip"><b id="lvlN">Level 1</b><span class="xpbar"><i id="lvlBar"></i></span><small id="lvlTxt">0 / 100 XP</small><button type="button" id="bVer" class="verbtn">v221: What's new</button></div>
     </div>
     <aside class="howto" aria-label="How to play">
       <h2>How to play</h2>
@@ -3674,8 +3674,8 @@ function lookPreview() {   // a little player in a proper tank-top jersey, weari
 function drawHeadband(p, R) {
   const b = BANDS[pStyle('band', p) || 0]; if (!b || !b[0] || attract || !(p.cos || myTeam(p.team))) return;
   ctx.save(); ctx.beginPath(); ctx.arc(0, 0, R, 0, 7); ctx.clip();
-  ctx.fillStyle = b[0]; ctx.fillRect(-R * 1.1, -R * 0.66, R * 2.2, R * 0.36);
-  ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillRect(-R * 1.1, -R * 0.52, R * 2.2, R * 0.07);
+  drawBandLook(b, R, p);
+  ctx.fillStyle = 'rgba(255,255,255,.3)'; ctx.fillRect(-R * 1.1, -R * 0.64, R * 2.2, R * 0.04);
   ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(-R * 1.1, -R * 0.66, R * 2.2, R * 0.05);
   ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.fillRect(-R * 1.1, -R * 0.34, R * 2.2, R * 0.05);
   ctx.restore();
@@ -6771,6 +6771,7 @@ function drawLeg(hip, foot, legL, fwx, fwy, p, t, back) {
     for (let i = 0; i < 2; i++) ell(fx2 + fwx * (0.4 + i * 2.2) * sc, fy2 + fwy * (0.4 + i * 2.2) * sc - 3.2 * sc, 0.9, 0.6, '#ffffff');
     if (sk === 'gold' || sk === 'diamond') { const gl = (time * 0.8 + p.x * 0.01) % 1.6; if (gl < 0.3) ell(fx2 + fwx * (gl / 0.3 * 10 - 5) * sc, fy2 - 1.5 * sc, 1.3, 1.3, '#ffffff'); }
     if (SC2 && (SC2[0] === 'diamond' || SC2[0] === 'galaxy' || SC2[0] === 'lava') && Math.random() < 0.04) spark(fx2, fy2 - 3, SC2[3], rand(-20, 20), rand(-40, -10), true);
+    if (SC2) shoeExtra(p, sk, fx2, fy2, fwx, fwy, sc, up, so, ell);
   }
   if (back) { seg(hip.x, hip.y, kx, ky, 6.5 * sc, SHADE); seg(kx, ky, ax, ay, 5.5 * sc, SHADE); }
 }
@@ -12255,8 +12256,8 @@ function garItems(tab) {   // [value, name, level, iconHTML, selected]
   switch (tab) {
     case 'ult': return ULTS.map(u => [u[0], u[1], u[2], `<i class="gemo">${u[3]}</i>`, ((SV.style || {}).ult || 'green') === u[0], u[4]]);
     case 'jersey': return PATTERNS.map(([k, n, L]) => [k, n, L, `<i class="gimg" style="background-image:url(${patPNG(k, myc[0], myc[1], 112, 112)})"></i>`, (st.pattern || 'solid') === k]);
-    case 'shoes': return SHOES.map(s => [s[0], s[1], s[4], shoeSvg(s[2], s[3]), (st.shoes || 'classic') === s[0]]);
-    case 'band': return BANDS.map((b, i) => [String(i), b[1], b[2] || 1, `<i class="gband" style="--bc:${b[0] || 'transparent'}">${b[0] ? '' : '⊘'}</i>`, (st.band || 0) === i]);
+    case 'shoes': return SHOES.map(s => [s[0], s[1], s[4], shoeIcon(s), (st.shoes || 'classic') === s[0]]);
+    case 'band': return BANDS.map((b, i) => [String(i), b[1], b[2] || 1, bandIcon(b), (st.band || 0) === i]);
     case 'trail': return TRAILS.map(([k, n, L]) => [k, n, L, `<i class="gemo">${TRAIL_EMO[k] || '✨'}</i>`, (st.trail || 'none') === k]);
     case 'scorefx': return SCOREFX.map(([k, n, L]) => [k, n, L, `<i class="gemo">${FX_EMO[k] || '★'}</i>`, (st.scorefx || 'none') === k]);
     case 'star': return [[0, 'None', 1, 0, 'No star'], ...STARS].map(([L, n, num, pk, short]) => [L ? n : '', n === 'None' ? 'None' : n, L || 1, `<i class="gnum">${L ? '#' + num : '⊘'}</i>`, (st.star || '') === (L ? n : ''), short]);
@@ -13709,8 +13710,9 @@ html body .hx-lbc{flex:1 1 0;min-height:0;overflow:hidden}
 // ---- v203: the lobby chat sits at the bottom of Play Online and of the Online room, with a Share code button, so a host can post their room code and others tap Join
 { const _oo = openOnline; openOnline = function () { _oo.apply(this, arguments); try { lobbyChat && lobbyChat.mount($('panelBody')); } catch (e) {} }; }
 { const _rr = renderRoom; renderRoom = function () { _rr.apply(this, arguments); try { if ($('roomBody') && lobbyChat) lobbyChat.mount($('panelBody')); } catch (e) {} }; }
-const GAME_VERSION = 220;
+const GAME_VERSION = 221;
 const UPDATES = [
+  [221, 'Every cosmetic revised', ['All 56 headbands now have their own design: stripes, dots, checks, zigzags, flames, drips, stars and emblems, with glows and shimmer on the rare ones. MVP gets a gold crown, Champion a star.', 'Sneakers got real designs too: toe caps, high tops, coloured swooshes, zebra and camo prints, starry soles and underglows. Lava and Blaze Orange no longer look the same.', 'Look-alike team colours split apart: MVP Gold, Legend, Obsidian, Electric Cyan and Turquoise now look different from their neighbours.', 'Every ball trail and score effect has its own Shop icon, with no blanks and no repeats.', 'Shop and Locker previews show each headband and sneaker as it looks in game. Prices, coins and what you own stay the same.']],
   [220, 'Pop-ups that stay out of the way', ['Havoc twists, Golden Ball and the "this point" rules now show as a slim banner under the scoreboard during play, instead of a big card over the hoops.', 'The big Havoc card leaves at tip-off, and Golden Ball waits for the court title instead of landing on top of it.', 'Grade cards like Stripped and Steal pick the side of the player with room, so they no longer cover a shot meter or the ball.', 'Callouts stay fully on screen near the sidelines and never slide under the scoreboard.']],
   [219, '30 jerseys and 20 emotes', ['30 new jerseys in the Shop: Classic Hoops, Candy Cane, Watermelon, Zebra, Leopard, Dalmatian, Pixel Art, Rainbow Road, Plaid, Brick Wall, Code Rain, Lava Lamp, Marble, Honeycomb, Starry Night, Frozen, Thunderstorm, Neon Grid, Dragon Scales, Northern Lights, Hologram, MVP Legend and more. Some of them move.', '20 new emotes: Thumbs up, Salute, Shrug, Facepalm, Heart hands, Jumping jacks, Chicken dance, Sprinkler, Air guitar, Drum roll, Nap time, Zen, Swim, Hype up, Belt raise, Party popper, Levitate, Fireworks, Thunder call and Crowned.', 'The big emotes come with effects: hearts, confetti, fireworks, lightning, a crown and gold raining down.', 'New jerseys and emotes have to be bought, whatever your level. Put a new emote on any slot from the Shop or Settings under Controls.']],
   [218, 'Pop-ups are back', ['Pop-ups look like they did before: callouts pop up over the play and float away, Havoc rounds get their big hazard-band intro again, and notes are back to the old style.', 'The trophy-card look from v216 is gone. Everything else from v216 and v217 stays.']],
@@ -13955,7 +13957,7 @@ const UPDATES = [
   [47, 'Polish Drop', ['Custom title cards for every court, better blocks, behind-the-back passes, real power-up icons and ice blocks.']],
   [46, 'New Look', ['A full UI revamp, court celebrations, and baskets that always count.']],
 ];
-const UPD_DATES = {220: '2026-12-14', 219: '2026-12-14', 218: '2026-12-14', 217: '2026-12-14', 216: '2026-12-14', 215: '2026-12-14', 214: '2026-12-14', 213: '2026-12-13', 212: '2026-12-13', 211: '2026-12-12', 210: '2026-12-12', 209: '2026-12-12', 208: '2026-12-12', 207: '2026-12-12', 206: '2026-12-12', 204: '2026-12-12', 203: '2026-12-07', 202: '2026-12-07', 201: '2026-12-07', 200: '2026-12-07', 199: '2026-12-07', 198: '2026-12-07', 197: '2026-12-07', 195: '2026-12-07', 194: '2026-12-07', 192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
+const UPD_DATES = {221: '2026-12-14', 220: '2026-12-14', 219: '2026-12-14', 218: '2026-12-14', 217: '2026-12-14', 216: '2026-12-14', 215: '2026-12-14', 214: '2026-12-14', 213: '2026-12-13', 212: '2026-12-13', 211: '2026-12-12', 210: '2026-12-12', 209: '2026-12-12', 208: '2026-12-12', 207: '2026-12-12', 206: '2026-12-12', 204: '2026-12-12', 203: '2026-12-07', 202: '2026-12-07', 201: '2026-12-07', 200: '2026-12-07', 199: '2026-12-07', 198: '2026-12-07', 197: '2026-12-07', 195: '2026-12-07', 194: '2026-12-07', 192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
 const updDate = v => { if (UPD_DATES[v]) return UPD_DATES[v]; if (v < 63) return ''; for (let x = v + 1; x <= GAME_VERSION; x++) if (UPD_DATES[x]) return UPD_DATES[x]; return ''; };
 const updFmt = iso => { if (!iso) return 'Before Nov 18, 2026'; const dt = new Date(iso + 'T12:00:00'), same = dt.toDateString() === new Date().toDateString(); return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + (same ? ' · Today' : ''); };
 function updCard([v, t, items], latest) {
@@ -14776,5 +14778,126 @@ addCSS(`<style>#ctlBox{margin:0 0 14px}#ctlBox .ctlp{margin:0 0 8px;font-size:13
     ['crowned', '👑', 'Crowned', 6500, 1.8, 'Arms to the sky as a crown lands and gold rains down.', (u, f, s) => ({ phi: 3.05, reach: 1, phiB: 3.05, lean: s(u * 4) * 0.04 }), (p, r, u, dt) => { if (!r.cr) { r.cr = true; particles.push({ x: p.Hd.x, y: p.Hd.y - 90, vx: 0, vy: 90, c: '#ffd34d', life: 0.8, max: 0.8, g: 0, s: 14, shape: 'crown' }); tone(988, 0.2, 'triangle', 0.05); setTimeout(() => tone(1319, 0.3, 'triangle', 0.05), 120); } if (Math.random() < dt * 30) particles.push({ x: p.x + rand(-70, 70), y: p.Hd.y - rand(60, 140), vx: 0, vy: rand(40, 120), c: '#ffd34d', life: 1, max: 1, g: 200, s: rand(3, 5), shape: 'coin' }); }],
   ].forEach(([k, ic, n, price, dur, blurb, pose, step]) => { const E = [k, ic, n, price, dur, blurb]; EMOTES.push(E); EMO[k] = E; EMO219[k] = { pose, step }; });
 }
+// ---- v221: every cosmetic revised: headbands and sneakers get their own designs, look-alike colours split apart, every Shop icon distinct ----
+var BAND_LOOKS = {
+  'White': ['solid'], 'Gold': ['stripe', '#fff3b0'], 'Lime': ['solid'], 'Cyan': ['stripe', '#ffffff'], 'Pink': ['dots', '#ffffff'], 'Black': ['stripe', '#ffffff'],
+  'Red': ['twin', '#ffffff'], 'Purple': ['stripe', '#ffd34d'], 'Orange': ['twin', '#16171f'], 'Royal': ['twin', '#ffffff'], 'Silver': ['grad', '#ffffff', null, 'shimmer'],
+  'Brown': ['stripe', '#f7d6a0'], 'Mint': ['dots', '#ffffff'], 'Crimson': ['twin', '#ffd34d'], 'Volt': ['zig', '#16171f'], 'Sand': ['dots', '#7a4a2a'],
+  'Ultra': ['zig', '#00f0ff', null, 'glow'], 'Glow': ['solid', null, null, 'glow shimmer'], 'Champion': ['twin', '#ffd34d', 'star', 'shimmer'],
+  'Teal': ['stripe', '#e8fffb'], 'Peach': ['dots', '#ffffff'], 'Navy': ['twin', '#ffd34d'], 'Rose': ['solid', '#ffffff', 'heart'], 'Lava': ['flame', '#ffd34d', null, 'glow'],
+  'Slime': ['drip', '#5fbf2a', null, 'glow'], 'Lilac': ['dots', '#ffffff'], 'Frost': ['solid', '#ffffff', 'snow', 'shimmer'], 'Coral': ['stripe', '#ffffff'], 'Forest': ['solid', '#d8f0c0', 'leaf'],
+  'Sky': ['grad', '#ffffff'], 'Blush': ['dots', '#ff6f91'], 'Lemon': ['check', '#fff8c0'], 'Baby Blue': ['stripe', '#ffffff'], 'Flamingo': ['twin', '#ffffff'], 'Jade': ['stripe', '#e8fff4'],
+  'Platinum': ['grad', '#ffffff', null, 'shimmer'], 'Copper': ['grad', '#ffe0b8', null, 'shimmer'], 'Ruby': ['solid', '#ffccd5', 'gem', 'shimmer'], 'Electric': ['zig', '#ff00e5', null, 'glow'],
+  'Magenta': ['check', '#16171f'], 'Mocha': ['stripe', '#e8d4b8'], 'Desert': ['zig', '#6b4f2a'], 'Storm': ['solid', '#ffd34d', 'bolt'], 'Cotton Candy': ['grad', '#a8e4ff'],
+  'Emerald': ['solid', '#ffd34d', 'gem', 'shimmer'], 'Mango': ['grad', '#ff4f6d'], 'Obsidian': ['twin', '#8e5ad8', null, 'glow'], 'Highlighter': ['check', '#16171f'], 'Periwinkle': ['dots', '#ffffff'],
+  'Inferno': ['flame', '#ffe066', null, 'glow sparkle'], 'Turquoise': ['zig', '#ffffff'], 'Lavender': ['stars', '#ffffff'], 'Hot Pink': ['solid', '#ffffff', 'heart', 'glow'], 'Clover': ['solid', '#ffffff', 'leaf'],
+  'MVP': ['grad', '#fff6b0', 'crown', 'glow shimmer sparkle'], 'Void': ['stars', '#c79bff', null, 'glow sparkle']
+};
+function bandLook(b) { return (b && BAND_LOOKS[b[1]]) || ['solid']; }
+function bandEmblem(kind, x, y, s, col) {   // a tiny emblem on the front of the band, drawn at (x, y) with size s
+  ctx.save(); ctx.translate(x, y); ctx.fillStyle = col; ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = Math.max(0.6, s * 0.12); ctx.beginPath();
+  if (kind === 'star') { for (let i = 0; i < 10; i++) { const r = i % 2 ? s * 0.42 : s, a = -Math.PI / 2 + i * Math.PI / 5; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); } }
+  else if (kind === 'heart') { ctx.moveTo(0, s * 0.8); ctx.bezierCurveTo(-s * 1.3, -s * 0.1, -s * 0.5, -s, 0, -s * 0.35); ctx.bezierCurveTo(s * 0.5, -s, s * 1.3, -s * 0.1, 0, s * 0.8); }
+  else if (kind === 'bolt') { ctx.moveTo(s * 0.2, -s); ctx.lineTo(-s * 0.55, s * 0.12); ctx.lineTo(0, s * 0.12); ctx.lineTo(-s * 0.2, s); ctx.lineTo(s * 0.55, -s * 0.12); ctx.lineTo(0, -s * 0.12); }
+  else if (kind === 'gem') { ctx.moveTo(0, -s); ctx.lineTo(s * 0.8, -s * 0.2); ctx.lineTo(0, s); ctx.lineTo(-s * 0.8, -s * 0.2); }
+  else if (kind === 'leaf') { ctx.moveTo(0, -s); ctx.quadraticCurveTo(s, 0, 0, s); ctx.quadraticCurveTo(-s, 0, 0, -s); }
+  else if (kind === 'crown') { ctx.moveTo(-s, s * 0.6); ctx.lineTo(-s, -s * 0.5); ctx.lineTo(-s * 0.45, 0); ctx.lineTo(0, -s * 0.8); ctx.lineTo(s * 0.45, 0); ctx.lineTo(s, -s * 0.5); ctx.lineTo(s, s * 0.6); }
+  else if (kind === 'snow') { ctx.restore(); ctx.save(); ctx.translate(x, y); ctx.strokeStyle = col; ctx.lineWidth = Math.max(0.8, s * 0.25); ctx.lineCap = 'round'; for (let i = 0; i < 3; i++) { const a = i * Math.PI / 3; ctx.moveTo(-Math.cos(a) * s, -Math.sin(a) * s); ctx.lineTo(Math.cos(a) * s, Math.sin(a) * s); } ctx.stroke(); ctx.restore(); return; }
+  ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+}
+function drawBandLook(b, R, p) {   // the band's own design, inside the head clip; returns the colour for the knot tails
+  const L = bandLook(b), base = b[0], acc = L[1] || '#ffffff', fx = L[3] || '', y0 = -R * 0.66, bh = R * 0.36, x0 = -R * 1.1, bw = R * 2.2, front = (p.facing || 1) * R * 0.32;
+  if (fx.includes('glow')) { ctx.save(); ctx.shadowColor = base; ctx.shadowBlur = R * 0.8; ctx.fillStyle = base; ctx.fillRect(x0, y0, bw, bh); ctx.restore(); }
+  if (L[0] === 'grad') { const g = ctx.createLinearGradient(x0, 0, x0 + bw, 0); g.addColorStop(0, base); g.addColorStop(0.5, acc); g.addColorStop(1, base); ctx.fillStyle = g; } else ctx.fillStyle = base;
+  ctx.fillRect(x0, y0, bw, bh);
+  ctx.fillStyle = acc;
+  switch (L[0]) {
+    case 'stripe': ctx.fillRect(x0, y0 + bh * 0.42, bw, bh * 0.18); break;
+    case 'twin': ctx.fillRect(x0, y0 + bh * 0.2, bw, bh * 0.13); ctx.fillRect(x0, y0 + bh * 0.67, bw, bh * 0.13); break;
+    case 'dots': for (let x = x0 + bh * 0.4; x < x0 + bw; x += bh * 0.9) { ctx.beginPath(); ctx.arc(x, y0 + bh / 2, bh * 0.17, 0, 7); ctx.fill(); } break;
+    case 'check': { const c = bh / 2; for (let i = 0; i * c < bw; i++) for (let j = 0; j < 2; j++) if ((i + j) % 2) ctx.fillRect(x0 + i * c, y0 + j * c, c, c); break; }
+    case 'zig': ctx.strokeStyle = acc; ctx.lineWidth = bh * 0.16; ctx.lineJoin = 'miter'; ctx.beginPath(); for (let i = 0, x = x0; x <= x0 + bw + bh; i++, x += bh * 0.5) ctx.lineTo(x, y0 + bh * (i % 2 ? 0.25 : 0.75)); ctx.stroke(); break;
+    case 'flame': { const ph = time * 9; for (let x = x0; x < x0 + bw; x += bh * 0.55) { const hgt = bh * (0.5 + 0.25 * Math.sin(ph + x * 0.9)); ctx.beginPath(); ctx.moveTo(x, y0 + bh); ctx.quadraticCurveTo(x + bh * 0.1, y0 + bh - hgt * 0.6, x + bh * 0.28, y0 + bh - hgt); ctx.quadraticCurveTo(x + bh * 0.42, y0 + bh - hgt * 0.5, x + bh * 0.55, y0 + bh); ctx.fill(); } break; }
+    case 'drip': ctx.fillRect(x0, y0 + bh * 0.78, bw, bh * 0.22); for (let k = 0; k < 4; k++) { const x = x0 + bw * (0.18 + k * 0.22), l = bh * (0.35 + 0.25 * ((Math.sin(time * 2 + k * 1.7) + 1) / 2)); ctx.beginPath(); ctx.moveTo(x - bh * 0.12, y0 + bh); ctx.lineTo(x - bh * 0.1, y0 + bh + l); ctx.arc(x, y0 + bh + l, bh * 0.1, Math.PI, 0, true); ctx.lineTo(x + bh * 0.12, y0 + bh); ctx.fill(); } break;
+    case 'stars': for (let k = 0; k < 5; k++) { const x = x0 + bw * (0.1 + k * 0.2), tw = 0.6 + 0.4 * Math.sin(time * 4 + k * 2.1); ctx.globalAlpha = tw; bandEmblem('star', x, y0 + bh * (k % 2 ? 0.35 : 0.65), bh * 0.22, acc); } ctx.globalAlpha = 1; break;
+  }
+  if (L[2]) bandEmblem(L[2], front, y0 + bh / 2, bh * 0.42, acc);
+  if (fx.includes('shimmer')) { const s = ((time * 0.7 + (p.x || 0) * 0.003) % 1.8) - 0.4, sx = x0 + bw * s; const g = ctx.createLinearGradient(sx - bh, 0, sx + bh, 0); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,255,255,.75)'); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = g; ctx.fillRect(x0, y0, bw, bh); }
+  if (fx.includes('sparkle') && Math.random() < 0.05 && typeof spark === 'function' && p.Hd) spark(p.Hd.x + rand(-R, R), p.Hd.y - R * 0.5, acc, rand(-20, 20), rand(-50, -15), true);
+  return L[0] === 'grad' || L[0] === 'check' ? acc : base;
+}
+function bandIcon(b) {   // the Shop and Locker picture: a head wearing the band, with its design
+  if (!b || !b[0]) return '<i class="gband" style="--bc:transparent">⊘</i>';
+  const L = bandLook(b), base = b[0], acc = L[1] || '#ffffff', y = 12, h = 12; let d = '';
+  if (L[0] === 'grad') d += `<defs><linearGradient id="bg${base.slice(1)}"><stop offset="0" stop-color="${base}"/><stop offset=".5" stop-color="${acc}"/><stop offset="1" stop-color="${base}"/></linearGradient></defs>`;
+  d += `<rect x="0" y="${y}" width="50" height="${h}" fill="${L[0] === 'grad' ? `url(#bg${base.slice(1)})` : base}"/>`;
+  if (L[0] === 'stripe') d += `<rect x="0" y="${y + 5}" width="50" height="2.4" fill="${acc}"/>`;
+  if (L[0] === 'twin') d += `<rect x="0" y="${y + 2.5}" width="50" height="1.8" fill="${acc}"/><rect x="0" y="${y + 7.7}" width="50" height="1.8" fill="${acc}"/>`;
+  if (L[0] === 'dots') for (let x = 4; x < 50; x += 9) d += `<circle cx="${x}" cy="${y + 6}" r="2" fill="${acc}"/>`;
+  if (L[0] === 'check') for (let i = 0; i < 9; i++) for (let j = 0; j < 2; j++) if ((i + j) % 2) d += `<rect x="${i * 6}" y="${y + j * 6}" width="6" height="6" fill="${acc}"/>`;
+  if (L[0] === 'zig') { let pts = ''; for (let i = 0, x = 0; x <= 54; i++, x += 6) pts += `${x},${y + (i % 2 ? 3 : 9)} `; d += `<polyline points="${pts}" fill="none" stroke="${acc}" stroke-width="2"/>`; }
+  if (L[0] === 'flame') for (let x = 0; x < 50; x += 7) d += `<path d="M${x} ${y + 12}q1-5 3.5-8q2 4 3.5 8z" fill="${acc}"/>`;
+  if (L[0] === 'drip') { d += `<rect x="0" y="${y + 9}" width="50" height="3" fill="${acc}"/>`; for (const x of [10, 21, 33, 42]) d += `<path d="M${x - 1.6} ${y + 12}v${3 + (x % 3)}a1.6 1.6 0 0 0 3.2 0v-${3 + (x % 3)}z" fill="${acc}"/>`; }
+  if (L[0] === 'stars') for (const [x, yy] of [[6, 4], [16, 8], [26, 4], [36, 8], [45, 5]]) d += `<path d="M${x} ${y + yy - 2.6}l.8 1.8 1.9.2-1.4 1.3.4 1.9-1.7-1-1.7 1 .4-1.9-1.4-1.3 1.9-.2z" fill="${acc}"/>`;
+  const E = { star: 'M0-4l1.2 2.6 2.8.3-2.1 1.9.6 2.8L0 2.2-2.5 3.6l.6-2.8L-4-1.1l2.8-.3z', heart: 'M0 3.4C-5-.3-2.6-4.2 0-1.6 2.6-4.2 5-.3 0 3.4z', bolt: 'M.8-4-2.2.5H0L-.8 4 2.2-.5H0z', gem: 'M0-4 3.2-.8 0 4-3.2-.8z', leaf: 'M0-4Q4 0 0 4Q-4 0 0-4z', crown: 'M-4 2.4V-2l2.2 2L0-3.2 1.8 0 4-2v4.4z', snow: 'M-4 0H4M-2-3.4 2 3.4M2-3.4-2 3.4' };
+  if (L[2] && E[L[2]]) d += L[2] === 'snow' ? `<path d="${E.snow}" transform="translate(32 ${y + 6})" stroke="${acc}" stroke-width="1.4" stroke-linecap="round"/>` : `<path d="${E[L[2]]}" transform="translate(32 ${y + 6})" fill="${acc}" stroke="rgba(0,0,0,.35)" stroke-width=".5"/>`;
+  const glow = (L[3] || '').includes('glow') ? `filter:drop-shadow(0 0 4px ${base})` : '';
+  return `<i class="gband" style="--bc:transparent"><svg viewBox="0 0 50 50" style="position:absolute;inset:0;width:100%;height:100%;${glow}"><rect x="0" y="${y}" width="50" height="2" fill="rgba(255,255,255,.3)"/>${d}</svg></i>`;
+}
+// sneakers: toe caps, high tops, swooshes in their own colour, glows and sparkles for the rare pairs
+var SHOE_LOOKS = {   // [toe cap, swoosh, high top, glow colour, extra]
+  white: [null, '#2a6fd6'], red: ['#ffffff', '#16171f'], ice: [null, '#2a6fd6', 0, '#7fd4ff'], neon: ['#16171f', '#16171f', 1, '#5dff7a'], pink: ['#ffffff', '#ffffff', 0, null, 'dots'],
+  gold: ['#fff3b0', '#7a5a12', 1, '#ffd34d', 'shine'], galaxy: [null, '#c79bff', 1, '#c79bff', 'stars'], lava: ['#ffd34d', '#ffd34d', 1, '#ff5a1f', 'crack'], diamond: ['#ffffff', '#7fd4ff', 1, '#bfefff', 'shine'],
+  mint: ['#2a4a3a', '#ffffff', 0, null, 'dots'], sunsetk: ['#ff4f6d', '#ffffff', 0, null, 'fade'], camo: ['#3e4a26', '#c9b98a', 1, null, 'camo'], chrome: ['#ffffff', '#6a7385', 0, null, 'shine'],
+  cherry: ['#ffffff', '#ffd6de', 1], midnight: ['#7f8cff', '#7f8cff', 1, '#7f8cff', 'stars'], volt: ['#16171f', '#16171f', 1, '#c8ff00'], royalk: ['#ffd34d', '#ffd34d', 1, '#b46bff', 'shine'],
+  retro: ['#ffffff', '#e8483b', 1], cream: ['#8a6a3e', '#8a6a3e'], ocean: ['#7fd4ff', '#ffffff', 0, null, 'fade'], grape: ['#ffd6ff', '#ffffff', 1], blackout: [null, '#3a3a46', 1],
+  tangerine: ['#ffffff', '#16171f'], forest: ['#d8f0c0', '#d8f0c0', 1], rosegold: ['#fff1ea', '#fff1ea', 0, '#e8a89a', 'shine'], bananak: ['#ff6fb5', '#ffffff', 0, null, 'dots'],
+  oreo: ['#f4f0e8', '#f4f0e8', 0, null, 'dots'], skyk: [null, '#ffffff', 0, null, 'clouds'], peachk: ['#ffffff', '#ff8a6a'], slimek: ['#2a4a1a', '#2a4a1a', 0, '#9dff6a', 'drip'], navyk: ['#ffd34d', '#ffd34d', 1],
+  cottonk: ['#a8e4ff', '#a8e4ff', 0, null, 'fade'], mochak: ['#e8d4b8', '#e8d4b8'], blazek: ['#16171f', '#16171f', 1], lilack: ['#ffffff', '#8e5ad8'], jadek: ['#e8fff4', '#e8fff4', 1],
+  stormk: ['#c0c6d4', '#ffd34d', 0, null, 'bolt'], flamingok: ['#ffe0e8', '#ffe0e8', 1], arctick: ['#7fd4ff', '#7fd4ff', 0, '#bfefff'], zebrak: [null, '#16171f', 1, null, 'zebra'],
+  rubyk: ['#ffccd5', '#ffccd5', 1, '#ff3d5a', 'shine'], electrick: ['#ff00e5', '#ff00e5', 1, '#00e5ff', 'bolt'], sandk: ['#6b4f2a', '#ffffff'], toxick: ['#6a00ff', '#6a00ff', 1, '#b6ff00', 'drip'],
+  copperk: ['#ffe0b8', '#ffe0b8', 0, null, 'shine'], obsidiank: ['#8e5ad8', '#8e5ad8', 1, '#8e5ad8', 'stars'], sunrisek: ['#ffd34d', '#ffffff', 1, '#ffb347', 'fade'],
+  emeraldk: ['#ffd34d', '#ffd34d', 1, '#2bd67b', 'shine'], platinumk: ['#ffffff', '#9aa0b0', 1, '#e5e4e2', 'shine'], goatk: ['#16171f', '#16171f', 1, '#ffd700', 'goat']
+};
+function shoeLook(k) { return SHOE_LOOKS[k] || [null, null]; }
+function shoeIcon(s) {
+  const L = shoeLook(s[0]), a = s[2], b = s[3], toe = L[0], sw = L[1] || b, hi = L[2], gl = L[3];
+  let x = '';
+  if (L[4] === 'fade') x += `<defs><linearGradient id="sf${s[0]}" x1="0" x2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${toe || b}"/></linearGradient></defs>`;
+  const up = L[4] === 'fade' ? `url(#sf${s[0]})` : a;
+  x += hi ? `<path d="M4 18 5 2h10c1.5 4 3 6.5 7 7.5l9 1.5c2 .4 4 2 4 7z" fill="${up}" stroke="#0b0612" stroke-width="1.5"/><path d="M5 5h10" stroke="${sw}" stroke-width="2"/>` : `<path d="M4 18 6 6h9c1.5 3 3 4.5 7 5.5l9 1.5c2 .4 4 2 4 5z" fill="${up}" stroke="#0b0612" stroke-width="1.5"/>`;
+  if (L[4] === 'zebra') x += '<path d="M9 7l3 9M15 7l2 9M21 12l1 5M27 13v4" stroke="#16171f" stroke-width="1.6"/>';
+  if (L[4] === 'camo') x += '<circle cx="11" cy="10" r="2.5" fill="#3e4a26"/><circle cx="20" cy="14" r="2.2" fill="#8a7a4a"/><circle cx="28" cy="15" r="1.8" fill="#3e4a26"/>';
+  if (L[4] === 'stars' || L[4] === 'goat') x += `<circle cx="10" cy="9" r=".9" fill="#fff"/><circle cx="17" cy="13" r=".8" fill="#fff"/><circle cx="25" cy="14" r=".9" fill="#fff"/>`;
+  if (L[4] === 'dots') x += `<circle cx="10" cy="10" r="1.3" fill="${toe || b}"/><circle cx="16" cy="14" r="1.3" fill="${toe || b}"/><circle cx="24" cy="14.5" r="1.3" fill="${toe || b}"/>`;
+  if (L[4] === 'bolt') x += `<path d="M18 9l-3 5h3l-2 4 5-6h-3l2-3z" fill="${toe || b}"/>`;
+  if (L[4] === 'drip' || L[4] === 'crack') x += `<path d="M8 8q2 3 0 6M14 9q2 2 1 5" stroke="${toe || b}" stroke-width="1.4" fill="none"/>`;
+  if (toe) x += `<path d="M27 12.6l4 .7c2 .4 4 2 4 4.7h-9z" fill="${toe}" stroke="#0b0612" stroke-width="1"/>`;
+  x += `<rect x="3" y="17" width="34" height="4" rx="2" fill="${b}" stroke="#0b0612" stroke-width="1.2"/><path d="M9 12q8 4 16 1" stroke="${sw}" stroke-width="2" fill="none"/>`;
+  if (L[4] === 'goat') x += '<path d="M19 6l-2.5 2.2 1 3.2L19 10l1.5 1.4 1-3.2z" fill="#ffd700"/>';
+  return `<svg viewBox="0 0 40 24" class="gsv"${gl ? ` style="filter:drop-shadow(0 2px 3px ${gl})"` : ''}>${x}</svg>`;
+}
+function shoeExtra(p, sk, fx2, fy2, fwx, fwy, sc, up, so, ell) {   // drawn over the basic sneaker: toe cap, high-top collar, swoosh, glow and pattern
+  const L = shoeLook(sk); if (!L || (!L[0] && !L[2] && !L[3] && !L[4])) return;
+  const OLDGLOW = sk === 'neon' || sk === 'lava' || sk === 'galaxy' || sk === 'diamond';
+  if (L[3] && !OLDGLOW) { const gc = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= 0.45 + 0.15 * Math.sin(time * 4 + p.x * 0.02); ell(fx2, fy2 + 2.2 * sc, 11.5, 4.2, L[3]); ctx.globalAlpha = 1; ctx.globalCompositeOperation = gc; }
+  if (L[0]) ell(fx2 + fwx * 4.6 * sc, fy2 + fwy * 4.6 * sc - 0.8 * sc, 3.4, 2.6, L[0]);
+  if (L[2]) { ell(fx2 - fwx * 3.6 * sc, fy2 - fwy * 3.6 * sc - 3.6 * sc, 3.4, 2.6, up); ctx.fillStyle = L[1] || so; ctx.fillRect(fx2 - fwx * 3.6 * sc - 3.2 * sc, fy2 - 5.8 * sc, 6.4 * sc, 1.2 * sc); }
+  const pt = L[4];
+  if (pt === 'zebra') { ctx.strokeStyle = '#16171f'; ctx.lineWidth = 1.1 * sc; ctx.beginPath(); for (const o of [-3, 0, 3]) { ctx.moveTo(fx2 + fwx * o * sc, fy2 - 3.5 * sc); ctx.lineTo(fx2 + fwx * (o + 1) * sc, fy2 + 0.6 * sc); } ctx.stroke(); }
+  else if (pt === 'camo') { ell(fx2 - fwx * 2 * sc, fy2 - 1.8 * sc, 1.8, 1.2, '#3e4a26'); ell(fx2 + fwx * 1.8 * sc, fy2 - 0.6 * sc, 1.6, 1.1, '#8a7a4a'); }
+  else if (pt === 'stars' || pt === 'goat') { for (let i = 0; i < 3; i++) { const tw = (Math.sin(time * 5 + i * 2 + p.x * 0.05) + 1) / 2; if (tw > 0.5) ell(fx2 + fwx * (i * 2.6 - 2.6) * sc, fy2 - (1.4 + (i % 2) * 1.4) * sc, 0.7, 0.7, '#ffffff'); } }
+  else if (pt === 'dots') { for (let i = 0; i < 3; i++) ell(fx2 + fwx * (i * 2.4 - 2.4) * sc, fy2 - 1.6 * sc, 0.75, 0.75, L[0] || so); }
+  else if (pt === 'bolt' || pt === 'drip' || pt === 'crack' || pt === 'clouds') { ctx.strokeStyle = pt === 'clouds' ? '#ffffff' : (L[0] || so); ctx.lineWidth = 0.9 * sc; ctx.beginPath(); ctx.moveTo(fx2 - fwx * 2.5 * sc, fy2 - 3.2 * sc); ctx.lineTo(fx2 - fwx * 0.8 * sc, fy2 - 1.4 * sc); ctx.lineTo(fx2 + fwx * 0.2 * sc, fy2 - 2.2 * sc); ctx.lineTo(fx2 + fwx * 1.8 * sc, fy2 - 0.2 * sc); ctx.stroke(); }
+  if ((pt === 'shine' || pt === 'goat') && sk !== 'gold' && sk !== 'diamond') { const g2 = (time * 0.8 + p.x * 0.01) % 1.6; if (g2 < 0.3) ell(fx2 + fwx * (g2 / 0.3 * 10 - 5) * sc, fy2 - 1.5 * sc, 1.3, 1.3, '#ffffff'); }
+  if (!OLDGLOW && (pt === 'goat' || pt === 'stars' || L[3]) && Math.random() < (pt === 'goat' ? 0.06 : 0.02) && typeof spark === 'function') spark(fx2, fy2 - 3, L[3] || '#ffffff', rand(-20, 20), rand(-40, -10), true);
+}
+// look-alike colours split apart (names, prices and who owns them stay the same)
+[['MVP Gold', '#ffcc00', '#1a1020'], ['Obsidian', '#2a1240', '#0d0518'], ['Electric Cyan', '#00e5ff', '#3a1fb0'], ['Turquoise', '#5ef2e0', '#2a6fb0'], ['Legend', '#ffd700', '#8a5a00']]
+  .forEach(([n, a, b]) => { const c = TEAM_COLORS.find(x => x[3] === n); if (c) { c[0] = a; c[1] = b; } });
+// every trail and score effect gets its own icon, no repeats
+Object.assign(TRAIL_EMO, { confetti: '🎊', smoke: '💨', toxic: '☢️', ember: '♨️', frost: '🥶', money: '💵', plasma: '⚛️', shadow: '👤', sakura: '💮', aurora: '🌀', mythic: '🦄', coinrain: '🤑' });
+Object.assign(FX_EMO, { bubbles: '🫧', snow: '☃️', notes: '📼', money: '💸', rose: '🌹', meteor: '☄️', plane: '✈️', sunflower: '🌻', blossom: '🌸', butterfly: '🦋', trophy: '🏆', diamond: '💎' });
+
 })();
 </script>
