@@ -818,7 +818,7 @@ body.pnl #menu .hhtr{visibility:hidden}
           <button type="button" data-d="auto" aria-pressed="false">Auto</button>
         </div>
       </div>
-      <button type="button" class="coinpill" id="coinPill" aria-label="Coins: open the shop"></button><div class="lvl" id="lvlStrip"><b id="lvlN">Level 1</b><span class="xpbar"><i id="lvlBar"></i></span><small id="lvlTxt">0 / 100 XP</small><button type="button" id="bVer" class="verbtn">v225: What's new</button></div>
+      <button type="button" class="coinpill" id="coinPill" aria-label="Coins: open the shop"></button><div class="lvl" id="lvlStrip"><b id="lvlN">Level 1</b><span class="xpbar"><i id="lvlBar"></i></span><small id="lvlTxt">0 / 100 XP</small><button type="button" id="bVer" class="verbtn">v226: What's new</button></div>
     </div>
     <aside class="howto" aria-label="How to play">
       <h2>How to play</h2>
@@ -1235,18 +1235,18 @@ const teams = [
 ];
 let court = COURTS[0], ballT = BALLS[0], body = BODIES[0], hoopT = HOOP_TYPES[0];
 const HAVOC = {   // v223: Havoc rounds are world events now; the ball, the players and the hoops stay normal
-  quake: { name: 'Earthquake', desc: 'The floor shakes and throws everyone up.', c: '#ff9d3d' }, moon: { name: 'Moon gravity', desc: 'Float like an astronaut.', c: '#c9c9ff' },
-  jupiter: { name: 'Jupiter gravity', desc: 'Everything drops like a rock.', c: '#ff7b54' }, storm: { name: 'Wind storm', desc: 'A big wind blows the ball across the court.', c: '#7fd4ff' },
-  ice: { name: 'Ice storm', desc: 'The floor freezes over. Everyone slides.', c: '#9fe8ff' }, heat: { name: 'Heat wave', desc: 'Every basket is worth +1 more.', c: '#ff5a3d' },
-  meteor: { name: 'Meteor shower', desc: 'Meteors crash down and launch anyone nearby.', c: '#ffb347' }, twister: { name: 'Twister', desc: 'A twister roams the floor and tosses whatever it catches.', c: '#b48cff' } };
+  quake: { name: 'Earthquake', desc: 'Big quakes throw everyone up and shake the ball loose.', c: '#ff9d3d' }, moon: { name: 'Moon gravity', desc: 'Float sky high. Dunk from anywhere.', c: '#c9c9ff' },
+  jupiter: { name: 'Jupiter gravity', desc: 'Everything slams down. Jumps are tiny.', c: '#ff7b54' }, storm: { name: 'Wind storm', desc: 'Gusts flip direction and shove players in the air.', c: '#7fd4ff' },
+  ice: { name: 'Ice storm', desc: 'Glass-smooth ice. Nobody can stop.', c: '#9fe8ff' }, heat: { name: 'Heat wave', desc: 'Baskets +1, and the hot floor makes everyone hop.', c: '#ff5a3d' },
+  meteor: { name: 'Meteor shower', desc: 'Meteors rain down near the ball and flatten anyone close.', c: '#ffb347' }, twister: { name: 'Twister', desc: 'A twister chases the ball and sucks everything in.', c: '#b48cff' } };
 const HV_GRAV = ['moon', 'jupiter'], HV_WX = ['quake', 'storm', 'ice', 'heat', 'meteor', 'twister'];   // v223: Double Havoc pairs a gravity event with a weather event
-let chaos2 = null, meteors = [], twister = null, hvT = 0;
+let chaos2 = null, meteors = [], twister = null, hvT = 0, gustT = 0, gustTo = null;
 const hv = k => chaos === k || chaos2 === k;
 function hvApply(k) {   // v223: what each world event changes
-  if (k === 'moon') court = { ...court, g: Math.round(court.g * 0.5) };
-  if (k === 'jupiter') court = { ...court, g: Math.round(court.g * 1.35) };
-  if (k === 'ice') court = { ...court, fr: Math.min(court.fr, 0.02) };
-  if (k === 'storm') wind = (Math.random() < 0.5 ? -1 : 1) * rand(120, 165);
+  if (k === 'moon') court = { ...court, g: Math.round(court.g * 0.4) };
+  if (k === 'jupiter') court = { ...court, g: Math.round(court.g * 1.6) };
+  if (k === 'ice') court = { ...court, fr: Math.min(court.fr, 0.008) };
+  if (k === 'storm') { wind = (Math.random() < 0.5 ? -1 : 1) * rand(170, 230); gustT = rand(2.5, 4); }   // v226: stronger wind that gusts and turns around
 }
 let pregame = null;
 let pendingHavoc = null, havocHold = false, goldQ = null;
@@ -13772,8 +13772,9 @@ html body .hx-lbc{flex:1 1 0;min-height:0;overflow:hidden}
 // ---- v203: the lobby chat sits at the bottom of Play Online and of the Online room, with a Share code button, so a host can post their room code and others tap Join
 { const _oo = openOnline; openOnline = function () { _oo.apply(this, arguments); try { lobbyChat && lobbyChat.mount($('panelBody')); } catch (e) {} }; }
 { const _rr = renderRoom; renderRoom = function () { _rr.apply(this, arguments); try { if ($('roomBody') && lobbyChat) lobbyChat.mount($('panelBody')); } catch (e) {} }; }
-const GAME_VERSION = 225;
+const GAME_VERSION = 226;
 const UPDATES = [
+  [226, 'Wilder Havoc', ['Earthquakes hit more often, and big ones knock people over and shake the ball out of your hands.', 'Moon gravity floats you even higher, and Jupiter gravity slams you down harder.', 'Wind storms gust and turn around, and push anyone who is in the air.', 'Ice storms make the floor glass-smooth, so nobody can stop.', 'In a heat wave the floor is too hot to stand on, so everyone keeps hopping.', 'Meteors fall faster, mostly near the ball, and flatten anyone close.', 'The twister is faster, chases the ball and pulls players and the ball in.']],
   [225, 'Cleaner passing', ['Your teammate no longer hops away from a pass that is coming to them.', 'Passes to a teammate in the air now lead to where they will land, and stay inside the court.', 'Lob passes land where they are aimed, and a rising lob can’t be snatched straight out of the air.', 'Bots now check the whole passing lane for defenders, so far fewer of their passes get picked off.']],
   [224, 'Dunked on means done', ['Havoc Mode, Mayhem, Power Party and the Gauntlet no longer add Big heads. Their extra twists are now only low or heavy gravity, turbo, slow motion and golden balls, so the players always look normal.', 'Get dunked on and you are out for the rest of the match: you stay out cold on the sideline every point until the game ends.', 'If you are your team’s last player standing, you start the next point flat on the floor for a few seconds instead, so a team is never left with nobody.']],
   [223, 'World event Havoc', ['No more callout words popping up over the court during play, like FAST BREAK, YEEHAW or STEAL. The Havoc banner and the Stripped grade cards stay.', 'Every Havoc round now shows as the Golden Ball style banner under the scoreboard, with a glowing rim, a shine sweep and sparkles.', 'Havoc rounds are world events now. The ball, the players and the hoops stay normal.', 'New events: Jupiter gravity, Ice storm, Heat wave (+1 a basket), Meteor shower and Twister. Earthquake, Moon gravity and Wind storm are back.', 'Meteors crash down and launch anyone near the crater. The twister roams the floor and tosses the ball and players it catches.', 'Double Havoc now pairs a gravity event with a weather event.']],
@@ -14023,7 +14024,7 @@ const UPDATES = [
   [47, 'Polish Drop', ['Custom title cards for every court, better blocks, behind-the-back passes, real power-up icons and ice blocks.']],
   [46, 'New Look', ['A full UI revamp, court celebrations, and baskets that always count.']],
 ];
-const UPD_DATES = {225: '2026-12-16', 224: '2026-12-15', 223: '2026-12-15', 222: '2026-12-15', 221: '2026-12-14', 220: '2026-12-14', 219: '2026-12-14', 218: '2026-12-14', 217: '2026-12-14', 216: '2026-12-14', 215: '2026-12-14', 214: '2026-12-14', 213: '2026-12-13', 212: '2026-12-13', 211: '2026-12-12', 210: '2026-12-12', 209: '2026-12-12', 208: '2026-12-12', 207: '2026-12-12', 206: '2026-12-12', 204: '2026-12-12', 203: '2026-12-07', 202: '2026-12-07', 201: '2026-12-07', 200: '2026-12-07', 199: '2026-12-07', 198: '2026-12-07', 197: '2026-12-07', 195: '2026-12-07', 194: '2026-12-07', 192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
+const UPD_DATES = {226: '2026-12-16', 225: '2026-12-16', 224: '2026-12-15', 223: '2026-12-15', 222: '2026-12-15', 221: '2026-12-14', 220: '2026-12-14', 219: '2026-12-14', 218: '2026-12-14', 217: '2026-12-14', 216: '2026-12-14', 215: '2026-12-14', 214: '2026-12-14', 213: '2026-12-13', 212: '2026-12-13', 211: '2026-12-12', 210: '2026-12-12', 209: '2026-12-12', 208: '2026-12-12', 207: '2026-12-12', 206: '2026-12-12', 204: '2026-12-12', 203: '2026-12-07', 202: '2026-12-07', 201: '2026-12-07', 200: '2026-12-07', 199: '2026-12-07', 198: '2026-12-07', 197: '2026-12-07', 195: '2026-12-07', 194: '2026-12-07', 192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
 const updDate = v => { if (UPD_DATES[v]) return UPD_DATES[v]; if (v < 63) return ''; for (let x = v + 1; x <= GAME_VERSION; x++) if (UPD_DATES[x]) return UPD_DATES[x]; return ''; };
 const updFmt = iso => { if (!iso) return 'Before Nov 18, 2026'; const dt = new Date(iso + 'T12:00:00'), same = dt.toDateString() === new Date().toDateString(); return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + (same ? ' · Today' : ''); };
 function updCard([v, t, items], latest) {
@@ -14158,9 +14159,10 @@ function frameExtras(el) {
   if (hv('quake') && state === 'play') {
     shake = Math.max(shake, 3.5); quakeT -= el;
     if (quakeT <= 0) {
-      quakeT = rand(1.3, 2.3); shake = 16; tone(55, 0.5, 'sine', 0.12, 0.6);
-      for (const p of players) if (p.grounded && !p.dunkAnim) { p.vy = -rand(200, 330); p.grounded = false; }
-      if (!ball.holder && !ball.frozen && ball.y > GROUND - ball.r - 3) ball.vy = -rand(260, 420);
+      quakeT = rand(0.9, 1.6); const big = Math.random() < 0.35; shake = big ? 26 : 16; tone(big ? 38 : 55, big ? 0.9 : 0.5, 'sine', 0.14, 0.6);   // v226: quakes come faster, and big ones knock people over
+      for (const p of players) if (p.grounded && !p.dunkAnim && !p.outCold) { p.vy = -rand(big ? 380 : 240, big ? 480 : 360); p.vx += rand(-90, 90); p.grounded = false; if (big && Math.random() < 0.4) knockDown(p, Math.random() < 0.5 ? -1 : 1, 0.7); }
+      if (ball.holder && ball.holder.grounded && !ball.holder.dunkAnim && Math.random() < (big ? 0.6 : 0.25)) { try { knockLoose(null); } catch (e) {} }
+      else if (!ball.holder && !ball.frozen && ball.y > GROUND - ball.r - 3) ball.vy = -rand(320, 480);
     }
   }
   if (state === 'play' && !ball.holder && !ball.frozen && !ball.shot && !ball.lob) for (let i = 0; i < 2; i++) {
@@ -14170,27 +14172,38 @@ function frameExtras(el) {
   }
 }
 function hvTick(el) {   // v223: the moving world events
+  if (hv('storm') && state === 'play') {   // v226: gusts swing the wind round and push anyone in the air
+    gustT -= el; if (gustT <= 0) { gustT = rand(2.5, 4.5); gustTo = (Math.random() < 0.55 ? -Math.sign(wind || 1) : Math.sign(wind || 1)) * rand(160, 240); tone(240, 0.6, 'sine', 0.03, 0.4); }
+    if (gustTo != null) { wind += (gustTo - wind) * Math.min(1, el * 2.2); if (Math.abs(gustTo - wind) < 3) gustTo = null; }
+    for (const p of players) if (!p.grounded && !p.dunkAnim && !p.outCold && !(p.hang > 0)) p.vx += wind * 0.55 * el;
+  }
+  if (hv('heat') && state === 'play') for (const p of players) {   // v226: the floor is too hot to stand on for long
+    if (p.outCold || p.dunkAnim || p.down > 0) { p.heatT = 0; continue; }
+    if (p.grounded) { p.heatT = (p.heatT || 0) + el; if (p.heatT > 1.1) { p.heatT = 0; p.vy = -rand(230, 300); p.grounded = false; if (!lite) for (let k = 0; k < 4; k++) spark(p.x + rand(-10, 10), GROUND - 2, '#ff7a3d', rand(-40, 40), rand(-120, -40)); } } else p.heatT = 0;
+  }
   if (hv('meteor') && state === 'play') {
     hvT -= el;
-    if (hvT <= 0) { hvT = rand(1.1, 1.9); const tx = rand(90, W - 90), s = Math.random() < 0.5 ? -1 : 1; meteors.push({ x0: tx + s * 300, tx, t: 0, dur: 0.75 }); tone(1100, 0.55, 'sawtooth', 0.02, 0.2); }
+    if (hvT <= 0) { hvT = rand(0.55, 1.15); const tx = Math.random() < 0.55 ? Math.max(70, Math.min(W - 70, ball.x + rand(-80, 80))) : rand(90, W - 90), s = Math.random() < 0.5 ? -1 : 1; meteors.push({ x0: tx + s * 300, tx, t: 0, dur: 0.75 }); tone(1100, 0.55, 'sawtooth', 0.02, 0.2); }
   }
   for (let i = meteors.length - 1; i >= 0; i--) {
     const m = meteors[i]; m.t += el; if (m.t < m.dur) continue;
     if (!m.hit) {
       m.hit = 1; shake = Math.max(shake, 12); tone(70, 0.45, 'sine', 0.12, 0.5); roar(0.5, 0.04);
       for (let k = 0; k < (lite ? 10 : 22); k++) spark(m.tx + rand(-20, 20), GROUND - 4, pick(['#ffb347', '#ff5a3d', '#fff3c4']), rand(-280, 280), rand(-420, -80), true);
-      for (const p of players) if (Math.abs(p.x - m.tx) < 95 && p.grounded && !p.dunkAnim) { p.vy = -rand(330, 430); p.grounded = false; }
-      if (!ball.holder && !ball.frozen && Math.abs(ball.x - m.tx) < 110 && ball.y > GROUND - ball.r - 30) { ball.vy = -rand(420, 560); ball.vx += Math.sign(ball.x - m.tx || 1) * 120; }
+      for (const p of players) { const d = Math.abs(p.x - m.tx); if (d < 125 && !p.dunkAnim && !p.outCold) { if (d < 50 && p.grounded) knockDown(p, Math.sign(p.x - m.tx || 1), 0.9); if (p.grounded) { p.vy = -rand(360, 470); p.grounded = false; } p.vx += Math.sign(p.x - m.tx || 1) * (125 - d) * 2.4; } }
+      if (ball.holder && Math.abs(ball.holder.x - m.tx) < 50 && !ball.holder.dunkAnim) { try { knockLoose(null); } catch (e) {} }
+      if (!ball.holder && !ball.frozen && Math.abs(ball.x - m.tx) < 130 && ball.y > GROUND - ball.r - 40) { ball.vy = -rand(420, 560); ball.vx += Math.sign(ball.x - m.tx || 1) * 120; }
     }
     if (m.t > m.dur + 1.1) meteors.splice(i, 1);
   }
   if (hv('twister') && (state === 'play' || state === 'scored' || state === 'intro')) {
     if (!twister) twister = { x: Math.random() < 0.5 ? 130 : W - 130, d: Math.random() < 0.5 ? 1 : -1 };
-    const T = twister; if (state !== 'intro') T.x += T.d * 75 * el; if (T.x < 90) { T.x = 90; T.d = 1; } if (T.x > W - 90) { T.x = W - 90; T.d = -1; }
+    const T = twister; if (state === 'play' && !ball.frozen) { const bx = ball.holder ? ball.holder.x : ball.x; T.d += (Math.sign(bx - T.x || T.d) - T.d) * Math.min(1, el * 0.7); } if (state !== 'intro') T.x += T.d * 115 * el; if (T.x < 90) { T.x = 90; T.d = 1; } if (T.x > W - 90) { T.x = W - 90; T.d = -1; }
     ball.twC = Math.max(0, (ball.twC || 0) - el);
     if (state === 'play') {
-      if (!ball.holder && !ball.frozen && !ball.twC && Math.abs(ball.x - T.x) < 60 && ball.y > GROUND - 220) { ball.twC = 1.6; ball.vy = -rand(480, 620); ball.vx = T.d * rand(140, 220); tone(330, 0.3, 'triangle', 0.04, 1.6); }
-      for (const p of players) { p.twT = Math.max(0, (p.twT || 0) - el); if (!p.twT && Math.abs(p.x - T.x) < 40 && p.grounded && !p.dunkAnim) { p.vy = -rand(260, 340); p.grounded = false; p.twT = 1.4; } }
+      if (!ball.holder && !ball.frozen && !ball.shot && Math.abs(ball.x - T.x) < 200 && ball.y > GROUND - 260) ball.vx += Math.sign(T.x - ball.x) * 260 * el;   // v226: it pulls the loose ball in
+      if (!ball.holder && !ball.frozen && !ball.twC && Math.abs(ball.x - T.x) < 75 && ball.y > GROUND - 240) { ball.twC = 1.3; ball.vy = -rand(520, 660); ball.vx = (Math.random() < 0.5 ? -1 : 1) * rand(160, 260); tone(330, 0.3, 'triangle', 0.04, 1.6); }
+      for (const p of players) { if (p.outCold || p.dunkAnim) continue; const d = p.x - T.x; if (Math.abs(d) < 180) p.vx -= Math.sign(d) * (180 - Math.abs(d)) * 2.2 * el; p.twT = Math.max(0, (p.twT || 0) - el); if (!p.twT && Math.abs(d) < 48 && p.grounded) { if (ball.holder === p) { try { knockLoose(null); } catch (e) {} } p.vy = -rand(380, 470); p.vx = (Math.random() < 0.5 ? -1 : 1) * rand(120, 200); p.grounded = false; p.twT = 1.2; } }   // v226: it sucks players in and spins the ball out of their hands
     }
   }
 }
