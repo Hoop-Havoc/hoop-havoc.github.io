@@ -818,7 +818,7 @@ body.pnl #menu .hhtr{visibility:hidden}
           <button type="button" data-d="auto" aria-pressed="false">Auto</button>
         </div>
       </div>
-      <button type="button" class="coinpill" id="coinPill" aria-label="Coins: open the shop"></button><div class="lvl" id="lvlStrip"><b id="lvlN">Level 1</b><span class="xpbar"><i id="lvlBar"></i></span><small id="lvlTxt">0 / 100 XP</small><button type="button" id="bVer" class="verbtn">v228: What's new</button></div>
+      <button type="button" class="coinpill" id="coinPill" aria-label="Coins: open the shop"></button><div class="lvl" id="lvlStrip"><b id="lvlN">Level 1</b><span class="xpbar"><i id="lvlBar"></i></span><small id="lvlTxt">0 / 100 XP</small><button type="button" id="bVer" class="verbtn">v229: What's new</button></div>
     </div>
     <aside class="howto" aria-label="How to play">
       <h2>How to play</h2>
@@ -1955,7 +1955,7 @@ function onPress(ti) {
   contestPress(ti);
   { const hh = ball.holder; if (hh && hh.team === ti && hh.cnsUntil > time) { hh.cns = true; hh.cnsUntil = 0; } }   // shot started right off the catch
   const t = teams[ti], fh = ball.holder; if (!pressOnly || pressOnly === fh || !(fh && fh.team === ti)) { t.pressT = 0; t.charge = 0; t.cdir = 1; }
-  if (!t.cpu) for (const p of players) if (p.team === ti && onlyP(p) && !p.grounded && p !== fh && !(p.down > 0) && !(p.hang > 0) && !p.dunkAnim) p.hopBuf = time + 0.16;   // buffered hop (see landing)
+  if (!t.cpu) for (const p of players) if (p.team === ti && onlyP(p) && !p.grounded && p !== fh && !(p.down > 0) && !(p.hang > 0) && !p.dunkAnim) p.hopBuf = time + 0.2;   // buffered hop (see landing)
   let faker = null;
   if (fh && fh.team === ti && onlyP(fh) && !t.cpu && state === 'play' && t.lastWasTap && time - (t.lastRelT || -9) < 0.26 && canFake(fh)) { doFake(fh); faker = fh; t.fakePress = true; }   // humans only: the CPU's quick hops aren't fakes
   let jumped = false;
@@ -2527,7 +2527,7 @@ function throwBall(p) {
     ball.vx = S.vx; ball.vy = S.vy; ball.shot = true; ball.green = green; ball.cns = !!p.cns; ball.shotAt = time; ball.airChk = true;
     if (!attract) { shots.push({ x: ball.x, y: ball.y, team: p.team, made: false }); ball.shotIdx = shots.length - 1; if (contest) contest.shots++; }
     p.shootHold = clamp(S.T * 0.9, 0.65, 1.2);   // hold the follow-through about as long as the ball's in the air
-    if (green && !attract && !practice() && !tutorial() && hoops[p.team] && Math.abs(p.x - hoops[p.team].cx) > 250 && Math.random() < 0.6) { p.shootHold = Math.min(p.shootHold, 0.42); p.coolAt = time + 0.4; p.coolDur = S.T + 0.8; }   // v227: a deep green, and the shooter turns away before it drops
+    /* v229: the walk-away before the ball drops is gone (it could fire on a miss); Walk Away is now only a celebration after the bucket */   // v227: a deep green, and the shooter turns away before it drops
     if (p.cns) { pop('CATCH & SHOOT', p.Hd.x - p.facing * 40, p.Hd.y - 92, '#7fe3ff'); tutEv('cns'); }
     meterFx = { p, charge: rel, need: SWEET, gw, res: green ? 'green' : 'miss', t: 0 };
     tutEv('shot'); if (green) tutEv('green');
@@ -4412,6 +4412,7 @@ function knockDown(p, dir, dur) {
   if (p.down > 0 || p.downCD > 0 || p.hang > 0 || p.dive > 0 || p.dunkAnim) return;
   p.down = dur; p.downCD = dur + 0.8; p.w += dir * 5;
   if (ball.holder === p) knockLoose(null);
+  if (state === 'play' && time - (window.__kdStop || -9) > 0.6) { window.__kdStop = time; hitstop = Math.max(hitstop || 0, 0.05); shake = Math.max(shake, 9); }   // v229: a crisp freeze-frame on contact
   for (let i = 0; i < 8; i++) spark(p.Hd.x, p.Hd.y, '#ffc83d', rand(-120, 120), rand(-160, -20));
   tone(110, 0.18, 'square', 0.05, 0.5);
 }
@@ -4689,6 +4690,9 @@ const DUNKS = [
   { kind: 'pogo',     name: 'POGO', dur: 0.44, kf: [[0.25, 3.0], [0.5, 2.4], [0.75, 3.1], [1, 2.05]] },
   { kind: 'boomer',   name: 'BOOMERANG', dur: 0.5, lean: -0.2, kf: [[0.5, 5.0], [1, 2.05]] },
   { kind: 'skyhook',  name: 'SKYHOOK SLAM', dur: 0.38, lean: -0.15, kf: [[0.45, 2.9], [1, 2.05]] },
+  { kind: 'backrev',  name: 'BACK TO THE RIM', dur: 0.48, back: true, phiEnd: 4.0, lean: -0.3 },   // v229: turn your back on the rim and throw it down over your head
+  { kind: 'backmill', name: 'REVERSE WINDMILL', dur: 0.56, back: true, phiEnd: 4.0, lean: -0.32, kf: [[0.3, 2.3], [0.62, 0.6], [1, 4.0]] },
+  { kind: 'backham',  name: 'BACKWARD HAMMER', dur: 0.46, back: true, two: true, phiEnd: 4.0, lean: -0.28, kf: [[0.45, 2.9], [1, 4.0]] },
   { kind: 'heli',     name: 'HELICOPTER', dur: 0.62, spin: Math.PI * 2, kf: [[0.25, 4.0], [0.5, 0.9], [0.75, 4.0], [1, 2.05]] },
 ];
 const MAP_DUNK = {   // a court's signature slam, with its own impact
@@ -4726,7 +4730,7 @@ function dunkPhi(d) {
     return pv;
   }
   if (d.kind === 'spin') return t < 0.8 ? lerp(d.phi0, 3.0, Math.min(1, t / 0.25)) : lerp(3.0, PHI_END, ((t - 0.8) / 0.2) ** 2); // ball held high through the spin
-  if (d.kind === 'reverse') return lerp(d.phi0, d.phiEnd, ease(t));                       // up and back over the head
+  if (d.kind === 'reverse' || d.back) return lerp(d.phi0, d.phiEnd, ease(t));                       // up and back over the head
   if (d.kind === 'windmill') {   // one clean circle: down, back, over, ending exactly on the slam angle
     const TAU = Math.PI * 2, dd = (((d.phi0 - PHI_END) % TAU) + TAU) % TAU, travel = dd < 1.2 ? dd + TAU : dd;
     return d.phi0 - travel * Math.pow(t, 1.5);
@@ -4785,6 +4789,8 @@ function startDunk(p, hp, travel = 0) {
   if (mjFit && far > 130 && Math.random() < 0.4) style = far > 210 ? { ...mjFit, name: 'FREE THROW LINE' } : mjFit;   // long takeoff: the one-hander
   const sig = MAP_DUNK[court.deco];
   if (sig && !oop && sig.dur * 0.7 <= air + 0.06 && Math.random() < 0.45) style = squeeze(sig);   // this court's signature slam
+  { const backs = fits.filter(d => d.back); if (!style.back && backs.length && !(oop && p.oopPerfect) && Math.random() < 0.22) style = pick(backs); }   // v229: about one dunk in five is a back-to-the-rim slam
+  if (style.back) { const away = -(Math.sign(hp.cx - p.x) || p.facing); if (p.facing !== away) { p.facing = away; p.phi = Math.PI * 2 - p.phi; } }   // spin around: same arm direction on screen, now facing away from the rim
   recentDunks.push(style.kind); if (recentDunks.length > 3) recentDunks.shift();
   roar(0.7, 0.05);   // the crowd rises with you
   p.dunkAnim = { ...style, dur: Math.max(style.dur, travel) * 1.18, t: 0, hp, oop, self: !!p.oopSelf, bonus: oop && p.oopPerfect ? 1 : 0, sh0: { x: p.shoulder.x, y: p.shoulder.y }, phi0: p.phi, a0: p.a, v0: { x: clamp(p.vx, -900, 900), y: clamp(p.vy, -900, 900) } };
@@ -4812,7 +4818,7 @@ function finishDunk(p) {
   }
   ball.fire = !!(teams[p.team].power && teams[p.team].power.id === 'FIRE') || !!teams[p.team].onFire;
   // hang on the rim and bend it
-  if (da.kind === 'reverse') { p.hang = 0; p.vx = p.facing * 80; p.vy = 120; }       // reverse: drop straight through
+  if (da.kind === 'reverse' || da.back) { p.hang = 0; p.vx = p.facing * 80; p.vy = 120; }       // reverse: drop straight through
   else { p.hang = oop ? 0.6 : 0.32; p.hangHoop = hp; p.w = p.facing * 1.5; }
   // impact: shockwave, ball squash, backboard shake, camera punch, glass sparkle
   rings.push({ x: hp.cx, y: hp.rimY, t: 0, c: oop ? '#ffc83d' : '#ffffff', big: oop ? 1.4 : 1 });
@@ -5170,6 +5176,7 @@ function interactions() {
       fastBreak = { team: p.team, t: time }; partyTick(p.team, 's');
       fbCard(p, { title: 'STEAL', col: '#ffb23d', sub: clean ? 'Clean pickpocket' : 'Poked loose', tag: (starOf(p) || {}).thief ? 'Pickpocket' : '' }, true);
       fbCard(h, { title: 'STRIPPED', col: '#ff6a5e', sub: 'Keep your body between them and the ball' }, false, true);
+      hitstop = Math.max(hitstop || 0, 0.05); shake = Math.max(shake, 7);   /* v229: the pickpocket lands with a snap */
       ball.stolenAt = time; if (p.team === 0) tutEv('snatch'); if (t.stats) t.stats.steals++; hypeAdd(teams.indexOf(t), 0.2); if (!teams[p.team].cpu) react(p, 'flex', 0.5); pop('STEAL!', p.Hd.x, p.Hd.y - 50, '#ffffff'); callout('STOLEN!', p.Hd.x, p.Hd.y - 96, '#ffb23d'); break;
     }
   }
@@ -5288,7 +5295,7 @@ function scored(ti, hp) {
   if (sh === ti && ball.green) {
     hp.greenGlow = 1; if (!ball.dunk && !ball.oop) { if (deep) add('From downtown'); txt = 'GREEN!'; }
     const shooter = ball.thrower && ball.thrower.team === ti && !ball.oop ? ball.thrower : null;
-    if (shooter) { const kind = MAP_CELEB[court.deco] || (shooter.react && shooter.react.kind === 'icy' || Math.random() < 0.3 ? pick(CHILL_CELEBS) : pick(CELEBS)); if (shooter.react && shooter.react.kind === 'icy') { crowdJump = Math.max(crowdJump, 1); for (let i = 0; i < 30; i++) spark(rand(30, W - 30), rand(260, 420), '#ffffff', 0, 0, true); }   /* v228: the crowd loses it when the walk-away drops */
+    if (shooter) { const kind = MAP_CELEB[court.deco] || (shooter.react && shooter.react.kind === 'icy' || Math.random() < 0.3 ? pick(CHILL_CELEBS) : pick(CELEBS)); if (kind === 'WALK AWAY') { crowdJump = Math.max(crowdJump, 1); for (let i = 0; i < 30; i++) spark(rand(30, W - 30), rand(260, 420), '#ffffff', 0, 0, true); }   /* v228: the crowd loses it when the walk-away drops */
       shooter.celeb = { kind, t: 0 }; } add('Green release');
     for (let i = 0; i < 26; i++) spark(hp.cx + rand(-14, 14), hp.rimY + 30, pick(['#5dff7a', '#c8ffd4', '#ffffff']), rand(-90, 90), rand(60, 260), true);   // the net splashes green
     startGreenBurst(hp);
@@ -7708,12 +7715,14 @@ function drawNameTag() {
   // a little jersey tag over the ball handler
   const h = ball.holder;
   if (!h || attract || state !== 'play' || h.dunkAnim || (teams[h.team].pressed && teams[h.team].pressT > TAP)) return;
+  if (h !== window.__tagH) { window.__tagH = h; window.__tagT = time; }
+  const tagA = clamp((window.__tagT + 1.5 - time) / 0.4, 0, 1); if (tagA <= 0) return;   // v229: the tag shows for a moment when the ball changes hands, then gets out of the way
   const x = h.Hd.x, y = h.Hd.y - h.headR - 26;
   if (pops.some(q => q.t < 0.75 && Math.abs(q.x - x) < 120 && Math.abs(q.y - y) < 60)) return;   // don't fight the callouts
   const num = `${h.num}`, nm = niceName(h.pname);
   ctx.font = `15px ${DISPLAY}`; const nw = ctx.measureText(num).width; ctx.font = `600 13px ${TEXT}`; const mw = ctx.measureText(nm).width;
   const w = nw + mw + 24, x0 = x - w / 2;
-  ctx.globalAlpha = 0.94;
+  ctx.globalAlpha = 0.94 * tagA;
   ctx.fillStyle = INKD; ctx.beginPath(); ctx.moveTo(x - 6, y + 12); ctx.lineTo(x + 6, y + 12); ctx.lineTo(x, y + 19); ctx.fill();
   inkTag(x0, y - 11, w, 22, 7, INK);
   ctx.fillStyle = INK; ctx.beginPath(); ctx.moveTo(x - 5, y + 10); ctx.lineTo(x + 5, y + 10); ctx.lineTo(x, y + 15); ctx.fill();
@@ -13588,7 +13597,7 @@ let lobbyChat = null;
     const ch = card.querySelector('.hx-ch'), title = ch.querySelector('b'), see = ch.querySelector('.hx-link'), lb = card.querySelector('#hxLb');
     tabs = document.createElement('div'); tabs.className = 'hx-tabs'; tabs.setAttribute('role', 'tablist');
     tabs.innerHTML = '<button type="button" role="tab" data-tab="chat" id="hxTabChat">Chat<i class="hx-dot" hidden></i></button><button type="button" role="tab" data-tab="lb" id="hxTabLb">Leaderboard</button>';
-    title.replaceWith(tabs); lb.setAttribute('role', 'tabpanel');
+    title.after(tabs); lb.setAttribute('role', 'tabpanel');   // v229: tabs stay hidden on home, chat opens from the top bar
     const pane = document.createElement('div'); pane.className = 'hx-chat'; pane.setAttribute('role', 'tabpanel');
     pane.innerHTML = `<ul class="hx-msgs" aria-live="polite" data-keep></ul><form class="hx-say" autocomplete="off"><input type="text" maxlength="${MAX}" enterkeyhint="send" aria-label="Message everyone online" placeholder="${PH}"><button type="submit">Send</button></form><div class="hx-cfoot"></div>`;
     lb.after(pane); home = wire({ pane, ul: pane.querySelector('ul'), inp: pane.querySelector('input'), btn: pane.querySelector('button[type=submit]'), foot: pane.querySelector('.hx-cfoot') });
@@ -13596,7 +13605,7 @@ let lobbyChat = null;
       lb.hidden = k !== 'lb'; if (see) see.hidden = k !== 'lb'; pane.hidden = k !== 'chat'; if (k === 'chat') { unread = 0; render(); } dot(); };
     tabs.addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (!b) return; e.stopPropagation(); set(b.dataset.tab); try { tone(700, 0.04, 'triangle', 0.025); } catch (er) {} });
     for (const ev of ['pointerdown', 'touchstart']) tabs.addEventListener(ev, e => e.stopPropagation(), { passive: true });
-    set(tab()); return true;
+    set('lb'); return true;
   };
   const mount = box => {   // v203: a chat box at the bottom of a panel (Play Online, Online room)
     if (!box) return null; build(); views = views.filter(v => v === home || v.pane.isConnected);
@@ -13743,6 +13752,9 @@ let lobbyChat = null;
 </style>`);
 }
 addCSS(`<style id="hhChat">
+#hx .hx-lbc .hx-tabs{display:none}
+.hx-nav [data-x="lb"]{display:none}
+#hudBtns #bMusic,#hudBtns #bMute,#hudBtns #bFx{display:none}
 html body .hx-right{min-height:0;overflow:hidden}
 html body .hx-lbc{flex:1 1 0;min-height:0;overflow:hidden}
 .hx-tabs{display:flex;gap:calc(var(--u)*4);padding:calc(var(--u)*3);border-radius:999px;background:rgba(10,6,16,.45)}
@@ -13785,8 +13797,9 @@ html body .hx-lbc{flex:1 1 0;min-height:0;overflow:hidden}
 // ---- v203: the lobby chat sits at the bottom of Play Online and of the Online room, with a Share code button, so a host can post their room code and others tap Join
 { const _oo = openOnline; openOnline = function () { _oo.apply(this, arguments); try { lobbyChat && lobbyChat.mount($('panelBody')); } catch (e) {} }; }
 { const _rr = renderRoom; renderRoom = function () { _rr.apply(this, arguments); try { if ($('roomBody') && lobbyChat) lobbyChat.mount($('panelBody')); } catch (e) {} }; }
-const GAME_VERSION = 228;
+const GAME_VERSION = 229;
 const UPDATES = [
+  [229, 'Cleaner and harder hitting', ['A calmer home screen: the side card shows the leaderboard, chat opens from the chat button at the top, and Settings fits in the top bar again.', 'Fewer buttons in a game: music, sound and effects live in the pause menu (or press N and M). The ball handler\'s name tag shows for a moment, then fades.', 'No more music reminder popping up on the home screen.', 'Your shooter no longer turns their back before the ball drops, so it can\'t happen on a miss. Walk Away is still a celebration after you score.', 'New back-to-the-rim dunks: Back to the Rim, Reverse Windmill and Backward Hammer, thrown down while facing away from the hoop.', 'Knockdowns and steals land with a short freeze-frame and a sharper shake, and a hop you press just before landing is caught a little earlier.']],
   [228, 'Cool and clean', ['When a walk-away shot drops, the crowd jumps and the stands light up with camera flashes.', 'Blockers sometimes just fold their arms after a stuff instead of wagging a finger.', 'Pass now throws a self-lob when your only teammate is out cold or down, instead of doing nothing.', 'The walk-away stroll never takes over your player: press and you are back in control.']],
   [227, 'Nonchalant', ['Sink a deep green and your shooter may turn around and stroll off before the ball even drops.', 'Five new laid-back celebrations: Walk Away, Brush Off, Arms Crossed, Yawn and Wrist Check.', 'Smaller landings kick up a little dust too, so jumps feel heavier.', 'A dunk dish no longer keeps a bank or bounce from earlier in the play.', 'A jump you press just before landing no longer fires while a lob is on its way to you.']],
   [226, 'Wilder Havoc', ['Earthquakes hit more often, and big ones knock people over and shake the ball out of your hands.', 'Moon gravity floats you even higher, and Jupiter gravity slams you down harder.', 'Wind storms gust and turn around, and push anyone who is in the air.', 'Ice storms make the floor glass-smooth, so nobody can stop.', 'In a heat wave the floor is too hot to stand on, so everyone keeps hopping.', 'Meteors fall faster, mostly near the ball, and flatten anyone close.', 'The twister is faster, chases the ball and pulls players and the ball in.']],
@@ -14039,7 +14052,7 @@ const UPDATES = [
   [47, 'Polish Drop', ['Custom title cards for every court, better blocks, behind-the-back passes, real power-up icons and ice blocks.']],
   [46, 'New Look', ['A full UI revamp, court celebrations, and baskets that always count.']],
 ];
-const UPD_DATES = {228: '2026-12-16', 227: '2026-12-16', 226: '2026-12-16', 225: '2026-12-16', 224: '2026-12-15', 223: '2026-12-15', 222: '2026-12-15', 221: '2026-12-14', 220: '2026-12-14', 219: '2026-12-14', 218: '2026-12-14', 217: '2026-12-14', 216: '2026-12-14', 215: '2026-12-14', 214: '2026-12-14', 213: '2026-12-13', 212: '2026-12-13', 211: '2026-12-12', 210: '2026-12-12', 209: '2026-12-12', 208: '2026-12-12', 207: '2026-12-12', 206: '2026-12-12', 204: '2026-12-12', 203: '2026-12-07', 202: '2026-12-07', 201: '2026-12-07', 200: '2026-12-07', 199: '2026-12-07', 198: '2026-12-07', 197: '2026-12-07', 195: '2026-12-07', 194: '2026-12-07', 192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
+const UPD_DATES = {229: '2026-12-17', 228: '2026-12-16', 227: '2026-12-16', 226: '2026-12-16', 225: '2026-12-16', 224: '2026-12-15', 223: '2026-12-15', 222: '2026-12-15', 221: '2026-12-14', 220: '2026-12-14', 219: '2026-12-14', 218: '2026-12-14', 217: '2026-12-14', 216: '2026-12-14', 215: '2026-12-14', 214: '2026-12-14', 213: '2026-12-13', 212: '2026-12-13', 211: '2026-12-12', 210: '2026-12-12', 209: '2026-12-12', 208: '2026-12-12', 207: '2026-12-12', 206: '2026-12-12', 204: '2026-12-12', 203: '2026-12-07', 202: '2026-12-07', 201: '2026-12-07', 200: '2026-12-07', 199: '2026-12-07', 198: '2026-12-07', 197: '2026-12-07', 195: '2026-12-07', 194: '2026-12-07', 192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
 const updDate = v => { if (UPD_DATES[v]) return UPD_DATES[v]; if (v < 63) return ''; for (let x = v + 1; x <= GAME_VERSION; x++) if (UPD_DATES[x]) return UPD_DATES[x]; return ''; };
 const updFmt = iso => { if (!iso) return 'Before Nov 18, 2026'; const dt = new Date(iso + 'T12:00:00'), same = dt.toDateString() === new Date().toDateString(); return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + (same ? ' · Today' : ''); };
 function updCard([v, t, items], latest) {
@@ -14136,7 +14149,7 @@ function drawHypeScreen(dt) {
 { const b = document.createElement('button'); b.id = 'hypeBtn'; b.type = 'button'; b.className = 'hypebtn tbtnh'; b.hidden = true; b.dataset.keep = ''; b.textContent = 'ULTIMATE'; b.setAttribute('aria-label', 'Use your Ultimate');
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (netGuest()) net.conn.send({ t: 'hype' }); else { const T = netHost() && net.room ? netMyTeam() : 0; if (T >= 0) activateHype(T); } }); $('wrap').appendChild(b);
   addCSS('<style>.hypebtn{position:absolute;z-index:6;left:50%;bottom:calc(var(--u,1px)*150);transform:translateX(-50%);font-family:var(--pixel,inherit);font-weight:700;font-size:calc(var(--u,1px)*17);padding:.4em 1em;letter-spacing:.06em;color:#1b1226;background:linear-gradient(180deg,#ffe27a,#ffc83d);border:3px solid #0b0612;border-radius:calc(var(--u,1px)*8);box-shadow:inset 0 -5px 0 rgba(0,0,0,.25),0 0 22px rgba(255,200,61,.9);animation:hypePulse .8s ease-in-out infinite alternate}@keyframes hypePulse{to{box-shadow:inset 0 -5px 0 rgba(0,0,0,.25),0 0 40px rgba(255,200,61,1);transform:translateX(-50%) scale(1.07)}}@media (prefers-reduced-motion:reduce){.hypebtn{animation:none}}</style>'); }
-setInterval(() => { let h = $('sndHint'); if (!h) { h = document.createElement('div'); h.id = 'sndHint'; h.dataset.keep = ''; h.textContent = '🔊 Tap or press any key for music'; $('wrap').appendChild(h); } const on = attract && music.on && !muted && !(ac && ac.state === 'running') && $('panel').hidden && !($('tourUI') && !$('tourUI').hidden); if (h.hidden === on) h.hidden = !on; }, 500);
+setInterval(() => { let h = $('sndHint'); if (!h) { h = document.createElement('div'); h.id = 'sndHint'; h.dataset.keep = ''; h.textContent = '🔊 Tap or press any key for music'; $('wrap').appendChild(h); } const on = false;   /* v229: no music toast, music starts on your first tap or key */ if (h.hidden === on) h.hidden = !on; }, 500);
 function placeHypeBtn(b) {   // sit just above the Lob button, whatever size the buttons are
   const l = $('lL'), w = $('wrap'); if (!l || !w || l.offsetParent === null) return; const r = l.getBoundingClientRect(), wr = w.getBoundingClientRect();
   b.style.setProperty('left', (r.left - wr.left) + 'px', 'important'); const hh = Math.round(r.height * 0.9); b.style.setProperty('top', (r.top - wr.top - hh - 10) + 'px', 'important'); b.style.setProperty('bottom', 'auto', 'important'); b.style.setProperty('width', Math.round(r.width * 1.3) + 'px', 'important'); b.style.setProperty('height', hh + 'px', 'important');
@@ -14664,6 +14677,7 @@ function qNavAdd(tries) { const nav = document.querySelector('.hx-nav'), cb = na
   qBadge(); }
 setTimeout(() => qNavAdd(0), 30);
 { setInterval(() => { try { qBadge(); if (!$('panel').hidden && $('panel').dataset.page === 'quests' && !document.querySelector('#panel .qpg:hover')) { const sm = document.querySelectorAll('#panel .qsh small'); Q_KINDS.forEach(([c], i) => { if (sm[i]) sm[i].textContent = sm[i].textContent.replace(/new in .*/, 'new in ' + qLeft(c)); }); } } catch (e) {} }, 5000); }
+(() => { const i = TOUR.findIndex(s => s.el === '.hx-nav [data-x="lb"]'); if (i >= 0) TOUR[i].el = '#hx .hx-lbc'; })();   // v229: the leaderboard lives in its home card now, so the top bar has room for Settings
 (() => { const i = TOUR.findIndex(s => s.el === '.hx-nav [data-x="career"]'); if (i >= 0) { TOUR[i].d = 'Your team and player names, your Ultimate, your skill tree and star player, plus your stats and trophies.'; TOUR.splice(i + 1, 0, { el: '.hx-nav [data-x="quests"]', t: 'Quests', d: 'Daily, weekly and monthly quests. Finish them for XP and coins, and clear a set for a bonus chest.' }); } })();
 
 // ---- six new score effects, each with its own little moment at the rim ----
