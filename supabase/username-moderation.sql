@@ -30,7 +30,7 @@ declare
   roots constant text[] := array['fuck', 'fuk', 'fuq', 'fck', 'fcuk', 'fvck', 'fxck', 'fuxk', 'fukk', 'fking', 'fkin', 'motherf', 'shit', 'shyt', 'bitch', 'biatch', 'biotch', 'btch', 'cunt', 'kunt', 'nigg', 'nigga', 'niglet', 'reggin', 'faggot', 'fagg', 'fagot', 'whore', 'slut', 'skank', 'twat', 'wank', 'retard', 'rtard', 'retrd', 'dildo', 'porn', 'pussy', 'pusy', 'penis', 'vagina', 'vagene', 'boob', 'titty', 'titties', 'tits', 'cumshot', 'cumslut', 'jizz', 'semen', 'horny', 'milf', 'hentai', 'nude', 'naked', 'sexy', 'xxx', 'orgasm', 'blowjob', 'handjob', 'rimjob', 'bdsm', 'rape', 'rapist', 'molest', 'pedo', 'incest', 'nazi', 'hitler', 'heilhit', 'siegheil', 'swastika', 'kkk', 'chink', 'gook', 'kike', 'wetback', 'beaner', 'coon', 'raghead', 'towelhead', 'tranny', 'dyke', 'paki', 'lesbo', 'mongoloid', 'negroid', 'damn', 'goddam', 'piss', 'crap', 'bastard', 'bollock', 'asshole', 'ashole', 'azzhole', 'asshat', 'asswipe', 'arsehole', 'dick', 'dck', 'cock', 'kock', 'boner', 'erection', 'testicle', 'scrotum', 'killyourself', 'hoophavoc', 'moderator'];
   -- blocked when they are the whole name
   whole constant text[] := array['ass', 'asses', 'arse', 'sht', 'cnt', 'fgt', 'fag', 'fags', 'cum', 'cums', 'sex', 'kys', 'kms', 'stfu', 'wtf', 'gtfo', 'fu', 'fk', 'dik', 'diks', 'homo', 'homos', 'spic', 'spics', 'hoe', 'hoes', 'thot', 'nig', 'nigs', 'negro', 'anal', 'anus', 'admin', 'mod', 'mods', 'staff', 'owner', 'dev', 'official'];
-  rx constant text[] := array['n[iy]+g(a|ah|uh|er|r|az|uz|ez|ers)', 'n[aeiyl]*g[aeiouy]*g[aeiouy]*(a|er|r|uh|ah|az|as|uz)', 'n(ee|ii|ea)+g+(a|ah|uh|er|r|az)', 'n[iy]+(kk|bb|qq|cc)(a|er|uh|r|as)', '^(ass|arse)(es|hat|face|clown|kiss|lick|munch|wipe)', '(dumb|jack|bad|smart|fat|lard|kiss|kick|my|your|big|wise|half|lazy|hard)(ass|arse)', '^cum(s|shot|slut|dump|bucket|lord)', '^sex(y|ual|toy|slave|god)?', '^spick?s?$', '^homos?(exual)?$', '^admin|admin$', '^(the)?(real)?(admin|owner|staff|moderator|developer)'];
+  rx constant text[] := array['n[iy]+g(a|ah|uh|er|r|az|uz|ez|ers)', 'n[aeiyl]*g[aeiouy]*g[aeiouy]*(a|er|r|uh|ah|az|as|uz)', 'n(ee|ii|ea)+g+(a|ah|uh|er|r|az)', 'n[iy]+(kk|bb|qq|cc)(a|er|uh|r|as)', '^(ass|arse)(es|hat|face|clown|kiss|lick|munch|wipe)', '(dumb|jack|bad|smart|fat|lard|kiss|kick|my|your|big|wise|half|lazy|hard)(ass|arse)', '^cum(s|shot|slut|dump|bucket|lord)', '^sex(t(?!on|an)|y|ual|toy|slave|god)', '^spick?s?$', '^homos?(exual)?$', '^admin|admin$', '^(the)?(real)?(admin|owner|staff|moderator|developer)'];
   base text; r0 text; r text; f text; one text; w text; piece text; s text;
 begin
   if n is null or n = '' then return false; end if;
@@ -40,7 +40,8 @@ begin
   foreach one in array array['i', 'l'] loop   -- a 1 or | can stand for i or l
     r0 := regexp_replace(translate(base, '0123456789@$!|+€£', 'o' || one || 'zeasgtbgasi' || one || 'tel'), '[^a-z]', '', 'g');
     foreach r in array array[r0, replace(r0, 'ph', 'f')] loop
-      if exists (select 1 from unnest(rx) x where r ~ x) then return true; end if;
+      -- a whitelisted word on its own (Nigeria, Assess) is always fine; Sexton passes the fixed sex pattern
+      if not (r = any (safe)) and exists (select 1 from unnest(rx) x where r ~ x) then return true; end if;
       foreach s in array safe loop r := replace(r, s, '_'); end loop;
       foreach f in array array[r, regexp_replace(r, '(.)\1+', '\1', 'g'), regexp_replace(r, 'ck|c|q', 'k', 'g')] loop
         w := replace(f, '_', '');

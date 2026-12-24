@@ -819,7 +819,7 @@ body.pnl #menu .hhtr{visibility:hidden}
           <button type="button" data-d="auto" aria-pressed="false">Auto</button>
         </div>
       </div>
-      <button type="button" class="coinpill" id="coinPill" aria-label="Coins: open the shop"></button><div class="lvl" id="lvlStrip"><b id="lvlN">Level 1</b><span class="xpbar"><i id="lvlBar"></i></span><small id="lvlTxt">0 / 100 XP</small><button type="button" id="bVer" class="verbtn">v230: What's new</button></div>
+      <button type="button" class="coinpill" id="coinPill" aria-label="Coins: open the shop"></button><div class="lvl" id="lvlStrip"><b id="lvlN">Level 1</b><span class="xpbar"><i id="lvlBar"></i></span><small id="lvlTxt">0 / 100 XP</small><button type="button" id="bVer" class="verbtn">v231: What's new</button></div>
     </div>
     <aside class="howto" aria-label="How to play">
       <h2>How to play</h2>
@@ -1080,7 +1080,7 @@ const NAME_RX = [
   /n[iy]+(kk|bb|qq|cc)(a|er|uh|r|as)/,       // nikka, nibba
   /^(ass|arse)(es|hat|face|clown|kiss|lick|munch|wipe)/,
   /(dumb|jack|bad|smart|fat|lard|kiss|kick|my|your|big|wise|half|lazy|hard)(ass|arse)/,
-  /^cum(s|shot|slut|dump|bucket|lord)/, /^sex(y|ual|toy|slave|god)?/, /^spick?s?$/, /^homos?(exual)?$/, /^admin|admin$/, /^(the)?(real)?(admin|owner|staff|moderator|developer)/,
+  /^cum(s|shot|slut|dump|bucket|lord)/, /^sex(t(?!on|an)|y|ual|toy|slave|god)/, /^spick?s?$/, /^homos?(exual)?$/, /^admin|admin$/, /^(the)?(real)?(admin|owner|staff|moderator|developer)/,
 ];
 function nameFolds(n) {
   const base = String(n || '').toLowerCase().replace(/[\u0131\u0456\u0430-\u044f\u0451]/g, c => NAME_LOOK[c] || c).normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
@@ -1099,7 +1099,7 @@ function nameBad(n) {
   const raw = String(n || '');
   if (/1488/.test(raw) || /^(hh|heil|sieg)[a-z_]*88$/i.test(raw)) return true;
   for (const f of nameFolds(raw)) {
-    if (f[0] === '=') { if (NAME_RX.some(x => x.test(f.slice(1)))) return true; continue; }
+    if (f[0] === '=') { if (!NAME_SAFE.includes(f.slice(1)) && NAME_RX.some(x => x.test(f.slice(1)))) return true; continue; }   // v231: a whitelisted word on its own (Nigeria, Assess) is always fine
     const w = f.replace(/_/g, '');
     if (!w) continue;
     if (NAME_WHOLE.includes(w)) return true;
@@ -1372,6 +1372,35 @@ function funPop(txt, col, k) { if (attract || practice()) return; pop(txt, W / 2
 function partyTick(team, kind) { if (attract || practice() || team < 0) return; const t = teams[team], k = kind === 'b' ? 'rBlk' : 'rStl'; t[k] = (t[k] || 0) + 1; if (t[k] === 2) { funPop(kind === 'b' ? 'BLOCK PARTY!' : 'PICKPOCKET PARTY!', t.color); roar(1.2, 0.09); hypeAdd(team, 0.15); } }   // v216: two blocks or two steals in one point   // v215: a steal or block turned into a quick bucket earns +1; a tied game at match point is next bucket wins
 let hoops = [], players = [], ball = {}, orb = null, powerT = 6, wind = 0;
 let state = 'intro', stateT = 0, timeScale = 1, attract = true, paused = false, mode = 1, diff = 'pro', teamSize = 2;
+// v231: shot clock. Ten seconds to get a shot off once your team has the ball; resets on a change of possession or a rim hit.
+const SHOT_CLOCK = 10;
+let shotClock = { team: -1, t: SHOT_CLOCK, beep: 99, flash: 0 };
+function clockOn() { return !attract && state !== 'over' && !practice() && !tutorial() && !contest && !(net && net.ready) && !(rules() || {}).noshot; }
+function shotClockReset(team) { shotClock.team = team == null ? -1 : team; shotClock.t = SHOT_CLOCK; shotClock.beep = 99; }
+function shotClockViolation() {
+  const from = shotClock.team, to = 1 - from, h = ball.holder; if (from < 0) return;
+  if (h) knockLoose(null);
+  ball.shot = false; ball.green = false; ball.lob = null; ball.pass = null; ball.oop = false; ball.dunk = false; ball.rimT = undefined; ball.rimTeam = undefined;
+  const cand = players.filter(p => p.team === to && !(p.down > 0) && !p.outCold && !p.iceShatter), rec = (cand.length ? cand : players.filter(p => p.team === to)).sort((a, b) => Math.abs(a.x - ball.x) - Math.abs(b.x - ball.x))[0];
+  if (rec) { catchBall(rec); ball.thrower = null; ball.protectUntil = time + 1.1; }
+  shotClockReset(to); shotClock.flash = 1.15;
+  teams[from].charge = 0; teams[from].pressT = 0; fastBreak = null;
+  tone(140, 0.5, 'square', 0.075, 0.7); tone(185, 0.5, 'sawtooth', 0.045, 0.6); hiss(0.35, 0.08); buzz(120);
+  flashA = Math.max(flashA, 0.28); shake = Math.max(shake, 9);
+  if (h) fbCard(h, { title: 'SHOT CLOCK', col: '#ff5a4d', sub: 'Get a shot off in 10 seconds' }, false, true);
+  if (rec) fbCard(rec, { title: 'BALL HANDED OVER', col: '#7fe3ff', sub: 'Shot clock expired' });
+  pop('SHOT CLOCK VIOLATION!', W / 2, 150, '#ff5a4d');
+}
+function stepShotClock(dt) {
+  if (!clockOn() || state !== 'play' || shotClock.team < 0) return;
+  const live = (ball.holder && ball.holder.team === shotClock.team) || ball.lob || ball.pass || (ball.shot && !ball.holder);
+  if (live && shotClock.t > 0) {
+    shotClock.t = Math.max(0, shotClock.t - dt);
+    const sec = Math.ceil(shotClock.t);
+    if (shotClock.t <= 3 && sec > 0 && sec !== shotClock.beep) { shotClock.beep = sec; tone(1180, 0.055, 'square', 0.035, 1.2); }
+  }
+  if (shotClock.t <= 0 && live && !(ball.shot && !ball.holder)) shotClockViolation();   // a shot already in the air is allowed to finish
+}
 let goalCount = 0;
 let greenFx = 0, greenBurst = null, goldenRound = false;
 let recBase = 0, blockReplay = null, lastBlockReplay = -99;
@@ -1546,6 +1575,7 @@ function startRound(fresh = true) {
     else if (shaken.has(key)) { shaken.delete(key); p.down = 4; p.downCD = 4.8; p.timber = 0.42; p.timberDir = side; p.facing = side; p.fell = false; }   // a team's last player: down for the first few seconds of the next point
   }
   resetBall();
+  shotClockReset(-1); shotClock.flash = 0;
   orb = null; powerT = tutorial() ? 1e9 : rand(5, 9); try { powerTick.wind0Set = false; } catch (e) {}
   teams.forEach(t => { t.pop = 0; t.power = null; t.frozen = 0; t.charge = 0; t.pressT = 0; t.rBlk = 0; t.rStl = 0; t.ai.press = false; t.ai.timer = rand(0.1, 0.4); }); pops = []; callouts = []; splats = []; peels = []; flyLids = [];
   rec = []; pendingReplay = null; replay = null; blockReplay = null; lastTouchT = time + INTRO; roundStart = time; state = 'intro'; stateT = fresh ? INTRO : 0.55; banner = null; timeScale = 1; slowT = 0; hitstop = 0; cam.t = 0;
@@ -2740,6 +2770,9 @@ function catchBallCore(p) {
   ball.protectUntil = time + (time - (ball.stolenAt || -9) < 1.5 ? 1.1 : 0.45);   // fresh possession, especially off a steal, gets a moment to breathe
   tutEv('catch');
   lastTouchT = time; ball.caughtAt = time;
+  // v231: a new team on the ball starts a fresh shot clock (an offensive board was already reset at the rim); a pass caught from a teammate arms an assist
+  if (state === 'play' && shotClock.team !== p.team) shotClockReset(p.team);
+  if (state === 'play' && !ball.lob && ball.pass && ball.pass.to === p && ball.thrower && ball.thrower !== p && ball.thrower.team === p.team) { p.assistT = time + 3.2; p.assistBy = ball.thrower; }
   const fromMate = ball.thrower && ball.thrower !== p && ball.thrower.team === p.team && ball.shotTeam === p.team;
   const wasLob = ball.lob === p, selfLob = wasLob && ball.thrower === p;
   if (selfLob && window.__lobStat) window.__lobStat('caught', p);
@@ -2772,7 +2805,7 @@ let pops = []; const oopStats = { lobs: 0, catches: 0, scores: 0 };
 let lastStealPop = -9;
 const POP_HIDE = new Set(['SHATTERED!', 'BEHIND THE BACK!', 'GLASS LOB!', 'GLASS SELF-LOB!', 'CROSSOVER!', 'BETWEEN THE LEGS!', 'SHAKE AND BAKE', 'BREAKDOWN!', 'PERFECT!', 'SHOOT NOW: CATCH & SHOOT', 'CATCH & SHOOT', 'GIVE & GO!', 'JUMP FOR THE PUTBACK!', 'REBOUND IT IN THE AIR!', 'CONTEST!', 'NO LOB FROM HERE', 'JUMP BALL']);
 const POP_SAY = new Set(['AIRBALL!', 'STEAL!', 'GET THAT OUTTA HERE!', 'REJECTED!', 'NOT IN MY HOUSE!', 'SWATTED!', 'ON FIRE!', 'FIRE OUT', 'COOLED OFF', 'SHOOK HIM', 'ANKLES!', 'CROSSOVER!', 'BETWEEN THE LEGS!',
-  'SHAKE AND BAKE', 'BREAKDOWN!', 'CONTESTED!', 'GOALTENDING!', 'TIP-IN!', 'PUTBACK!', 'POSTERIZED!', 'LEAD CHANGE!', 'ALL TIED UP!', 'COMEBACK!', 'MATCH POINT!', 'WIN BY 2!', 'OFF THE GLASS!', 'FAKE LOB!', '360!', 'HELD TOO LONG', 'NO ANGLE', 'DUNKS ONLY!']);
+  'SHAKE AND BAKE', 'BREAKDOWN!', 'CONTESTED!', 'GOALTENDING!', 'TIP-IN!', 'PUTBACK!', 'POSTERIZED!', 'LEAD CHANGE!', 'ALL TIED UP!', 'COMEBACK!', 'MATCH POINT!', 'WIN BY 2!', 'OFF THE GLASS!', 'FAKE LOB!', '360!', 'HELD TOO LONG', 'NO ANGLE', 'DUNKS ONLY!', 'SHOT CLOCK VIOLATION!']);
 function popCrowd(t) { if (/SLAM|DUNK|JAM|OOP|POSTER/.test(t)) crowdSay('dunk', 2); else if (/AIRBALL|BRICK/.test(t)) crowdSay('miss'); else if (/REJECT|SWAT|OUTTA|NOT IN MY|BLOCK/.test(t)) crowdSay('block', 2); else if (/STEAL/.test(t)) crowdSay('steal'); else if (/SPLASH|CASH|GREEN|NOTHING BUT/.test(t)) crowdSay('green', 2); }
 // big on-court callouts: PERFECT! in green, BLOCKED! in red, STOLEN! in orange. Always shouted in caps.
 let callouts = [];
@@ -2984,6 +3017,7 @@ function cpuThink(ti, dt) {
   }
   if (ours) {
     const dx = Math.abs(hoops[ti].cx - h.x), mate = lobTarget(h);
+    const urgent = clockOn() && shotClock.team === ti && shotClock.t <= 3.4;   // v231: shot clock winding down: get a shot up, no stalling
     if (mate && mate.grounded && h.grounded && !(mate.down > 0) && Math.random() < (attract ? 0.6 : Math.max(0.5, D.lob ?? 0.32))) { lobFor(ti); a.timer = D.react; return; }   // a teammate near the rim: throw it up for the oop
     const tm = mine.find(p => p !== h && !(p.down > 0));
     if (tm && Math.abs(hoops[ti].cx - tm.x) < dx - 120 && Math.random() < (D.pass ?? 0.12) && passLaneOpen(h, tm)) { passBall(h); a.timer = D.react; return; }
@@ -2993,8 +3027,8 @@ function cpuThink(ti, dt) {
     const guard = players.find(q => q.team !== ti && !(q.down > 0) && Math.abs(q.x - h.x) < 75 && (hoops[ti].cx - h.x) * (q.x - h.x) > 0);
     if (guard && h.grounded && !guard.grounded && Math.random() < sm * 0.9) { a.timer = D.react * 0.6; return; }   // the defender is already up: wait for them to come down
     if (guard && h.grounded && guard.grounded && dx > 120 && Math.random() < sm * 0.5) { if (leanOK) press(0.07); a.timer = D.react * 0.5; return; }   // a hand in the face: drive past instead of shooting over it
-    const drive = dx > 230 && Math.random() < 0.45;   // sometimes attack the rim instead of pulling up
-    if (dx < D.range && !drive && h.grounded && Math.cos(h.a) > 0.7 && !behindBoard(h) && Math.random() < 0.8) {
+    const drive = dx > 230 && Math.random() < 0.45 && !urgent;   // sometimes attack the rim instead of pulling up
+    if ((dx < D.range || (urgent && dx < D.range + 240)) && !drive && h.grounded && Math.cos(h.a) > 0.7 && !behindBoard(h) && Math.random() < (urgent ? 1 : 0.8)) {
       press(99); a.tol = D.tol * rand(0.5, 1.6);
       const gwNow = greenWidth(h), pg = attract ? 0.1 : D.green ?? 0.1;
       // greens should feel special: the CPU only lands one a set fraction of the time; otherwise it's a near or far miss of the window
@@ -5183,6 +5217,7 @@ function updateBall(dt) {
       if (hit > 140 && !attract && ball.rimT === undefined) roar(0.5, 0.05);
       if (ball.rimT === undefined && ball.shotTeam >= 0 && !teams[ball.shotTeam].cpu && !attract) pop('JUMP FOR THE PUTBACK!', h.cx, h.rimY - 54, '#ff9d3d');
       ball.rimT = time; ball.rimTeam = ball.shotTeam;
+      if (shotClock.team >= 0) { shotClock.t = SHOT_CLOCK; shotClock.beep = 99; }   // v231: rim contact resets the shot clock
     }
     if (fh > 120) h.flexV += Math.min(240, fh * 0.25); // the rim gives a little
     if (!h.shattered) { const bh = collideSeg(h.boardX, h.rimY - 82, h.boardX, h.rimY + 12, 4, 0.72, null, null, 0.2); if (bh && !ball.glass && Math.abs(ball.vx) < 160) ball.vx = -Math.sign(h.boardX - W / 2) * 160; if (bh && ball.carom) { ball.carom = false; ball.vx = -Math.sign(h.boardX - W / 2) * rand(240, 330); ball.vy = Math.min(ball.vy, -rand(140, 230)); } /* a missed long shot kicks back out off the glass instead of dropping in */ if (bh) ball.airChk = false; if (bh && ball.glass === h) glassBounce(h); if (bh > 260) h.boardShake = Math.max(h.boardShake || 0, clamp(bh / 1500, 0.12, 0.4)); hit = bh || hit; }
@@ -5403,6 +5438,11 @@ function scored(ti, hp) {
   if (sh === ti && ball.gt) { add('Goaltending'); pop('GOALTENDING!', hp.cx, hp.rimY - 64, '#ffc83d'); }
   const gg = ball.thrower;
   if (sh === ti && gg && gg.team === ti && gg.gngArmed > time) { bon = 1; add('Give & go +1'); gg.gngArmed = 0; }
+  if (sh === ti && gg && gg.team === ti && gg.assistT > time && gg.assistBy && gg.assistBy.team === ti && gg.assistBy !== gg) {   // v231: a pass that becomes a bucket within a few seconds is an assist
+    const asBy = gg.assistBy; gg.assistT = 0;
+    if (!bon) { bon = 1; add('Assist +1'); } else add('Assist');
+    if (!attract && !practice()) fbCard(asBy, { title: 'ASSIST', col: '#7fe3ff', sub: 'Bucket off your pass' });
+  }
   if (sh === ti && ball.poster) { bon = 1; add('Posterized +1'); }
   if (sh === ti && ball.shatter) add('Backboard shattered');
   if (sh === ti && ball.oop && ball.glassed) add('Off the glass');
@@ -5627,6 +5667,7 @@ function update(dt) {
     if (t.power) { t.power.t -= dt; if (t.power.t <= 0) t.power = null; }
     if (ti === 1) powerTick(dt);
   }
+  stepShotClock(dt);
   stepPlayers(dt); updateArms(dt); updateBall(dt); rimAttackTick(); interactions(); updateHoops(dt); updatePowers(dt); updateParticles(dt); animate(dt);
 }
 function animate(dt) {
@@ -5728,6 +5769,7 @@ function stateUpdate(el) {
   for (const b of crowdBubbles) b.t += el; crowdBubbles = crowdBubbles.filter(b => b.t < 1.8);
   if (state === 'play' && crowdMap() && (crowdIdleT -= el) <= 0) { crowdIdleT = rand(6, 11); crowdSay(Math.abs(teams[0].score - teams[1].score) <= 1 && Math.max(teams[0].score, teams[1].score) >= WIN - 4 ? 'close' : 'chant'); }
   if (tutorial()) tutTick(el);
+  if (shotClock.flash > 0) shotClock.flash = Math.max(0, shotClock.flash - el);   // v231
   for (const t of teams) t.pop = Math.max(0, (t.pop || 0) - el * 1.6);
   greenFx = Math.max(0, greenFx - el * 0.9);
   if (greenBurst && (greenBurst.t += el) > (greenBurst.dur || 1.4)) greenBurst = null;
@@ -7847,6 +7889,22 @@ function drawNameTag() {
   ctx.font = `600 13px ${TEXT}`; ctx.fillStyle = CREAM; ctx.fillText(nm, x0 + nw + 18, y + 0.5);
   ctx.globalAlpha = 1; ctx.textBaseline = 'alphabetic';
 }
+function drawPassCue() {   // v231: a small tag over the teammate a pass would go to, dimmed when the lane is shut
+  if (attract || state !== 'play' || tutorial() || contest || ball.lob || ball.pass || (net && net.ready)) return;
+  const h = ball.holder; if (!h || h.dunkAnim || h.oop > 0 || h.dive > 0) return;
+  const T = teams[h.team]; if (T.cpu || T.pressed) return;   // no clutter while a shot is charging
+  const mate = players.filter(q => q.team === h.team && q !== h && !(q.down > 0) && !q.iceShatter)[0];
+  if (!mate) return;
+  const x = mate.Hd.x, y = mate.Hd.y - (mate.headR || 10) - 26 - Math.abs(Math.sin(time * 5)) * 2.5;
+  if (pops.some(q => q.t < 0.75 && Math.abs(q.x - x) < 110 && Math.abs(q.y - y) < 56)) return;   // don't fight the callouts
+  const open = passLaneOpen(h, mate), label = isTouch ? 'PASS' : h.team === 0 ? 'PASS ' + kbName(kbCode('pass')) : 'PASS U';
+  ctx.font = `15px ${DISPLAY}`; const w = ctx.measureText(label).width + 22, x0 = x - w / 2;
+  ctx.save(); ctx.globalAlpha = open ? 0.96 : 0.62;
+  ctx.fillStyle = INKD; ctx.beginPath(); ctx.moveTo(x - 6, y + 12); ctx.lineTo(x + 6, y + 12); ctx.lineTo(x, y + 19); ctx.fill();
+  inkTag(x0, y - 11, w, 22, 8, 'rgba(18,11,28,.9)', open ? T.color : 'rgba(255,240,207,.3)', open ? 2 : 1.5);
+  ctx.fillStyle = open ? CREAM : 'rgba(255,240,207,.6)'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, x, y + 1);
+  ctx.restore(); ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+}
 
 // ---- coins, the shop and 2K-style shot meters ----
 const COIN_SVG = '<svg class="coin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="10" fill="#a86a00"/><circle cx="12" cy="11.5" r="10" fill="#ffc53d"/><circle cx="12" cy="11.5" r="7.4" fill="#ffd970" stroke="#d99a12" stroke-width="1.4"/><path d="M4.6 11.5h14.8M12 4.1v14.8M7.2 6.2c2.6 2.4 2.6 8.2 0 10.6M16.8 6.2c-2.6 2.4-2.6 8.2 0 10.6" fill="none" stroke="#d99a12" stroke-width="1.2"/><path d="M6.5 7.5a7 7 0 0 1 5-3" stroke="#fff6d0" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>';   // a gold coin with basketball seams
@@ -8125,6 +8183,24 @@ function greenMeterBurst(m, t, p) {
   ctx.strokeStyle = 'rgba(230,255,236,.9)'; ctx.lineWidth = 1.6; rr(-38, -14, 76, 28, 6); ctx.stroke();
   ctx.restore();
 }
+function drawShotClock(cx, y) {   // v231: the shot clock pill, hanging under the middle of the board
+  if (shotClock.flash > 0) {   // just expired: the pill widens into a red violation stamp
+    const w = 132, h = 22, x = cx - w / 2, a = clamp(shotClock.flash / 0.35, 0, 1) * (0.72 + 0.28 * Math.abs(Math.sin(time * 20)));
+    ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = '#ff5a4d'; rr(x, y, w, h, 11); ctx.fill();
+    ctx.strokeStyle = CREAM; ctx.lineWidth = 2; rr(x, y, w, h, 11); ctx.stroke();
+    ctx.font = `15px ${DISPLAY}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff6e6'; ctx.fillText('SHOT CLOCK!', cx, y + 12); ctx.restore();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; return;
+  }
+  const left = Math.max(0, shotClock.t), urgent = left <= 3.4, warn = left <= 5.5, col = urgent ? '#ff5a4d' : warn ? MUSTARD : '#5dff7a';
+  const w = 70, h = 22, x = cx - w / 2, pulse = urgent ? 1 + 0.07 * Math.sin(time * 20) : 1;
+  ctx.save(); ctx.translate(cx, y + h / 2); ctx.scale(pulse, pulse); ctx.translate(-cx, -(y + h / 2));
+  ctx.fillStyle = 'rgba(18,11,28,.9)'; rr(x, y, w, h, 11); ctx.fill();
+  ctx.strokeStyle = col; ctx.lineWidth = 2; rr(x, y, w, h, 11); ctx.stroke();
+  ctx.beginPath(); ctx.arc(x + 17, y + 11, 6, 0, 7); ctx.moveTo(x + 17, y + 7.5); ctx.lineTo(x + 17, y + 11); ctx.lineTo(x + 20.5, y + 11.8); ctx.stroke();
+  ctx.font = `${left <= 5 ? 17 : 16}px ${DISPLAY}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = col;
+  ctx.fillText(left > 5 ? String(Math.ceil(left)) : left.toFixed(1), x + 45, y + 12);
+  ctx.restore(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+}
 function drawHUD() {
   // a '70s scoreboard: team tabs in the team colors, jersey-number scores, a possession arrow in the middle
   const cx = W / 2, by = 12, bh = 48, tabW = 122, numW = 62, midW = 70, bw = 2 * (tabW + numW) + midW, x0 = cx - bw / 2;
@@ -8159,11 +8235,13 @@ function drawHUD() {
     ctx.fillStyle = hold === i ? MUSTARD : 'rgba(255,240,207,.15)';
     ctx.beginPath(); ctx.moveTo(ax + d * 10, ay); ctx.lineTo(ax - d * 3, ay - 7.5); ctx.lineTo(ax - d * 3, ay + 7.5); ctx.closePath(); ctx.fill();
   }
+  const scHud = clockOn() && state !== 'replay';
+  if (scHud) drawShotClock(cx, by + bh + 6);
   // what's special about this game / this point, right under the scoreboard
-  { const tags = []; if (!practice()) { if (rules().by2) tags.push(['Win by 2', MUSTARD]); if (goldenRound) tags.push(['Golden ball: +2 a basket', '#ffd34d', 1, 'Golden ball: ']); if (chaos && HAVOC[chaos]) tags.push(['Havoc: ' + HAVOC[chaos].name + (chaos2 && HAVOC[chaos2] ? ' + ' + HAVOC[chaos2].name : ''), HAVOC[chaos].c, 1, 'Havoc: ']); }
+  { const tags = []; if (!practice()) { if (rules().by2) tags.push(['Win by 2', MUSTARD]); if (rules().noshot) tags.push(['No shot clock', '#9aa0b8']); if (goldenRound) tags.push(['Golden ball: +2 a basket', '#ffd34d', 1, 'Golden ball: ']); if (chaos && HAVOC[chaos]) tags.push(['Havoc: ' + HAVOC[chaos].name + (chaos2 && HAVOC[chaos2] ? ' + ' + HAVOC[chaos2].name : ''), HAVOC[chaos].c, 1, 'Havoc: ']); }
     const sAge = time - roundStart, sA = attract || tutorial() || practice() || state === 'intro' ? 0 : clamp((10 - sAge) / 0.8, 0, 1) * clamp((sAge - INTRO) / 0.3, 0, 1);
     if (sA > 0) for (const [lab, nm] of stipList(false)) tags.push([lab + ': ' + nm, lab === 'Ball' ? '#ff9a4d' : lab === 'Players' ? '#5fe07a' : '#6fc4ff', sA, lab + ': ']);
-    const stipT = tags.filter(t => /^(Ball|Players|Hoop): /.test(t[3] || '')), mainT = tags.filter(t => !stipT.includes(t)); let rowY = by + bh + 14;
+    const stipT = tags.filter(t => /^(Ball|Players|Hoop): /.test(t[3] || '')), mainT = tags.filter(t => !stipT.includes(t)); let rowY = by + bh + (scHud ? 42 : 14);
     ctx.font = `700 12px ${TEXT}`; const oneRow = ctx.measureText(tags.map(t => t[0]).join('   ')).width + tags.length * 12 + 22 < 600;
     for (const row of (oneRow ? [tags] : [mainT, stipT])) { if (!row.length) continue; const tags = row;
      { ctx.font = `700 12px ${TEXT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const txt = tags.map(t => t[0]).join('   '), tw = ctx.measureText(txt).width + 22 + tags.length * 12, yy = rowY; rowY += 24;
@@ -10082,7 +10160,7 @@ function draw() {
     else { ctx.beginPath(); ctx.arc(p.x, p.y, p.s * (1.15 - l * 0.45), 0, 7); ctx.fill(); }
   }
   ctx.globalAlpha = 1;
-  if (!restore) { drawMeter(); drawOopCues(); drawNameTag(); }
+  if (!restore) { drawMeter(); drawOopCues(); drawNameTag(); drawPassCue(); }
   if (restore) restore();
   ctx.setTransform(scale, 0, 0, scale, OXP, 0);
   if (!vgCache || vgCache.ctx !== ctx) { const g = ctx.createRadialGradient(W / 2, H * 0.55, H * 0.35, W / 2, H * 0.55, W * 0.72); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.42)'); vgCache = { ctx, g }; }   // broadcast vignette, built once
@@ -12403,13 +12481,15 @@ function openCourts() {
   const next = () => { if (!document.contains(P) || $('panel').hidden) return; for (let n = 0; n < 3 && k < imgs.length; n++, k++) { const im = imgs[k], C = COURTS.find(c => c.deco === im.dataset.th); const url = C && courtThumb(C); if (url) { im.src = url; im.classList.add('on'); } } if (k < imgs.length) setTimeout(next, 16); };
   setTimeout(next, 60);
 }
-const RULE_GROUPS = [['Scoring', ['by2', 'quick', 'mercy', 'golden']], ['Speed and gravity', ['turbo', 'slow', 'lowg', 'highg']], ['Players and court', ['big', 'plain', 'samecourt']], ['Power-ups', ['nopow', 'frenzy']], ['Havoc rounds', ['allhavoc', 'nohavoc']]];
+const RULE_GROUPS = [['Scoring', ['by2', 'quick', 'mercy', 'golden', 'noshot']], ['Speed and gravity', ['turbo', 'slow', 'lowg', 'highg']], ['Players and court', ['big', 'plain', 'samecourt']], ['Power-ups', ['nopow', 'frenzy']], ['Havoc rounds', ['allhavoc', 'nohavoc']]];
 const RULES = [['big', 'Big Heads', 'Everyone plays as a bobblehead.'], ['lowg', 'Low Gravity', 'Floaty jumps on every court.'], ['turbo', 'Turbo', 'The old full speed: 25% faster than normal.'],
   ['by2', 'Win By 2', 'You must lead by two to win. Shown on the scoreboard all game.'], ['nopow', 'No Power-Ups', 'Just basketball.'], ['frenzy', 'Power-Up Frenzy', 'Power-ups show up about three times as often.'],
   ['slow', 'Slow Motion', 'Even slower than normal: the whole game runs at 65%.'], ['highg', 'Heavy Gravity', 'Short, snappy jumps.'], ['allhavoc', 'Havoc Every Point', 'A Havoc round on every point.'], ['nohavoc', 'No Havoc Rounds', 'Never get a Havoc round.'],
   ['quick', 'Quick Game', 'First to 11 instead of 21. Perfect for a short break.'], ['mercy', 'Mercy Rule', 'Go up by 14 and the game is yours.'], ['samecourt', 'One Court', 'The whole game stays on the first court.'],
-  ['plain', 'Plain Points', 'Normal ball, normal players, normal hoops every point.'], ['golden', 'Golden Every Point', 'Every point uses the golden ball, so every basket gets +2.']];
+  ['plain', 'Plain Points', 'Normal ball, normal players, normal hoops every point.'], ['golden', 'Golden Every Point', 'Every point uses the golden ball, so every basket gets +2.'],
+  ['noshot', 'No Shot Clock', 'No 10-second shot clock: hold the ball as long as you like.']];
 const RULE_ICON = {"big": "<circle cx=\"12\" cy=\"9\" r=\"7\"/><path d=\"M10 16h4v6h-4z\"/>", "lowg": "<path d=\"M12 2a6 6 0 0 1 6 6c0 5-6 9-6 9s-6-4-6-9a6 6 0 0 1 6-6z\" opacity=\".35\"/><circle cx=\"12\" cy=\"8\" r=\"3\"/><path d=\"M11 18h2v4h-2z\"/>", "turbo": "<path d=\"M13 2 4 14h7l-1 8 9-12h-7z\"/>", "by2": "<path d=\"M5 18V6h2v12zm4 0v-2c4-3 6-5 6-7a2 2 0 0 0-4 0H9a4 4 0 0 1 8 0c0 3-2 5-5 7h5v2z\"/>", "nopow": "<circle cx=\"12\" cy=\"12\" r=\"9\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\"/><path d=\"M5.6 4.2l14.2 14.2-1.4 1.4L4.2 5.6z\"/>", "frenzy": "<path d=\"M12 2l2.4 5.6 6 .6-4.5 4 1.3 6-5.2-3.1-5.2 3.1 1.3-6-4.5-4 6-.6z\"/>", "slow": "<circle cx=\"12\" cy=\"13\" r=\"8\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\"/><path d=\"M11 8h2v6h-2zM9 2h6v2H9z\"/>", "highg": "<path d=\"M11 3h2v12l4-4 1.4 1.4L12 18.8l-6.4-6.4L7 11l4 4z\"/><path d=\"M4 20h16v2H4z\"/>", "allhavoc": "<path d=\"M12 2 2 20h20zm-1 6h2v6h-2zm0 8h2v2h-2z\"/>", "nohavoc": "<path d=\"M12 2 2 20h20z\" opacity=\".35\"/><path d=\"M4.2 3.4l16.4 16.4-1.4 1.4L2.8 4.8z\"/>", "quick": "<circle cx=\"12\" cy=\"13\" r=\"8\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\"/><path d=\"M12 13V8h-2v7h5v-2z\"/><path d=\"M9 2h6v2H9z\"/>", "mercy": "<path d=\"M12 21s-8-5-8-11a5 5 0 0 1 8-4 5 5 0 0 1 8 4c0 6-8 11-8 11z\"/>", "samecourt": "<path d=\"M3 5h18v14H3zm2 2v10h6V7zm8 0v10h6V7z\"/>", "plain": "<circle cx=\"12\" cy=\"12\" r=\"9\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\"/><path d=\"M3 12h18\" stroke=\"currentColor\" stroke-width=\"2\"/>", "golden": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 6l1.5 3.6 3.9.3-3 2.5.9 3.8L12 14.2l-3.3 2 .9-3.8-3-2.5 3.9-.3z\" fill=\"rgba(0,0,0,.35)\"/>"};
+RULE_ICON.noshot = '<circle cx="12" cy="13" r="7.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M12 13V9h-2v6h4.5v-2z"/><path d="M4.2 3.4l16.4 16.4-1.4 1.4L2.8 4.8z"/>';
 const RULE_OFF = { golden: 'nopow', plain: 'big', big: 'plain', nopow: 'frenzy', frenzy: 'nopow', turbo: 'slow', slow: 'turbo', lowg: 'highg', highg: 'lowg', allhavoc: 'nohavoc', nohavoc: 'allhavoc' };
 function openRules() {
   const tg = r => `<button class="tog rtog" type="button" role="switch" data-r="${r[0]}" aria-checked="${String(!!SV.rules[r[0]])}"><em class="ric" data-keep aria-hidden="true"><svg viewBox="0 0 24 24">${RULE_ICON[r[0]] || ''}</svg></em><span>${r[1]}<small>${r[2]}</small></span><i></i></button>`;
@@ -13912,8 +13992,9 @@ html body .hx-lbc{flex:1 1 0;min-height:0;overflow:hidden}
 // ---- v203: the lobby chat sits at the bottom of Play Online and of the Online room, with a Share code button, so a host can post their room code and others tap Join
 { const _oo = openOnline; openOnline = function () { _oo.apply(this, arguments); try { lobbyChat && lobbyChat.mount($('panelBody')); } catch (e) {} }; }
 { const _rr = renderRoom; renderRoom = function () { _rr.apply(this, arguments); try { if ($('roomBody') && lobbyChat) lobbyChat.mount($('panelBody')); } catch (e) {} }; }
-const GAME_VERSION = 230;
+const GAME_VERSION = 231;
 const UPDATES = [
+  [231, 'Shot clock and smart passes', ['A 10-second shot clock now hangs under the scoreboard. It ticks whenever your team has the ball, resets when the ball hits the rim or changes hands, and a violation hands the ball straight to the other team.', 'A pass that leads to a bucket within a few seconds now earns an Assist bonus (+1).', 'A small tag over your teammate shows who a pass will go to, and dims when a defender is standing in the lane.', 'The CPU hurries a shot up when the shot clock is running down.', 'New rule: No Shot Clock, for games without the 10-second timer.', 'Smaller fixes: the pass tag now shows your own Pass key when you change it, and the name check lets innocent names like Sexton, Nigeria and Assess through.']],
   [230, 'A bold new look', ['A fresh home screen: bright colour tiles with sticker art, a black menu bar along the bottom, and graphite panels everywhere else.', 'The top buttons (chat, coins, sign in), the Level card and More modes are black now, to match Next match and the Leaderboard.', 'The XP bar has a darker track, so your progress is easy to see.']],
   [229, 'Cleaner and harder hitting', ['A calmer home screen: the side card shows the leaderboard, chat opens from the chat button at the top, and Settings fits in the top bar again.', 'Fewer buttons in a game: music, sound and effects live in the pause menu (or press N and M). The ball handler\'s name tag shows for a moment, then fades.', 'No more music reminder popping up on the home screen.', 'Your shooter no longer turns their back before the ball drops, so it can\'t happen on a miss. Walk Away is still a celebration after you score.', 'New back-to-the-rim dunks: Back to the Rim, Reverse Windmill and Backward Hammer, thrown down while facing away from the hoop.', 'Knockdowns and steals land with a short freeze-frame and a sharper shake, and a hop you press just before landing is caught a little earlier.']],
   [228, 'Cool and clean', ['When a walk-away shot drops, the crowd jumps and the stands light up with camera flashes.', 'Blockers sometimes just fold their arms after a stuff instead of wagging a finger.', 'Pass now throws a self-lob when your only teammate is out cold or down, instead of doing nothing.', 'The walk-away stroll never takes over your player: press and you are back in control.']],
@@ -14168,7 +14249,7 @@ const UPDATES = [
   [47, 'Polish Drop', ['Custom title cards for every court, better blocks, behind-the-back passes, real power-up icons and ice blocks.']],
   [46, 'New Look', ['A full UI revamp, court celebrations, and baskets that always count.']],
 ];
-const UPD_DATES = {230: '2026-12-23', 229: '2026-12-17', 228: '2026-12-16', 227: '2026-12-16', 226: '2026-12-16', 225: '2026-12-16', 224: '2026-12-15', 223: '2026-12-15', 222: '2026-12-15', 221: '2026-12-14', 220: '2026-12-14', 219: '2026-12-14', 218: '2026-12-14', 217: '2026-12-14', 216: '2026-12-14', 215: '2026-12-14', 214: '2026-12-14', 213: '2026-12-13', 212: '2026-12-13', 211: '2026-12-12', 210: '2026-12-12', 209: '2026-12-12', 208: '2026-12-12', 207: '2026-12-12', 206: '2026-12-12', 204: '2026-12-12', 203: '2026-12-07', 202: '2026-12-07', 201: '2026-12-07', 200: '2026-12-07', 199: '2026-12-07', 198: '2026-12-07', 197: '2026-12-07', 195: '2026-12-07', 194: '2026-12-07', 192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
+const UPD_DATES = {231: '2026-12-23', 230: '2026-12-23', 229: '2026-12-17', 228: '2026-12-16', 227: '2026-12-16', 226: '2026-12-16', 225: '2026-12-16', 224: '2026-12-15', 223: '2026-12-15', 222: '2026-12-15', 221: '2026-12-14', 220: '2026-12-14', 219: '2026-12-14', 218: '2026-12-14', 217: '2026-12-14', 216: '2026-12-14', 215: '2026-12-14', 214: '2026-12-14', 213: '2026-12-13', 212: '2026-12-13', 211: '2026-12-12', 210: '2026-12-12', 209: '2026-12-12', 208: '2026-12-12', 207: '2026-12-12', 206: '2026-12-12', 204: '2026-12-12', 203: '2026-12-07', 202: '2026-12-07', 201: '2026-12-07', 200: '2026-12-07', 199: '2026-12-07', 198: '2026-12-07', 197: '2026-12-07', 195: '2026-12-07', 194: '2026-12-07', 192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
 const updDate = v => { if (UPD_DATES[v]) return UPD_DATES[v]; if (v < 63) return ''; for (let x = v + 1; x <= GAME_VERSION; x++) if (UPD_DATES[x]) return UPD_DATES[x]; return ''; };
 const updFmt = iso => { if (!iso) return 'Before Nov 18, 2026'; const dt = new Date(iso + 'T12:00:00'), same = dt.toDateString() === new Date().toDateString(); return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + (same ? ' · Today' : ''); };
 function updCard([v, t, items], latest) {
