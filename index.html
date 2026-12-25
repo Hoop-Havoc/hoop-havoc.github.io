@@ -757,6 +757,37 @@ body.pnl #menu .hhtr{visibility:hidden}
 .glvl{display:flex;align-items:center;gap:10px;margin:0 0 10px}.glvl b{font:700 14px/1 var(--pixel,inherit);color:var(--mustard,#ffc83d)}.glvl .xpbar{flex:1}.glvl small{font-size:11px;opacity:.8}
 @media (max-height:430px){.gdesc{display:none}.gt b{font-size:10.5px}.gt small{font-size:9px}.gplate small{display:none}.glvl{margin-bottom:6px}}
 </style>
+<style id="hhAura">
+/* v235: premium overlay layer — luminous depth on panels, reactive buttons, richer overlays and crisp focus states */
+::selection{background:rgba(255,190,46,.35);color:var(--cream)}
+#wrap{box-shadow:0 0 0 calc(var(--u)*3) var(--ink),0 calc(var(--u)*9) 0 calc(var(--u)*3) #0a0b0d,0 calc(var(--u)*26) calc(var(--u)*60) rgba(0,0,0,.55)}
+.btn{box-shadow:0 calc(var(--k)*6) 0 var(--deep),inset 0 calc(var(--k)*1.5) 0 rgba(255,255,255,.16),inset 0 calc(var(--k)*-3) 0 rgba(0,0,0,.2);background-image:linear-gradient(115deg,rgba(255,255,255,.15),rgba(255,255,255,0) 42%)}
+.btn:hover{box-shadow:0 calc(var(--k)*8) 0 var(--deep),inset 0 calc(var(--k)*1.5) 0 rgba(255,255,255,.22),inset 0 calc(var(--k)*-3) 0 rgba(0,0,0,.2),0 0 calc(var(--k)*18) rgba(255,190,46,.26)}
+.btn.red{background-image:linear-gradient(115deg,rgba(255,255,255,.2),rgba(255,255,255,0) 44%)}
+.btn.red:hover{box-shadow:0 calc(var(--k)*8) 0 var(--deep),inset 0 calc(var(--k)*1.5) 0 rgba(255,255,255,.24),inset 0 calc(var(--k)*-3) 0 rgba(0,0,0,.2),0 0 calc(var(--k)*20) rgba(232,72,59,.42)}
+.btn.split:hover{box-shadow:0 calc(var(--k)*8) 0 var(--deep),inset 0 calc(var(--k)*1.5) 0 rgba(255,255,255,.24),inset 0 calc(var(--k)*-3) 0 rgba(0,0,0,.2),0 0 calc(var(--k)*20) rgba(47,125,225,.45)}
+.btn:active{box-shadow:0 calc(var(--k)*1) 0 var(--deep),inset 0 calc(var(--k)*2) 0 rgba(0,0,0,.28)}
+.btn:focus-visible,.pick:focus-visible,.ib:focus-visible{outline:calc(var(--k)*3) solid var(--mustard);outline-offset:calc(var(--k)*3);box-shadow:0 0 0 calc(var(--k)*4) rgba(255,190,46,.25),0 calc(var(--k)*6) 0 var(--deep)}
+.pick{box-shadow:inset 0 calc(var(--k)*1.5) 0 rgba(255,255,255,.14),0 calc(var(--k)*3) 0 rgba(0,0,0,.32)}
+.pick:hover:not([disabled]){box-shadow:inset 0 calc(var(--k)*1.5) 0 rgba(255,255,255,.2),0 calc(var(--k)*5) 0 rgba(0,0,0,.32),0 0 calc(var(--k)*16) rgba(255,190,46,.2)}
+.pick[aria-pressed="true"]{box-shadow:0 0 0 calc(var(--k)*2) var(--mustard),0 0 calc(var(--k)*18) rgba(255,190,46,.35),inset 0 calc(var(--k)*1.5) 0 rgba(255,255,255,.22)}
+.sheet{box-shadow:0 calc(var(--k)*9) 0 var(--deep),0 calc(var(--k)*22) calc(var(--k)*54) rgba(0,0,0,.55),inset 0 calc(var(--k)*1.5) 0 rgba(255,255,255,.1)}
+.sheet h2{filter:drop-shadow(0 calc(var(--k)*2) calc(var(--k)*12) rgba(255,190,46,.28))}
+.ov.center{background:radial-gradient(70% 60% at 50% 42%,rgba(255,190,46,.09),transparent 70%),rgba(18,19,21,.64)}
+.ov:not([hidden]):not(.hhin):not(.hhout)>.sheet{animation:auraIn .3s cubic-bezier(.2,1.35,.4,1) both}
+@keyframes auraIn{from{opacity:0;transform:translateY(16px) scale(.95)}to{opacity:1;transform:none}}
+#hudBtns .ib{transition:opacity .2s,background-color .2s,box-shadow .2s,transform .16s}
+#hudBtns .ib:hover{box-shadow:0 0 calc(var(--u)*14) rgba(255,190,46,.35)}
+#panelBody::-webkit-scrollbar{width:10px}
+#panelBody::-webkit-scrollbar-track{background:rgba(0,0,0,.2);border-radius:99px}
+#panelBody::-webkit-scrollbar-thumb{background:linear-gradient(180deg,#ffd66b,#c98d16);border-radius:99px;border:2px solid rgba(0,0,0,.35)}
+#panelBody{scrollbar-color:#d9a12c rgba(0,0,0,.2);scrollbar-width:thin}
+#menu .mark{filter:drop-shadow(0 calc(var(--k)*8) calc(var(--k)*18) rgba(0,0,0,.5))}
+#menu .modes .btn{background-image:linear-gradient(115deg,rgba(255,255,255,.16),rgba(255,255,255,0) 44%)}
+#boot .bt-bar i{box-shadow:0 0 18px rgba(255,190,46,.65)}
+@media (prefers-reduced-motion:reduce){.ov:not([hidden])>.sheet{animation:none!important}}
+@media (max-width:560px){.sheet{box-shadow:0 calc(var(--k)*7) 0 var(--deep),0 calc(var(--k)*14) calc(var(--k)*30) rgba(0,0,0,.5)}}
+</style>
 
 <div id="wrap">
   <canvas id="cv" aria-label="Hoop Havoc game court"></canvas>
@@ -10088,7 +10119,14 @@ function draw() {
     ctx.restore(); ctx.globalAlpha = 1;
   }
   hoops.forEach((h, i) => drawHoop(h, i));
-  for (const r of rings) { ctx.globalAlpha = clamp(1 - r.t * 2.2, 0, 1); ctx.strokeStyle = r.c; ctx.lineWidth = 5 * (1 - r.t * 1.6); ctx.beginPath(); ctx.ellipse(r.x, r.y, (14 + r.t * 420) * r.big, (6 + r.t * 140) * r.big, 0, 0, 7); ctx.stroke(); }
+  for (const r of rings) {
+    const a = clamp(1 - r.t * 2.2, 0, 1), rx = (14 + r.t * 420) * r.big, ry = (6 + r.t * 140) * r.big, go = ctx.globalCompositeOperation;
+    ctx.globalCompositeOperation = 'lighter';
+    if (!lite) _glow(r.x, r.y, rx * 1.15, ry * 1.5, r.c, 0.34 * a);
+    ctx.globalAlpha = a; ctx.strokeStyle = r.c; ctx.lineWidth = 5 * (1 - r.t * 1.6); ctx.beginPath(); ctx.ellipse(r.x, r.y, rx, ry, 0, 0, 7); ctx.stroke();
+    if (!lite) { ctx.globalAlpha = a * 0.85; ctx.strokeStyle = '#fff8e6'; ctx.lineWidth = Math.max(1, 2 * (1 - r.t * 1.6)); ctx.beginPath(); ctx.ellipse(r.x, r.y, rx * 0.98, ry * 0.98, 0, 0, 7); ctx.stroke(); }
+    ctx.globalCompositeOperation = go;
+  }
   ctx.globalAlpha = 1;
   if (state !== 'play') hitStars = [];
     for (const q of hitStars) {
@@ -10119,8 +10157,9 @@ function draw() {
     ctx.globalAlpha = l; ctx.fillStyle = p.c;
     if (glow) {
       ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = l * 0.35; ctx.beginPath(); ctx.arc(p.x, p.y, p.s * (0.6 + l) * 1.3, 0, 7); ctx.fill();
-      ctx.globalAlpha = l; ctx.beginPath(); ctx.arc(p.x, p.y, p.s * (0.25 + l * 0.35), 0, 7); ctx.fill();
+      if (!lite) _glow(p.x, p.y, p.s * (2.2 + l * 1.8), p.s * (2.2 + l * 1.8), p.c, 0.5 * l);
+      else { ctx.globalAlpha = l * 0.35; ctx.beginPath(); ctx.arc(p.x, p.y, p.s * (0.6 + l) * 1.3, 0, 7); ctx.fill(); }
+      ctx.globalAlpha = l; ctx.fillStyle = '#fff9e8'; ctx.beginPath(); ctx.arc(p.x, p.y, p.s * (0.25 + l * 0.35), 0, 7); ctx.fill();
       ctx.globalCompositeOperation = 'source-over';
     } else if (p.conf) {
       ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.x * 0.05 + (p.id || 0)); const fl = Math.abs(Math.sin(p.y * 0.04 + (p.id || 0))); ctx.globalAlpha = clamp(p.life, 0, 1); ctx.fillRect(-p.s, -p.s * 0.5 * fl - 0.5, p.s * 2, p.s * fl + 1); ctx.restore();
@@ -13977,8 +14016,207 @@ html body .hx-lbc{flex:1 1 0;min-height:0;overflow:hidden}
 // ---- v203: the lobby chat sits at the bottom of Play Online and of the Online room, with a Share code button, so a host can post their room code and others tap Join
 { const _oo = openOnline; openOnline = function () { _oo.apply(this, arguments); try { lobbyChat && lobbyChat.mount($('panelBody')); } catch (e) {} }; }
 { const _rr = renderRoom; renderRoom = function () { _rr.apply(this, arguments); try { if ($('roomBody') && lobbyChat) lobbyChat.mount($('panelBody')); } catch (e) {} }; }
-const GAME_VERSION = 234;
+// ---- v235: visual overhaul — cached glow sprites, layered lighting, richer atmosphere and HUD shine ----
+const _glowCvs = new Map();
+function _glowTex(col) {
+  let c = _glowCvs.get(col); if (c) return c;
+  if (_glowCvs.size > 48) _glowCvs.clear();
+  c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,.95)'); gr.addColorStop(0.25, 'rgba(255,255,255,.62)'); gr.addColorStop(0.55, 'rgba(255,255,255,.22)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  g.globalCompositeOperation = 'source-in'; g.fillStyle = col; g.fillRect(0, 0, 64, 64);
+  _glowCvs.set(col, c); return c;
+}
+function _glow(x, y, rx, ry, col, a) {
+  if (!(a > 0.003) || !(rx > 0) || !(ry > 0) || !isFinite(x) || !isFinite(y)) return;
+  const tex = _glowTex(col), ga = ctx.globalAlpha, go = ctx.globalCompositeOperation;
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = Math.max(0, Math.min(1, ga * a));
+  ctx.drawImage(tex, x - rx, y - ry, rx * 2, ry * 2);
+  ctx.globalAlpha = ga; ctx.globalCompositeOperation = go;
+}
+// atmosphere: volumetric wash and slow bokeh drifting behind the scene (static-safe under reduced motion)
+const _bgV235 = drawBackground;
+drawBackground = function () {
+  _bgV235();
+  try {
+    if (lite || RM || !court) return;
+    const wall = court.wall || ['#1a1c24', '#101117'], amb = AMB[court.deco], acc = amb ? amb[1] : '#ffd34d';
+    _glow(W * 0.5, 26, W * 0.58, 210, wall[0], 0.2);
+    const n = WEAK_PC ? 5 : 10, t = time;
+    for (let i = 0; i < n; i++) {
+      const r1 = hsh(i, 11), r2 = hsh(i, 12), r3 = hsh(i, 13);
+      const x = (((r1 * W + Math.sin(t * (0.10 + r3 * 0.08) + i * 1.7) * 55) % W) + W) % W;
+      const y = 46 + r2 * (GROUND - 120) + Math.cos(t * (0.11 + r3 * 0.07) + i) * 22;
+      const sz = 16 + r3 * 44, a = 0.055 + 0.045 * (0.5 + 0.5 * Math.sin(t * (0.45 + r3 * 0.5) + i * 2.1));
+      _glow(x, y, sz, sz, i % 3 === 0 ? '#ffd34d' : i % 3 === 1 ? acc : wall[1], a);
+    }
+  } catch (e) {}
+};
+// luminous seam where wall meets floor
+const _ambV235 = drawAmbient;
+drawAmbient = function () {
+  _ambV235();
+  try {
+    if (lite || RM || !court) return;
+    const amb = AMB[court.deco], acc = amb ? amb[1] : '#ffd9a0';
+    _glow(W * 0.5, GROUND + 2, W * 0.64, 52, acc, 0.13);
+    _glow(W * 0.2, GROUND + 4, W * 0.3, 28, '#ffffff', 0.05);
+  } catch (e) {}
+};
+// rafter lamps bloom and spill light down the arena
+const _lightsV235 = drawLights;
+drawLights = function () {
+  _lightsV235();
+  try {
+    if (lite || !court || !(court.deco === 'arena' || court.deco === 'ice')) return;
+    for (let i = 0; i < LIGHTS_X.length; i++) {
+      const lx = LIGHTS_X[i], fl = RM ? 1 : 0.84 + 0.16 * Math.sin(time * 1.6 + i * 2.1);
+      _glow(lx, 2, 118 * fl, 44 * fl, '#fff3d0', 0.46);
+      _glow(lx, 120, 96, 176, '#cfe4ff', 0.09);
+      if (!RM) _glow(lx, 3 + Math.sin(time * 19 + i * 1.3) * 1.2, 26, 11, '#ffffff', 0.55);
+    }
+  } catch (e) {}
+};
+// polished floor: baseline glint and a slow specular sweep across the gloss
+const _floorV235 = drawFloor;
+drawFloor = function () {
+  _floorV235();
+  try {
+    if (lite || RM || !court) return;
+    _glow(W * 0.5, GROUND + 2, W * 0.6, 18, '#fff4d6', 0.13);
+    if (!WEAK_PC && (court.gloss || court.deco === 'arena' || court.deco === 'ice')) {
+      const x = (((time * 0.17) % 1.6) - 0.3) * W;
+      ctx.save(); ctx.beginPath(); ctx.rect(0, GROUND + 3, W, H - GROUND - 3); ctx.clip(); ctx.globalCompositeOperation = 'lighter';
+      const g = ctx.createLinearGradient(x - 130, 0, x + 130, 0);
+      g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,248,230,.085)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g; ctx.fillRect(x - 130, GROUND, 260, H - GROUND); ctx.restore();
+    }
+  } catch (e) {}
+};
+// hoops get a team-coloured halo, a warm rim hotspot, and a green flare when a green is in the air
+const _hoopV235 = drawHoop;
+drawHoop = function (h, ti) {
+  try {
+    if (h && !lite) {
+      const T = teams[1 - ti] || teams[0] || { color: '#ffbe2e' }, tc = (T && T.color) || '#ffbe2e';
+      const gg = Math.max(hoopGreen(h) || 0, h.greenGlow || 0), hit = clamp(h.rimHit || 0, 0, 1), fl = RM ? 1 : 0.72 + 0.28 * Math.sin(time * 2.2 + ti * 1.9);
+      _glow(h.cx, h.rimY, 92, 80, gg > 0.06 ? '#5dff7a' : tc, (0.15 + hit * 0.18 + gg * 0.26) * fl);
+      _glow(h.cx, h.rimY + 2, 48, 24, hit > 0.05 ? '#ffe2b0' : '#ff7a3d', 0.22 + hit * 0.4 + gg * 0.2);
+    }
+  } catch (e) {}
+  return _hoopV235(h, ti);
+};
+const _hoopFV235 = drawHoopFront;
+drawHoopFront = function (h) {
+  const r = _hoopFV235(h);
+  try {
+    if (h && !lite && !RM) {
+      const gg = Math.max(hoopGreen(h) || 0, h.greenGlow || 0), hit = clamp(h.rimHit || 0, 0, 1);
+      _glow(h.cx, h.rimY, 38, 13, gg > 0.06 ? '#baffc8' : '#ffd2a0', 0.16 + hit * 0.3 + gg * 0.3);
+    }
+  } catch (e) {}
+  return r;
+};
+// players: team-coloured floor pool and a soft backlight, brighter for greens, fire, hype and power-ups
+const _playerV235 = drawPlayer;
+drawPlayer = function (p) {
+  try {
+    if (p && p.F && p.Hd && !p.iceShatter && !ctx.__mirror && !lite) {
+      const T = teams && teams[p.team], tc = (T && T.color) || '#ffbe2e', sc = p.scale || 1, L = p.L || 70;
+      let boost = 0;
+      if (p.greenAura > 0) boost = Math.max(boost, 0.7);
+      if (T && T.onFire) boost = Math.max(boost, 0.55);
+      if (T && time < (T.hypeUntil || 0)) boost = Math.max(boost, 0.45);
+      if (p.power) boost = Math.max(boost, 0.4);
+      const mx = (p.F.x + p.Hd.x) / 2, my = (p.F.y + p.Hd.y) / 2;
+      _glow(p.F.x, GROUND + 3, 46 * sc * (1 + boost * 0.3), 12 * sc * (1 + boost * 0.3), tc, 0.2 + boost * 0.22);
+      _glow(mx, my, L * 0.72, L * 0.82, tc, 0.11 + boost * 0.2);
+      if (boost > 0.3 && !RM) _glow(p.Hd.x, p.Hd.y, (p.headR || 12) * 3.4, (p.headR || 12) * 3.4, tc, 0.3 * boost);
+    }
+  } catch (e) {}
+  return _playerV235(p);
+};
+// ball: aura and ribbon bloom along the flight trail, plus crisp speed streaks on hot shots
+const _ballV235 = drawBall;
+drawBall = function () {
+  const ok = ball && isFinite(ball.x) && isFinite(ball.y) && isFinite(ball.r);
+  if (!ok) return _ballV235();
+  const r = ball.r, hd = ball.holder, sp = Math.hypot(ball.vx || 0, ball.vy || 0);
+  try {
+    if (!lite) {
+      const grn = ball.green && !ball.dunk, gold = (ball.lob || ball.oop || goldenRound) && !ball.dunk, tc = hd && teams[hd.team] ? teams[hd.team].color : '#ff9a4d';
+      const col = grn ? '#5dff7a' : gold ? '#ffd34d' : hd ? tc : '#ff9a4d';
+      const fl = RM ? 1 : 1 + 0.06 * Math.sin(time * 6);
+      const a = grn ? 0.5 : gold ? 0.44 : hd ? 0.18 : 0.24 + Math.min(0.16, sp / 5200);
+      const tr = ball.trail;
+      if (!hd && tr && tr.length > 2) for (let i = 2; i < tr.length; i += 3) _glow(tr[i].x, tr[i].y, r * 1.9, r * 1.9, col, 0.1 * (i / tr.length) + 0.03);
+      _glow(ball.x, ball.y, r * 3.9 * fl, r * 3.9 * fl, col, a);
+      _glow(ball.x, ball.y, r * 1.7, r * 1.7, col, 0.2);
+      if (!hd && !RM) _glow(ball.x, GROUND + 4, r * 2.2, r * 0.9, col, 0.14);
+    }
+  } catch (e) {}
+  const ret = _ballV235();
+  try {
+    if (!lite && !RM && !ball.holder && !ball.dunk && sp > 520) {
+      const va = Math.atan2(ball.vy || 0, ball.vx || 0), ga = ctx.globalAlpha, go = ctx.globalCompositeOperation, L = clamp(sp / 32, 14, 42);
+      ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+      for (let i = -1; i <= 1; i++) {
+        const ox = -Math.sin(va) * i * r * 0.55, oy = Math.cos(va) * i * r * 0.55;
+        ctx.strokeStyle = (ball.green && !ball.dunk) ? 'rgba(190,255,205,.5)' : ((ball.lob || ball.oop) && !ball.dunk) ? 'rgba(255,228,150,.45)' : 'rgba(255,240,214,.28)';
+        ctx.lineWidth = 2 - Math.abs(i) * 0.5;
+        ctx.beginPath(); ctx.moveTo(ball.x - Math.cos(va) * (r + 2) + ox, ball.y - Math.sin(va) * (r + 2) + oy); ctx.lineTo(ball.x - Math.cos(va) * (r + L) + ox, ball.y - Math.sin(va) * (r + L) + oy); ctx.stroke();
+      }
+      ctx.globalAlpha = ga; ctx.globalCompositeOperation = go;
+    }
+  } catch (e) {}
+  return ret;
+};
+// scoreboard: team glow washes behind the card, a glass highlight, and a flare when a team scores
+const _hudV235 = drawHUD;
+drawHUD = function () {
+  try {
+    if (!lite && teams && teams.length === 2) {
+      const cx = W / 2, by = 12, bh = 48, tabW = 122, numW = 62, midW = 70, bw = 2 * (tabW + numW) + midW, x0 = cx - bw / 2;
+      const fl = RM ? 1 : 0.82 + 0.18 * Math.sin(time * 1.8);
+      _glow(x0 + 132, by + bh / 2, 200, 66, teams[0].color, 0.15 * fl);
+      _glow(x0 + bw - 132, by + bh / 2, 200, 66, teams[1].color, 0.15 * fl);
+      _hudV235();
+      ctx.save(); ctx.translate(cx, 0); ctx.scale(uiS, uiS); ctx.translate(-cx, 0);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = 'rgba(255,255,255,.15)'; rr(x0 + 5, by + 2, bw - 10, 3, 2); ctx.fill();
+      for (let i = 0; i < 2; i++) {
+        const T = teams[i], pp = T.pop || 0; if (pp <= 0.02) continue;
+        const nx = i === 0 ? x0 + tabW + numW / 2 : x0 + bw - tabW - numW / 2;
+        _glow(nx, by + bh / 2, 44 + pp * 30, 40 + pp * 24, T.color, 0.45 * Math.min(1, pp));
+      }
+      ctx.restore();
+    } else _hudV235();
+  } catch (e) { try { _hudV235(); } catch (e2) {} }
+};
+// post FX: warm/cool bloom washes, zoom-in halo and cinematic 12fps film grain (desktop, non-lite)
+const _gradeV235 = drawGrade;
+drawGrade = function (ccx, ccy, z) {
+  _gradeV235(ccx, ccy, z);
+  try {
+    if (lite) return;
+    const k = RM ? 1 : 0.85 + 0.15 * Math.sin(time * 0.9);
+    _glow(W * 0.5, 0, W * 0.66, H * 0.46, '#ffb066', 0.11 * k);
+    _glow(W * 0.5, H, W * 0.74, H * 0.4, '#2b6f9a', 0.1);
+    const zk = clamp((cam.z - 1.1) / 0.35, 0, 1);
+    if (zk > 0.02) _glow(W * 0.5, H * 0.5, W * 0.62, H * 0.66, '#ffe0a8', 0.07 * zk);
+    if (!RM && !WEAK_PC && grainPat) {
+      const fr = Math.floor(time * 12), ox = (fr * 37) % 128, oy = (fr * 53) % 128;
+      ctx.save(); ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = 0.06;
+      ctx.translate(-ox, -oy); ctx.fillStyle = grainPat; ctx.fillRect(ox, oy, W, H); ctx.restore();
+    }
+  } catch (e) {}
+};
+
+const GAME_VERSION = 235;
 const UPDATES = [
+  [235, 'Visual overhaul', ['Every court now has layered atmosphere: soft drifting bokeh in the background, a light glow along the baseline and a brighter buzz around the hoops.', 'Players stand in a team-coloured pool of light with a soft backlight, and the glow flares up during greens, fire streaks, Hype and power-ups.', 'The ball glows in its own colours: a warm aura while held, a bloom on the trail in flight, speed streaks on hard shots and green or gold flames on special releases.', 'The scoreboard card sits in team-coloured light with a glass highlight, and it flares when a team scores.', 'Arena and Ice courts get blooming rafter lamps with light spill, polished floors shimmer, and the post-FX pass adds warm-to-cool bloom washes plus subtle film grain on desktop.', 'Menus and panels got a polish pass too: glowing hover states and focus rings on buttons and cards, deeper sheet shadows, a clearer dimmed backdrop, crisp custom scrollbars and a springy sheet open animation (respects reduced motion).']],
   [234, 'Stability and polish pass', ['Paused games no longer pop open when you switch tabs on menus or non-game screens, and pause controls now handle missing UI elements safely.', 'Game-over score cards now animate the final score properly instead of jumping to the final number instantly.', 'Shop and locker actions no longer repeat meter-preview work twice, and panel/shop actions are safer when items or elements are missing.', 'Online relay fetches are stricter: the TURN worker now allows POST only, checks secrets, and rejects bad responses instead of failing silently.', 'A broad cleanup pass tightened null guards, stale-state handling, and small UI edge cases across menus, panels, and gameplay overlays.']], 
   [233, 'Punchier impacts', ['Rim clangs, blocks, steals, slams and power-up grabs now pop with a bright star flash and extra sparks.', 'Players kick up court dust when they jump and land softly, and fast breaks, jets and dunks leave short speed trails.', 'Big moments keep a little extra flash and shake so hits feel heavier.']],
   [232, 'No shot clock, smoother flow', ['Removed the shot clock so games play at your pace again.', 'Kept the smart-pass helpers: assists still give +1, and the pass target tag still shows who you will pass to.', 'Polished the point-to-point flow with a cleaner jump-ball reset and a snappier tip-off after the intro.']],
@@ -14237,7 +14475,7 @@ const UPDATES = [
   [47, 'Polish Drop', ['Custom title cards for every court, better blocks, behind-the-back passes, real power-up icons and ice blocks.']],
   [46, 'New Look', ['A full UI revamp, court celebrations, and baskets that always count.']],
 ];
-const UPD_DATES = {234: '2026-12-24', 233: '2026-12-24', 232: '2026-12-24', 231: '2026-12-23', 230: '2026-12-23', 229: '2026-12-17', 228: '2026-12-16', 227: '2026-12-16', 226: '2026-12-16', 225: '2026-12-16', 224: '2026-12-15', 223: '2026-12-15', 222: '2026-12-15', 221: '2026-12-14', 220: '2026-12-14', 219: '2026-12-14', 218: '2026-12-14', 217: '2026-12-14', 216: '2026-12-14', 215: '2026-12-14', 214: '2026-12-14', 213: '2026-12-13', 212: '2026-12-13', 211: '2026-12-12', 210: '2026-12-12', 209: '2026-12-12', 208: '2026-12-12', 207: '2026-12-12', 206: '2026-12-12', 204: '2026-12-12', 203: '2026-12-07', 202: '2026-12-07', 201: '2026-12-07', 200: '2026-12-07', 199: '2026-12-07', 198: '2026-12-07', 197: '2026-12-07', 195: '2026-12-07', 194: '2026-12-07', 192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
+const UPD_DATES = {235: '2026-12-24', 234: '2026-12-24', 233: '2026-12-24', 232: '2026-12-24', 231: '2026-12-23', 230: '2026-12-23', 229: '2026-12-17', 228: '2026-12-16', 227: '2026-12-16', 226: '2026-12-16', 225: '2026-12-16', 224: '2026-12-15', 223: '2026-12-15', 222: '2026-12-15', 221: '2026-12-14', 220: '2026-12-14', 219: '2026-12-14', 218: '2026-12-14', 217: '2026-12-14', 216: '2026-12-14', 215: '2026-12-14', 214: '2026-12-14', 213: '2026-12-13', 212: '2026-12-13', 211: '2026-12-12', 210: '2026-12-12', 209: '2026-12-12', 208: '2026-12-12', 207: '2026-12-12', 206: '2026-12-12', 204: '2026-12-12', 203: '2026-12-07', 202: '2026-12-07', 201: '2026-12-07', 200: '2026-12-07', 199: '2026-12-07', 198: '2026-12-07', 197: '2026-12-07', 195: '2026-12-07', 194: '2026-12-07', 192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
 const updDate = v => { if (UPD_DATES[v]) return UPD_DATES[v]; if (v < 63) return ''; for (let x = v + 1; x <= GAME_VERSION; x++) if (UPD_DATES[x]) return UPD_DATES[x]; return ''; };
 const updFmt = iso => { if (!iso) return 'Before Nov 18, 2026'; const dt = new Date(iso + 'T12:00:00'), same = dt.toDateString() === new Date().toDateString(); return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + (same ? ' · Today' : ''); };
 function updCard([v, t, items], latest) {
