@@ -8035,7 +8035,7 @@ document.addEventListener('click', e => {   // buy or equip a shot meter
     if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.querySelector('small').innerHTML = `Tap again to buy for ${M[2].toLocaleString()}`; setTimeout(() => { if (b.isConnected && b.dataset.armed === '1') { b.dataset.armed = ''; b.querySelector('small').innerHTML = `${COIN_SVG}${M[2].toLocaleString()}`; } }, 3000); return; }
     SV.coins = coinsOf() - M[2]; SV.meters = { ...(SV.meters || {}), [id]: 1 }; toast('Bought!', `${M[1]} is yours and equipped.`); tone(988, 0.12, 'triangle', 0.05); setTimeout(() => tone(1319, 0.16, 'triangle', 0.05), 90);
   }
-  SV.meter = id; persist(); syncCoins(); const L = $('panel').querySelector('.gpane') ? 'locker' : 'shop'; if (L === 'shop') openShop(); else { const pane = $('panel').querySelector('.gpane'); if (pane) { pane.innerHTML = garPane(); pane.querySelectorAll('canvas[data-pv]').forEach(c2 => meterPreview(c2.dataset.pv, c2)); pane.querySelectorAll('canvas[data-pv]').forEach(c2 => meterPreview(c2.dataset.pv, c2)); } }
+  SV.meter = id; persist(); syncCoins(); const panel = $('panel'); const L = panel && panel.querySelector('.gpane') ? 'locker' : 'shop'; if (L === 'shop') openShop(); else { const pane = panel && panel.querySelector('.gpane'); if (pane) { pane.innerHTML = garPane(); pane.querySelectorAll('canvas[data-pv]').forEach(c2 => meterPreview(c2.dataset.pv, c2)); } }
 });
 $('coinPill') && $('coinPill').addEventListener('click', () => openShop());
 $('bSetup') && $('bSetup').addEventListener('click', () => openSetup());
@@ -10406,22 +10406,24 @@ function toMenu() {
   teams.forEach(t => { t.cpu = true; }); setGameUI(false); newMatch(true);
 }
 function togglePause() {
-  if (netGuest() && paused) { paused = false; $('pause').hidden = true; return; }
-  if (attract || state === 'over' || htOpen) return;
-  paused = !paused; $('pause').hidden = !paused; setTimeout(() => { try { syncPrac(true); } catch (e) {} }, 0);
+  if (netGuest() && paused) { paused = false; const pe = $('pause'); if (pe) pe.hidden = true; return; }
+  if (attract || state === 'over' || htOpen || !document.body.classList.contains('ingame')) return;
+  paused = !paused; const pauseEl = $('pause'); if (pauseEl) pauseEl.hidden = !paused; setTimeout(() => { try { syncPrac(true); } catch (e) {} }, 0);
   if (paused) {
+    const pauseInfo = $('pauseInfo'), pauseKeys = $('pauseKeys'), pauseScore = $('pauseScore'), bRestart = $('bRestart'), bResume = $('bResume');
     const inf = []; if (!practice()) { inf.push(inTour() ? 'Tournament ' + BRK_RND[brk.round].toLowerCase() : daily ? 'Daily challenge' : net && net.ready ? 'Online' : autoPlay ? 'CPU vs CPU' : mode === 2 ? 'Multiplayer' : contest ? 'Contest' : 'Vs the CPU'); inf.push('first to ' + WIN); if (rules().by2) inf.push('win by 2'); if (chaos && HAVOC[chaos]) inf.push('Havoc round: ' + HAVOC[chaos].name + (chaos2 && HAVOC[chaos2] ? ' + ' + HAVOC[chaos2].name : '') + ', +1 a basket'); if (goldenRound) inf.push('golden ball: +2 a basket'); }
-    $('pauseInfo').innerHTML = inf.filter(x => !/^first to/i.test(x)).map(x => `<span class="pchip">${x.replace(/^./, m => m.toUpperCase())}</span>`).join('') + `<span class="pchip" data-keep>v${GAME_VERSION}</span>`;
-    $('bRestart').hidden = inTour();   // no restarting a tournament game: win it or lose it
+    if (pauseInfo) pauseInfo.innerHTML = inf.filter(x => !/^first to/i.test(x)).map(x => `<span class="pchip">${x.replace(/^./, m => m.toUpperCase())}</span>`).join('') + `<span class="pchip" data-keep>v${GAME_VERSION}</span>`;
+    if (bRestart) bRestart.hidden = inTour();   // no restarting a tournament game: win it or lose it
     const key = (k, t) => `<span><kbd>${k}</kbd> ${t}</span>`;
     const goal = tutorial() ? 'Finish this lesson. Back and Next move between lessons.' : contest ? (contest.kind === 'dunk' ? `Dunk ${Math.min(contest.n + 1, contest.max)} of ${contest.max}. Score so far: ${contest.total}. Bronze 90, silver 110, gold 130.` : `Makes ${contest.makes} of ${contest.shots}. ${Math.max(0, Math.ceil(contest.t))} seconds left.`)
       : daily ? `Daily challenge: ${daily.goal[1]}.` : inTour() ? `Tournament ${BRK_RND[brk.round].toLowerCase()}: win to move on, lose and you're out.` : practice() ? 'Free shooting. Turn on Big green to learn the timing.' : autoPlay ? 'Sit back: CPU vs CPU plays on its own.'
       : `First to ${WIN}${rules().by2 ? ', win by 2' : ''}.`;
     const goal2 = typeof modeX !== 'undefined' && modeX ? ({ party: `Power Party: grab the power-ups. First to ${WIN}.`, chaos: `Havoc Mode: every point is a Havoc round. First to ${WIN}.`, gauntlet: `Gauntlet, win ${(gaunt.n || 0) + 1}: first to ${WIN}. One loss ends the run.` })[modeX] : null;
-    $('pauseInfo').insertAdjacentHTML('afterbegin', `<div class="pgoal"><b>Goal</b><span>${goal2 || goal}</span></div>`);
-    $('pauseKeys').innerHTML = isTouch ? '' : mode !== 2 || (net && net.ready) ? `<div><b style="color:${teams[0].color}">You</b>${key('W, I or ↑', 'hop, hold to shoot')}${key('A D, J L or ← →', 'steer')}${key('E or O', 'lob')}${key('Q or U', 'pass')}</div>` : `<div><b style="color:${teams[0].color}">Left</b>${key('W', 'hop, hold to shoot')}${key('E', 'lob')}${key('Q', 'pass')}</div>` + (mode === 2 && !(net && net.ready) ? `<div><b style="color:${teams[1].color}">Right</b>${key('I or ↑', 'hop, hold to shoot')}${key('J L or ← →', 'steer')}${key('O', 'lob')}${key('U', 'pass')}</div>` : '');
+    if (pauseInfo) pauseInfo.insertAdjacentHTML('afterbegin', `<div class="pgoal"><b>Goal</b><span>${goal2 || goal}</span></div>`);
+    if (pauseKeys) pauseKeys.innerHTML = isTouch ? '' : mode !== 2 || (net && net.ready) ? `<div><b style="color:${teams[0].color}">You</b>${key('W, I or ↑', 'hop, hold to shoot')}${key('A D, J L or ← →', 'steer')}${key('E or O', 'lob')}${key('Q or U', 'pass')}</div>` : `<div><b style="color:${teams[0].color}">Left</b>${key('W', 'hop, hold to shoot')}${key('E', 'lob')}${key('Q', 'pass')}</div>` + (mode === 2 && !(net && net.ready) ? `<div><b style="color:${teams[1].color}">Right</b>${key('I or ↑', 'hop, hold to shoot')}${key('J L or ← →', 'steer')}${key('O', 'lob')}${key('U', 'pass')}</div>` : '');
     const tb = i => `<div class="pteam" style="--tc:${escH(teams[i].color)}"><span>${escH(niceName(teams[i].name))}</span><b>${escH(teams[i].score)}</b></div>`;
-    $('pauseScore').innerHTML = practice() ? `<div class="pcourt">${niceName(court.name)}</div>` : `${tb(0)}<div class="pmid"><small>${niceName(court.name)}</small><small>First to ${escH(WIN)}</small></div>${tb(1)}`; $('bResume').focus(); }
+    if (pauseScore) pauseScore.innerHTML = practice() ? `<div class="pcourt">${niceName(court.name)}</div>` : `${tb(0)}<div class="pmid"><small>${niceName(court.name)}</small><small>First to ${escH(WIN)}</small></div>${tb(1)}`; 
+    if (bResume) bResume.focus(); }
 }
 function pauseTitleCard() {
   // the court's own intro lettering, drawn small for the pause screen
@@ -10482,7 +10484,7 @@ let lite = false;
 function toggleFx() { lite = !lite; syncSettingsUI(); saveSettings(); resize(); }
 function saveSettings() { try { localStorage.setItem('hh-settings', JSON.stringify({ diff, muted, lite, music: music.on, size: teamSize })); } catch (e) {} }
 function buzz(ms) { if (SV.noVib) return; try { if (!attract && isTouch && navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate(ms); } catch (e) {} /* browsers block (and log) vibration before the first tap */ try { if (!attract) for (const g of navigator.getGamepads ? navigator.getGamepads() : []) if (g && g.vibrationActuator) g.vibrationActuator.playEffect('dual-rumble', { duration: ms, strongMagnitude: 0.7, weakMagnitude: 0.5 }); } catch (e) {} }
-document.addEventListener('visibilitychange', () => { if (document.hidden && !attract && state !== 'over' && !paused) togglePause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && !attract && !paused && document.body.classList.contains('ingame') && state !== 'over' && state !== 'menu') togglePause(); });
 const PGUIDE = { ROCKET: ['Rocket', 'Your team jumps way higher.', 1], GLUE: ['Glue Hands', 'Catches, rebounds and loose balls stick to your hands.', 1], FREEZE: ['Freeze', 'The other team freezes solid for a few seconds and drops the ball.', 0],
   GIANT: ['Giant', 'Your team grows huge: longer reach, bigger dunks.', 1], FIRE: ['On Fire', 'Every basket gets +1.', 1], MAGNET: ['Magnet', 'Loose balls fly to your team.', 1], SHRINK: ['Shrink Ray', 'The other team shrinks.', 0],
   DOUBLE: ['Double', 'Your next basket gets +2.', 1], SNIPER: ['Sniper', 'A bigger green window on your shots.', 1], HEAVY: ['Heavy', 'The other team can barely get off the ground.', 0], SPEED: ['Speed', 'Your hops go way farther.', 1],
@@ -10511,17 +10513,16 @@ function showOver(w) {
   state = 'over';
   const t = teams[w];
   const nice = n => n.split(' ').map(x => x.charAt(0) + x.slice(1).toLowerCase()).join(' ');
-  $('overTitle').textContent = `${nice(t.name)} Win!`;
-  $('overTitle').style.color = t.color;
+  const overTitle = $('overTitle'), overSub = $('overSub'), fsL = $('fsL'), fsR = $('fsR'), O = $('over');
+  if (overTitle) { overTitle.textContent = `${nice(t.name)} Win!`; overTitle.style.color = t.color; }
   const mySide = net && net.ready ? netMyTeam() : mode === 1 ? 0 : -1, myWin = mySide < 0 ? null : w === mySide;
-  $('overTitle').textContent = myWin === true ? 'Victory!' : myWin === false ? 'Defeat' : `${nice(t.name)} Win!`;
-  $('overSub').textContent = myWin === null ? `${nice(t.name)} take it, ${teams[w].score} to ${teams[1 - w].score}.` : `${nice(t.name)} win, ${teams[w].score} to ${teams[1 - w].score}.`;
-  { const O = $('over'); O.classList.remove('vwin', 'vlose', 'vtwo'); void O.offsetWidth; O.classList.add(myWin === false ? 'vlose' : myWin === true ? 'vwin' : 'vtwo'); O.style.setProperty('--wc', t.color);
+  if (overTitle) overTitle.textContent = myWin === true ? 'Victory!' : myWin === false ? 'Defeat' : `${nice(t.name)} Win!`;
+  if (overSub) overSub.textContent = myWin === null ? `${nice(t.name)} take it, ${teams[w].score} to ${teams[1 - w].score}.` : `${nice(t.name)} win, ${teams[w].score} to ${teams[1 - w].score}.`;
+  if (O) { O.classList.remove('vwin', 'vlose', 'vtwo'); void O.offsetWidth; O.classList.add(myWin === false ? 'vlose' : myWin === true ? 'vwin' : 'vtwo'); O.style.setProperty('--wc', t.color);
     let fx = O.querySelector('.ofx'); if (!fx) { fx = document.createElement('div'); fx.className = 'ofx'; fx.setAttribute('aria-hidden', 'true'); O.prepend(fx); }
     fx.innerHTML = Array.from({ length: 36 }, (_, i) => `<i style="left:${Math.random() * 100}%;animation-delay:${(Math.random() * 1.2).toFixed(2)}s;animation-duration:${(1.8 + Math.random() * 1.6).toFixed(2)}s;background:${myWin === false ? 'rgba(170,190,230,.55)' : pick([t.color, '#ffd34d', '#ffffff', teams[1 - w].color])};--r:${Math.round(Math.random() * 360)}deg"></i>`).join('');
-    const cnt = (el, to) => { const t0 = performance.now(); const f = now => { const k = Math.min(1, (now - t0) / 900); el.textContent = Math.round(to * (1 - (1 - k) ** 3)); if (k < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); };
-    cnt($('fsL'), teams[0].score); cnt($('fsR'), teams[1].score); }
-  $('fsL').textContent = teams[0].score; $('fsR').textContent = teams[1].score;
+    const cnt = (el, to) => { if (!el) return; const t0 = performance.now(); const f = now => { const k = Math.min(1, (now - t0) / 900); el.textContent = Math.round(to * (1 - (1 - k) ** 3)); if (k < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); };
+    cnt(fsL, teams[0].score); cnt(fsR, teams[1].score); }
   // box score: each stat gets a bar for each side, growing out from the middle
   const rows = [['Baskets', 'baskets'], ['Dunks', 'dunks'], ['Alley-oops', 'oops'], ['Deep shots', 'deep'], ['Greens', 'greens'], ['Blocks', 'blocks'], ['Steals', 'steals'], ['Best streak', 'best'], ['Biggest lead', 'lead']];
   $('stats').innerHTML = `<div role="row" style="display:contents"><span role="columnheader" class="hd l">${escH(nice(teams[0].name))}</span><span role="columnheader" class="k"></span><span role="columnheader" class="hd r">${escH(nice(teams[1].name))}</span></div>` +
@@ -11033,10 +11034,10 @@ function fpsSync() {   // the optional FPS counter (Settings → Show FPS)
 addCSS('<style>html body #fpsBox{position:fixed;left:8px;bottom:8px;z-index:2147483100;pointer-events:none;padding:3px 8px;border-radius:6px;background:rgba(12,13,15,.72);font:700 12px/1.2 ui-monospace,Menlo,monospace;letter-spacing:.02em}</style>');
 setTimeout(() => { try { fpsSync(); } catch (e) {} }, 0);
 function syncReplays() { const b = $('pReplays'); if (b) b.setAttribute('aria-checked', String(SV.replays !== false)); document.querySelectorAll('[data-sw="replays"]').forEach(x => x.setAttribute('aria-checked', String(SV.replays !== false))); }
-$('pReplays').addEventListener('click', () => { SV.replays = SV.replays === false; persist(); syncReplays(); });
+{ const pr = $('pReplays'); if (pr) pr.addEventListener('click', () => { SV.replays = SV.replays === false; persist(); syncReplays(); }); }
 setTimeout(syncReplays, 0);
-function syncVoice() { $('pVoice').setAttribute('aria-checked', String(!!SV.voice)); }
-$('pVoice').addEventListener('click', () => { SV.voice = !SV.voice; persist(); syncVoice(); if (!SV.voice) sub = null; });
+function syncVoice() { const b = $('pVoice'); if (b) b.setAttribute('aria-checked', String(!!SV.voice)); }
+{ const pv = $('pVoice'); if (pv) pv.addEventListener('click', () => { SV.voice = !SV.voice; persist(); syncVoice(); if (!SV.voice) sub = null; }); }
 // ---- toasts ----
 const toastQ = []; let toastBusy = false, toastCur = null;
 function toast(head, body, key) {   // v201: the same note twice in a row shows once, and the queue never grows past 6
@@ -11046,7 +11047,9 @@ function netToast(head, body) { for (let i = toastQ.length - 1; i >= 0; i--) if 
 function netToastClear() { for (let i = toastQ.length - 1; i >= 0; i--) if (toastQ[i][2] === 'net') toastQ.splice(i, 1); if (toastCur && toastCur[2] === 'net') { const el = $('toast'); if (el) el.classList.remove('on'); } }
 function nextToast() {
   const t = toastQ.shift(); toastCur = t || null; if (!t) { toastBusy = false; return; } toastBusy = true;
-  const el = $('toast'); el.textContent = ''; { const hb = document.createElement('b'); hb.textContent = String(t[0] == null ? '' : t[0]); el.append(hb, String(t[1] == null ? '' : t[1])); } el.classList.toggle('top', true); el.classList.add('on');   // always the top-right corner: clear of subtitles, sheets and the action
+  const el = $('toast');
+  if (!el) { toastBusy = false; setTimeout(nextToast, 0); return; }
+  el.textContent = ''; { const hb = document.createElement('b'); hb.textContent = String(t[0] == null ? '' : t[0]); el.append(hb, String(t[1] == null ? '' : t[1])); } el.classList.toggle('top', true); el.classList.add('on');   // always the top-right corner: clear of subtitles, sheets and the action
   try { tone(784, 0.12, 'triangle', 0.05); setTimeout(() => tone(1175, 0.2, 'triangle', 0.05), 110); } catch (e) {}
   setTimeout(() => { el.classList.remove('on'); setTimeout(nextToast, 380); }, 2600);
 }
@@ -11322,12 +11325,14 @@ function applyTeam() {
 }
 // ---- panels ----
 function openPanel(title, html, buttons) { { const op = document.querySelector('#panel .opts.inpanel'), more = document.querySelector('#menu .more'); if (op && more) { op.classList.remove('inpanel'); more.after(op); } }   // rescue the match options before the panel is refilled
-  { const P = $('panel'); clearTimeout(P._ot); P.classList.remove('hhout'); }
-  const keep = !$('panel').hidden && $('panel').dataset.pt === title ? $('panelBody').scrollTop : 0;   // re-drawing the same panel: stay where you were
-  $('panel').dataset.pt = title; $('panelTitle').textContent = title; $('panelBody').innerHTML = html; $('panelBody').scrollTop = keep; if (keep) requestAnimationFrame(() => { $('panelBody').scrollTop = keep; });
-  const row = $('panelBtns'); row.innerHTML = ''; row.classList.remove('keep');
-  for (const [label, fn, cls] of buttons) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ' + (cls || 'alt'); b.innerHTML = `<b>${label}</b>`; b.onclick = fn; row.appendChild(b); }
-  $('panel').hidden = false; if (row.firstChild && !keep) row.firstChild.focus({ preventScroll: true });
+  const P = $('panel'), body = $('panelBody'), titleEl = $('panelTitle'), row = $('panelBtns');
+  if (!P || !body || !titleEl || !row) return;
+  clearTimeout(P._ot); P.classList.remove('hhout');
+  const keep = !P.hidden && P.dataset.pt === title ? body.scrollTop : 0;   // re-drawing the same panel: stay where you were
+  P.dataset.pt = title; titleEl.textContent = title; body.innerHTML = html; body.scrollTop = keep; if (keep) requestAnimationFrame(() => { if ($('panelBody')) $('panelBody').scrollTop = keep; });
+  row.innerHTML = ''; row.classList.remove('keep');
+  for (const [label, fn, cls] of (buttons || [])) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ' + (cls || 'alt'); b.innerHTML = `<b>${label}</b>`; b.onclick = fn; row.appendChild(b); }
+  P.hidden = false; if (row.firstChild && !keep) row.firstChild.focus({ preventScroll: true });
 }
 function openSetup() {   // the 2v2 / 1v1 and CPU level switches live here now, not on the home screen
   const opts = document.querySelector('#menu .opts'); if (!opts) return;
@@ -11387,7 +11392,17 @@ html body #panel .stsum{margin:calc(var(--u,1px)*2) 0 0;text-align:center;paddin
 function syncSetupChip() { const b = $('bSetup'); if (!b) return; b.dataset.keep = ''; const size = (document.querySelector('#menu [data-size][aria-pressed="true"], #panel [data-size][aria-pressed="true"]') || {}).textContent || '2 v 2', d = (document.querySelector('#menu [data-d][aria-pressed="true"], #panel [data-d][aria-pressed="true"]') || {}).textContent || 'Pro';
   b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>${size.replace(/\s/g, '')} · ${d}`; }
 function closePanel(now) {
-  if (now === true && document.body.classList.contains('hxpage')) { document.body.classList.remove('hxpage'); hxPageKey = null; delete $('panel').dataset.page; if (hxSetNav) hxSetNav('play'); } { const op = document.querySelector('#panel .opts.inpanel'), more = document.querySelector('#menu .more'); if (op && more && now === true) { op.classList.remove('inpanel'); more.after(op); syncSetupChip(); } } const P = $('panel'); if (P.classList.contains('hhout') && now !== true) return; if (now !== true && !P.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches) { P.classList.add('hhout'); clearTimeout(P._ot); P._ot = setTimeout(() => closePanel(true), 170); return; } clearTimeout(P._ot); P.classList.remove('hhout'); $('panel').hidden = true; if (!$('menu').hidden) { syncLevel(); syncMenuBtns(); } }
+  const P = $('panel');
+  if (!P) return;
+  if (now === true && document.body.classList.contains('hxpage')) { document.body.classList.remove('hxpage'); hxPageKey = null; delete P.dataset.page; if (typeof hxSetNav === 'function') hxSetNav('play'); }
+  { const op = document.querySelector('#panel .opts.inpanel'), more = document.querySelector('#menu .more'); if (op && more && now === true) { op.classList.remove('inpanel'); more.after(op); syncSetupChip(); } }
+  if (P.classList.contains('hhout') && now !== true) return;
+  const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (now !== true && !P.hidden && !reduce) { P.classList.add('hhout'); clearTimeout(P._ot); P._ot = setTimeout(() => closePanel(true), 170); return; }
+  clearTimeout(P._ot); P.classList.remove('hhout'); P.hidden = true;
+  const menu = $('menu');
+  if (menu && !menu.hidden) { syncLevel(); syncMenuBtns(); }
+}
 function syncMenuBtns() {   // keep the icon, change only the words
   const setT = (id, t) => { const b = $(id), n = [...b.childNodes].filter(x => x.nodeType === 3); if (n.length) { n[0].nodeValue = t; n.slice(1).forEach(x => x.remove()); } else b.append(t); };
   const cOn = !!(SV.lock || (SV.rot && SV.rot.length)), rOn = Object.values(SV.rules).some(Boolean); setT('bCourt', 'Court'); setT('bRules', 'Rules'); $('bCourt').classList.toggle('set', cOn); $('bRules').classList.toggle('set', rOn); }
@@ -12444,7 +12459,7 @@ function openCourts() {
   if (SV.lock && !(SV.rot && SV.rot.length)) SV.rot = [SV.lock]; SV.lock = null; SV.rot = SV.rot || [];
   const traits = c => { const t = []; if (c.g < 1000) t.push(['Low gravity', '#c9c9ff']); else if (c.g > 1800) t.push(['Heavy', '#ff9d3d']); if (c.fr < 0.1) t.push(['Slippery', '#7fd4ff']); else if (c.fr > 0.5) t.push(['Sandy', '#ead193']);
     if (c.jump > 1.1 || c.bouncy) t.push(['Bouncy', '#ff74b4']); if (c.windy) t.push(['Windy', '#bfe3ff']); return t.slice(0, 2); };
-  const card = c => `<button class="ccard" type="button" data-c="${c.deco}" aria-pressed="${String(SV.rot.includes(c.deco))}" style="--cbg:linear-gradient(160deg,${c.wall[0]},${c.wall[1]})"><span class="cth"><img alt="" data-th="${c.deco}">${badge(c.deco)}<i class="ccheck" aria-hidden="true">✓</i></span><b class="nm">${niceName(c.name)}</b><span class="ctr">${traits(c).map(([n, col]) => `<em style="--tc:${col}">${n}</em>`).join('') || '<em style="--tc:#a99cc0">Classic</em>'}</span></button>`;
+  const card = c => `<button class="ccard" type="button" data-c="${c.deco}" aria-pressed="${String(SV.rot.includes(c.deco))}" style="--cbg:linear-gradient(160deg,${c.wall[0]},${c.wall[1]})"><span class="cth"><img alt="" loading="lazy" decoding="async" data-th="${c.deco}">${badge(c.deco)}<i class="ccheck" aria-hidden="true">✓</i></span><b class="nm">${niceName(c.name)}</b><span class="ctr">${traits(c).map(([n, col]) => `<em style="--tc:${col}">${n}</em>`).join('') || '<em style="--tc:#a99cc0">Classic</em>'}</span></button>`;
   openPanel('Courts', `<div class="chead"><p>Pick the courts you want in the rotation. Pick one to play only there, or none for every court.</p><button class="ccard call" type="button" data-c="" aria-pressed="${String(!SV.rot.length)}"><b class="nm">All courts</b><small>A new court every point</small></button></div><div class="cgrid2">${COURTS.map(card).join('')}</div>`, [['Done', closePanel, 'red']]);
   const P = $('panelBody'), sync = () => { P.querySelectorAll('[data-c]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.c ? SV.rot.includes(x.dataset.c) : !SV.rot.length))); const n = SV.rot.length, cl = P.querySelector('.call small'); if (cl) cl.textContent = n ? `${n} picked · tap to clear` : 'A new court every point'; };
   P.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { const d = b.dataset.c; SV.lock = null; if (!d) SV.rot = []; else SV.rot = SV.rot.includes(d) ? SV.rot.filter(x => x !== d) : [...SV.rot, d]; persist(); syncMenuBtns(); tone(d ? 720 : 520, 0.04, 'triangle', 0.025); sync(); });
@@ -13962,8 +13977,9 @@ html body .hx-lbc{flex:1 1 0;min-height:0;overflow:hidden}
 // ---- v203: the lobby chat sits at the bottom of Play Online and of the Online room, with a Share code button, so a host can post their room code and others tap Join
 { const _oo = openOnline; openOnline = function () { _oo.apply(this, arguments); try { lobbyChat && lobbyChat.mount($('panelBody')); } catch (e) {} }; }
 { const _rr = renderRoom; renderRoom = function () { _rr.apply(this, arguments); try { if ($('roomBody') && lobbyChat) lobbyChat.mount($('panelBody')); } catch (e) {} }; }
-const GAME_VERSION = 233;
+const GAME_VERSION = 234;
 const UPDATES = [
+  [234, 'Stability and polish pass', ['Paused games no longer pop open when you switch tabs on menus or non-game screens, and pause controls now handle missing UI elements safely.', 'Game-over score cards now animate the final score properly instead of jumping to the final number instantly.', 'Shop and locker actions no longer repeat meter-preview work twice, and panel/shop actions are safer when items or elements are missing.', 'Online relay fetches are stricter: the TURN worker now allows POST only, checks secrets, and rejects bad responses instead of failing silently.', 'A broad cleanup pass tightened null guards, stale-state handling, and small UI edge cases across menus, panels, and gameplay overlays.']], 
   [233, 'Punchier impacts', ['Rim clangs, blocks, steals, slams and power-up grabs now pop with a bright star flash and extra sparks.', 'Players kick up court dust when they jump and land softly, and fast breaks, jets and dunks leave short speed trails.', 'Big moments keep a little extra flash and shake so hits feel heavier.']],
   [232, 'No shot clock, smoother flow', ['Removed the shot clock so games play at your pace again.', 'Kept the smart-pass helpers: assists still give +1, and the pass target tag still shows who you will pass to.', 'Polished the point-to-point flow with a cleaner jump-ball reset and a snappier tip-off after the intro.']],
   [231, 'Shot clock and smart passes', ['A 10-second shot clock now hangs under the scoreboard. It ticks whenever your team has the ball, resets when the ball hits the rim or changes hands, and a violation hands the ball straight to the other team.', 'A pass that leads to a bucket within a few seconds now earns an Assist bonus (+1).', 'A small tag over your teammate shows who a pass will go to, and dims when a defender is standing in the lane.', 'The CPU hurries a shot up when the shot clock is running down.', 'New rule: No Shot Clock, for games without the 10-second timer.', 'Smaller fixes: the pass tag now shows your own Pass key when you change it, and the name check lets innocent names like Sexton, Nigeria and Assess through.']],
@@ -14221,7 +14237,7 @@ const UPDATES = [
   [47, 'Polish Drop', ['Custom title cards for every court, better blocks, behind-the-back passes, real power-up icons and ice blocks.']],
   [46, 'New Look', ['A full UI revamp, court celebrations, and baskets that always count.']],
 ];
-const UPD_DATES = {233: '2026-12-24', 232: '2026-12-24', 231: '2026-12-23', 230: '2026-12-23', 229: '2026-12-17', 228: '2026-12-16', 227: '2026-12-16', 226: '2026-12-16', 225: '2026-12-16', 224: '2026-12-15', 223: '2026-12-15', 222: '2026-12-15', 221: '2026-12-14', 220: '2026-12-14', 219: '2026-12-14', 218: '2026-12-14', 217: '2026-12-14', 216: '2026-12-14', 215: '2026-12-14', 214: '2026-12-14', 213: '2026-12-13', 212: '2026-12-13', 211: '2026-12-12', 210: '2026-12-12', 209: '2026-12-12', 208: '2026-12-12', 207: '2026-12-12', 206: '2026-12-12', 204: '2026-12-12', 203: '2026-12-07', 202: '2026-12-07', 201: '2026-12-07', 200: '2026-12-07', 199: '2026-12-07', 198: '2026-12-07', 197: '2026-12-07', 195: '2026-12-07', 194: '2026-12-07', 192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
+const UPD_DATES = {234: '2026-12-24', 233: '2026-12-24', 232: '2026-12-24', 231: '2026-12-23', 230: '2026-12-23', 229: '2026-12-17', 228: '2026-12-16', 227: '2026-12-16', 226: '2026-12-16', 225: '2026-12-16', 224: '2026-12-15', 223: '2026-12-15', 222: '2026-12-15', 221: '2026-12-14', 220: '2026-12-14', 219: '2026-12-14', 218: '2026-12-14', 217: '2026-12-14', 216: '2026-12-14', 215: '2026-12-14', 214: '2026-12-14', 213: '2026-12-13', 212: '2026-12-13', 211: '2026-12-12', 210: '2026-12-12', 209: '2026-12-12', 208: '2026-12-12', 207: '2026-12-12', 206: '2026-12-12', 204: '2026-12-12', 203: '2026-12-07', 202: '2026-12-07', 201: '2026-12-07', 200: '2026-12-07', 199: '2026-12-07', 198: '2026-12-07', 197: '2026-12-07', 195: '2026-12-07', 194: '2026-12-07', 192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
 const updDate = v => { if (UPD_DATES[v]) return UPD_DATES[v]; if (v < 63) return ''; for (let x = v + 1; x <= GAME_VERSION; x++) if (UPD_DATES[x]) return UPD_DATES[x]; return ''; };
 const updFmt = iso => { if (!iso) return 'Before Nov 18, 2026'; const dt = new Date(iso + 'T12:00:00'), same = dt.toDateString() === new Date().toDateString(); return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + (same ? ' · Today' : ''); };
 function updCard([v, t, items], latest) {
