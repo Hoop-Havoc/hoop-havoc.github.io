@@ -10430,16 +10430,16 @@ function startGame(m, target = 21, tour = false) {
 }
 let wakeL = null;
 setInterval(() => { try { const want = autoPlay && !document.hidden; if (want && !wakeL && navigator.wakeLock) { wakeL = 'pending'; navigator.wakeLock.request('screen').then(l => { wakeL = l; l.addEventListener('release', () => { wakeL = null; }); }).catch(() => { wakeL = null; }); } else if (!want && wakeL && wakeL !== 'pending') { wakeL.release().catch(() => {}); wakeL = null; } } catch (e) {} }, 1500);   // Auto Mode: keep the screen on while it plays
-function startAuto() {
-  startGame(2, 21, 'auto'); autoGames++; teams[0].cpu = teams[1].cpu = true; document.body.classList.add('auto');
-  if (autoGames === 1) toast('Auto Mode', 'The CPU plays forever. Press Esc to stop.');
+function startAuto(target = 21, once = false) {
+  startGame(2, target, 'auto'); autoGames++; teams[0].cpu = teams[1].cpu = true; document.body.classList.add('auto'); autoOnce = once;   // v237: keep the target and the one-game flag when a CPU vs CPU game restarts or rematches
+  if (autoGames === 1 && !once) toast('Auto Mode', 'The CPU plays forever. Press Esc to stop.');
 }
 function toMenu() {
   if ((SV.tourNext || (mode === 4 && !attract)) && !SV.toured) setTimeout(() => { if ($('panel').hidden && !$('menu').hidden) openTour(); else setTimeout(() => { closePanel(true); openTour(); }, 600); }, 900);
   pregame = null;
   if (net && net.host && net.room && net.ready && !net.keepRoom) { netRoomBack(); return; }
   if (net && !net.keepRoom) netClose();
-  autoPlay = false; autoGames = 0; document.body.classList.remove('auto');
+  autoPlay = false; autoGames = 0; autoOnce = false; document.body.classList.remove('auto');
   WIN = 21; daily = null; contest = null; contestOpen = false; reel = null; setTimeout(applyTeam, 0); Object.assign(teams[1], DEF1, { botD: null }); htOpen = false; $('panel').hidden = true;
   paused = false; $('pause').hidden = true; $('over').hidden = true; tut = null; $('bSkip').hidden = true; $('bBack').hidden = true;
   teams.forEach(t => { t.cpu = true; }); setGameUI(false); newMatch(true);
@@ -10619,7 +10619,7 @@ $('bResume').addEventListener('click', togglePause);
 $('bQuit').addEventListener('click', toMenu);
 $('bRestart').addEventListener('click', e => { if (typeof modeX !== 'undefined' && modeX && !(net && net.ready)) { const k = modeX; if (k === 'gauntlet') gaunt = { n: gaunt.n || 0 }; startSpecial(k); return; }
   if (contest) startContest(contest.kind); else if (daily) startGame(1, 11, 'daily');
-  else if (tutorial()) startGame(4); else if (autoPlay) startAuto(); else startGame(mode, WIN);
+  else if (tutorial()) startGame(4); else if (autoPlay) startAuto(WIN, autoOnce); else startGame(mode, WIN);
 });
 $('bAgain').addEventListener('click', () => again());   // a rematch keeps the same target (21 or 100)
 $('bMenu').addEventListener('click', toMenu);
@@ -12328,7 +12328,7 @@ function openHundred() {
     <button class="pick" type="button" data-h="1">Singleplayer<small>You against the CPU.</small></button>
     <button class="pick" type="button" data-h="2">Multiplayer<small>Head to head on one keyboard or screen.</small></button>
     <button class="pick" type="button" data-h="0">CPU vs CPU<small>Sit back and watch. No XP.</small></button></div>`, [['Back', openModes]]);
-  $('panelBody').querySelectorAll('[data-h]').forEach(b => b.onclick = () => { const k = +b.dataset.h; if (k) startGame(k, 100); else { startGame(2, 100, 'auto'); autoOnce = true; teams[0].cpu = teams[1].cpu = true; document.body.classList.add('auto'); } });
+  $('panelBody').querySelectorAll('[data-h]').forEach(b => b.onclick = () => { const k = +b.dataset.h; if (k) startGame(k, 100); else startAuto(100, true); });
 }
 const ICON = {"modes": "<svg viewBox=\"0 0 24 24\"><rect x=\"3\" y=\"3\" width=\"7.5\" height=\"7.5\" rx=\"2\"/><rect x=\"13.5\" y=\"3\" width=\"7.5\" height=\"7.5\" rx=\"2\"/><rect x=\"3\" y=\"13.5\" width=\"7.5\" height=\"7.5\" rx=\"2\"/><rect x=\"13.5\" y=\"13.5\" width=\"7.5\" height=\"7.5\" rx=\"2\"/></svg>", "court": "<svg viewBox=\"0 0 24 24\"><rect x=\"5\" y=\"2.5\" width=\"14\" height=\"9\" rx=\"1.5\"/><path d=\"M9 11.5h6l-1 9h-4z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linejoin=\"round\"/><path d=\"M9.5 14.5l5 3M14.5 14.5l-5 3\" stroke=\"currentColor\" stroke-width=\"1.5\" fill=\"none\"/></svg>", "rules": "<svg viewBox=\"0 0 24 24\"><path d=\"M4 6.5l1.8 1.8L9 5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M4 15.5l1.8 1.8L9 14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><rect x=\"11.5\" y=\"5.5\" width=\"9\" height=\"2.6\" rx=\"1.3\"/><rect x=\"11.5\" y=\"14.5\" width=\"9\" height=\"2.6\" rx=\"1.3\"/></svg>", "locker": "<svg viewBox=\"0 0 24 24\"><path d=\"M8 2.5h8l5 4-2.6 3.5-2.4-1.6V21.5H8V8.4L5.6 10 3 6.5z\"/></svg>", "one": "<svg viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"6.5\" r=\"3.5\"/><path d=\"M5 21.5c0-5 3-8 7-8s7 3 7 8z\"/></svg>", "two": "<svg viewBox=\"0 0 24 24\"><circle cx=\"8\" cy=\"7\" r=\"3\"/><circle cx=\"16.5\" cy=\"7\" r=\"3\"/><path d=\"M2 20.5c0-4.4 2.6-7 6-7s6 2.6 6 7zM12.5 20.5c.2-2.7-.4-4.8-1.6-6.3.9-.5 1.9-.7 3-.7 3.4 0 6.1 2.6 6.1 7z\"/></svg>", "cpu": "<svg viewBox=\"0 0 24 24\"><rect x=\"6\" y=\"6\" width=\"12\" height=\"12\" rx=\"2.5\"/><path d=\"M9 2.5v3M15 2.5v3M9 18.5v3M15 18.5v3M2.5 9h3M2.5 15h3M18.5 9h3M18.5 15h3\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"/></svg>"};
 function openWelcome() {
@@ -12863,6 +12863,7 @@ function again() {
   if (netHost()) { if (net.room) netRoomAgain(); else netNewGame(); return; }
   if (netGuest() && net.inRoom) { $('over').hidden = true; toast('Next up', 'The host picks what happens next.'); return; }
   if (netGuest()) { net.conn.send({ t: 'again' }); $('over').hidden = true; toast('Rematch', 'Asked the host for a rematch.'); return; }
+  if (autoOnce && mode === 2) { startAuto(WIN, true); return; }   // v237: rematch a CPU vs CPU game as CPU vs CPU, not a two-player game
   if (daily) { startGame(1, 11, 'daily'); return; }
   startGame(mode, WIN);
 }
@@ -13242,9 +13243,10 @@ drawTrailRibbon = function () {
 function brkLive() { return !!(SV.brk && SV.brk.T && !SV.brk.out && SV.brk.champ == null); }
 function brkFinalWin(w) { return w === 0 && inTour() && brk.round === 2; }
 function newBrk() {
-  const names = BRK_NAMES.slice().sort(() => Math.random() - 0.5), cols = TEAM_COLORS.filter(c => c[0] !== teams[0].color).sort(() => Math.random() - 0.5);
+  const myNm = String(teams[0].name || '').toUpperCase();
+  const names = BRK_NAMES.filter(n => n.toUpperCase() !== myNm).sort(() => Math.random() - 0.5), cols = TEAM_COLORS.filter(c => c[0] !== teams[0].color).sort(() => Math.random() - 0.5);   // v237: never draw your own team as an opponent
   const T = [{ n: teams[0].name, c: teams[0].color, d: teams[0].dark, r: 0.6, you: true }];
-  for (let i = 1; i < 8; i++) T.push({ n: names[i], c: cols[i % cols.length][0], d: cols[i % cols.length][1], r: Math.round(rand(0.25, 0.95) * 100) / 100 });
+  for (let i = 1; i < 8; i++) T.push({ n: names[i - 1], c: cols[i % cols.length][0], d: cols[i % cols.length][1], r: Math.round(rand(0.25, 0.95) * 100) / 100 });
   brk = { T, round: 0, w: [[], [], []], sc: [[], [], []], out: false, champ: null, playing: false, reveal: -1, earned: 0 }; saveBrk();
 }
 function saveBrk() { SV.brk = brk; persist(); }
@@ -14214,8 +14216,9 @@ drawGrade = function (ccx, ccy, z) {
   } catch (e) {}
 };
 
-const GAME_VERSION = 236;
+const GAME_VERSION = 237;
 const UPDATES = [
+  [237, 'Gameplay and layout fixes', ['Open menus and dialogs now sit above the home screen\u2019s bottom bar, so buttons like Play the quarterfinal, Back and Done respond to taps again.', 'Restarting a First to 100 CPU vs CPU game now restarts First to 100, and Rematch starts another CPU vs CPU game instead of a two-player game.', 'A tournament can no longer draw your own team as one of your opponents.'],],
   [236, 'Focus and touch fixes', ['Menus, dialogs and the pause screen now take keyboard focus when they open, keep Tab inside them, and give focus back to the button you came from when they close.', 'The See all link on the home card and the Locker Save buttons are easier to tap on a phone.'],],
   [235, 'Visual overhaul', ['Every court now has layered atmosphere: soft drifting bokeh in the background, a light glow along the baseline and a brighter buzz around the hoops.', 'Players stand in a team-coloured pool of light with a soft backlight, and the glow flares up during greens, fire streaks, Hype and power-ups.', 'The ball glows in its own colours: a warm aura while held, a bloom on the trail in flight, speed streaks on hard shots and green or gold flames on special releases.', 'The scoreboard card sits in team-coloured light with a glass highlight, and it flares when a team scores.', 'Arena and Ice courts get blooming rafter lamps with light spill, polished floors shimmer, and the post-FX pass adds warm-to-cool bloom washes plus subtle film grain on desktop.', 'Menus and panels got a polish pass too: glowing hover states and focus rings on buttons and cards, deeper sheet shadows, a clearer dimmed backdrop, crisp custom scrollbars and a springy sheet open animation (respects reduced motion).']],
   [234, 'Stability and polish pass', ['Paused games no longer pop open when you switch tabs on menus or non-game screens, and pause controls now handle missing UI elements safely.', 'Game-over score cards now animate the final score properly instead of jumping to the final number instantly.', 'Shop and locker actions no longer repeat meter-preview work twice, and panel/shop actions are safer when items or elements are missing.', 'Online relay fetches are stricter: the TURN worker now allows POST only, checks secrets, and rejects bad responses instead of failing silently.', 'A broad cleanup pass tightened null guards, stale-state handling, and small UI edge cases across menus, panels, and gameplay overlays.']], 
@@ -14476,7 +14479,7 @@ const UPDATES = [
   [47, 'Polish Drop', ['Custom title cards for every court, better blocks, behind-the-back passes, real power-up icons and ice blocks.']],
   [46, 'New Look', ['A full UI revamp, court celebrations, and baskets that always count.']],
 ];
-const UPD_DATES = {236: '2026-12-25', 235: '2026-12-24', 234: '2026-12-24', 233: '2026-12-24', 232: '2026-12-24', 231: '2026-12-23', 230: '2026-12-23', 229: '2026-12-17', 228: '2026-12-16', 227: '2026-12-16', 226: '2026-12-16', 225: '2026-12-16', 224: '2026-12-15', 223: '2026-12-15', 222: '2026-12-15', 221: '2026-12-14', 220: '2026-12-14', 219: '2026-12-14', 218: '2026-12-14', 217: '2026-12-14', 216: '2026-12-14', 215: '2026-12-14', 214: '2026-12-14', 213: '2026-12-13', 212: '2026-12-13', 211: '2026-12-12', 210: '2026-12-12', 209: '2026-12-12', 208: '2026-12-12', 207: '2026-12-12', 206: '2026-12-12', 204: '2026-12-12', 203: '2026-12-07', 202: '2026-12-07', 201: '2026-12-07', 200: '2026-12-07', 199: '2026-12-07', 198: '2026-12-07', 197: '2026-12-07', 195: '2026-12-07', 194: '2026-12-07', 192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
+const UPD_DATES = {237: '2026-12-25', 236: '2026-12-25', 235: '2026-12-24', 234: '2026-12-24', 233: '2026-12-24', 232: '2026-12-24', 231: '2026-12-23', 230: '2026-12-23', 229: '2026-12-17', 228: '2026-12-16', 227: '2026-12-16', 226: '2026-12-16', 225: '2026-12-16', 224: '2026-12-15', 223: '2026-12-15', 222: '2026-12-15', 221: '2026-12-14', 220: '2026-12-14', 219: '2026-12-14', 218: '2026-12-14', 217: '2026-12-14', 216: '2026-12-14', 215: '2026-12-14', 214: '2026-12-14', 213: '2026-12-13', 212: '2026-12-13', 211: '2026-12-12', 210: '2026-12-12', 209: '2026-12-12', 208: '2026-12-12', 207: '2026-12-12', 206: '2026-12-12', 204: '2026-12-12', 203: '2026-12-07', 202: '2026-12-07', 201: '2026-12-07', 200: '2026-12-07', 199: '2026-12-07', 198: '2026-12-07', 197: '2026-12-07', 195: '2026-12-07', 194: '2026-12-07', 192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
 const updDate = v => { if (UPD_DATES[v]) return UPD_DATES[v]; if (v < 63) return ''; for (let x = v + 1; x <= GAME_VERSION; x++) if (UPD_DATES[x]) return UPD_DATES[x]; return ''; };
 const updFmt = iso => { if (!iso) return 'Before Nov 18, 2026'; const dt = new Date(iso + 'T12:00:00'), same = dt.toDateString() === new Date().toDateString(); return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + (same ? ' · Today' : ''); };
 function updCard([v, t, items], latest) {
@@ -15609,3 +15612,7 @@ Object.assign(FX_EMO, { bubbles: '🫧', snow: '☃️', notes: '📼', money: '
   sync();
 })();
 </script>
+<style id="hhFix237">
+/* v237: the home dock (z-index 3) sat on top of open dialogs and swallowed taps on their bottom buttons */
+html body.pnl:not(.hxpage) #panel{z-index:4}
+</style>
