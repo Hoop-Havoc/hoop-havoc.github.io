@@ -14214,8 +14214,9 @@ drawGrade = function (ccx, ccy, z) {
   } catch (e) {}
 };
 
-const GAME_VERSION = 235;
+const GAME_VERSION = 236;
 const UPDATES = [
+  [236, 'Focus and touch fixes', ['Menus, dialogs and the pause screen now take keyboard focus when they open, keep Tab inside them, and give focus back to the button you came from when they close.', 'The See all link on the home card and the Locker Save buttons are easier to tap on a phone.'],],
   [235, 'Visual overhaul', ['Every court now has layered atmosphere: soft drifting bokeh in the background, a light glow along the baseline and a brighter buzz around the hoops.', 'Players stand in a team-coloured pool of light with a soft backlight, and the glow flares up during greens, fire streaks, Hype and power-ups.', 'The ball glows in its own colours: a warm aura while held, a bloom on the trail in flight, speed streaks on hard shots and green or gold flames on special releases.', 'The scoreboard card sits in team-coloured light with a glass highlight, and it flares when a team scores.', 'Arena and Ice courts get blooming rafter lamps with light spill, polished floors shimmer, and the post-FX pass adds warm-to-cool bloom washes plus subtle film grain on desktop.', 'Menus and panels got a polish pass too: glowing hover states and focus rings on buttons and cards, deeper sheet shadows, a clearer dimmed backdrop, crisp custom scrollbars and a springy sheet open animation (respects reduced motion).']],
   [234, 'Stability and polish pass', ['Paused games no longer pop open when you switch tabs on menus or non-game screens, and pause controls now handle missing UI elements safely.', 'Game-over score cards now animate the final score properly instead of jumping to the final number instantly.', 'Shop and locker actions no longer repeat meter-preview work twice, and panel/shop actions are safer when items or elements are missing.', 'Online relay fetches are stricter: the TURN worker now allows POST only, checks secrets, and rejects bad responses instead of failing silently.', 'A broad cleanup pass tightened null guards, stale-state handling, and small UI edge cases across menus, panels, and gameplay overlays.']], 
   [233, 'Punchier impacts', ['Rim clangs, blocks, steals, slams and power-up grabs now pop with a bright star flash and extra sparks.', 'Players kick up court dust when they jump and land softly, and fast breaks, jets and dunks leave short speed trails.', 'Big moments keep a little extra flash and shake so hits feel heavier.']],
@@ -14475,7 +14476,7 @@ const UPDATES = [
   [47, 'Polish Drop', ['Custom title cards for every court, better blocks, behind-the-back passes, real power-up icons and ice blocks.']],
   [46, 'New Look', ['A full UI revamp, court celebrations, and baskets that always count.']],
 ];
-const UPD_DATES = {235: '2026-12-24', 234: '2026-12-24', 233: '2026-12-24', 232: '2026-12-24', 231: '2026-12-23', 230: '2026-12-23', 229: '2026-12-17', 228: '2026-12-16', 227: '2026-12-16', 226: '2026-12-16', 225: '2026-12-16', 224: '2026-12-15', 223: '2026-12-15', 222: '2026-12-15', 221: '2026-12-14', 220: '2026-12-14', 219: '2026-12-14', 218: '2026-12-14', 217: '2026-12-14', 216: '2026-12-14', 215: '2026-12-14', 214: '2026-12-14', 213: '2026-12-13', 212: '2026-12-13', 211: '2026-12-12', 210: '2026-12-12', 209: '2026-12-12', 208: '2026-12-12', 207: '2026-12-12', 206: '2026-12-12', 204: '2026-12-12', 203: '2026-12-07', 202: '2026-12-07', 201: '2026-12-07', 200: '2026-12-07', 199: '2026-12-07', 198: '2026-12-07', 197: '2026-12-07', 195: '2026-12-07', 194: '2026-12-07', 192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
+const UPD_DATES = {236: '2026-12-25', 235: '2026-12-24', 234: '2026-12-24', 233: '2026-12-24', 232: '2026-12-24', 231: '2026-12-23', 230: '2026-12-23', 229: '2026-12-17', 228: '2026-12-16', 227: '2026-12-16', 226: '2026-12-16', 225: '2026-12-16', 224: '2026-12-15', 223: '2026-12-15', 222: '2026-12-15', 221: '2026-12-14', 220: '2026-12-14', 219: '2026-12-14', 218: '2026-12-14', 217: '2026-12-14', 216: '2026-12-14', 215: '2026-12-14', 214: '2026-12-14', 213: '2026-12-13', 212: '2026-12-13', 211: '2026-12-12', 210: '2026-12-12', 209: '2026-12-12', 208: '2026-12-12', 207: '2026-12-12', 206: '2026-12-12', 204: '2026-12-12', 203: '2026-12-07', 202: '2026-12-07', 201: '2026-12-07', 200: '2026-12-07', 199: '2026-12-07', 198: '2026-12-07', 197: '2026-12-07', 195: '2026-12-07', 194: '2026-12-07', 192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
 const updDate = v => { if (UPD_DATES[v]) return UPD_DATES[v]; if (v < 63) return ''; for (let x = v + 1; x <= GAME_VERSION; x++) if (UPD_DATES[x]) return UPD_DATES[x]; return ''; };
 const updFmt = iso => { if (!iso) return 'Before Nov 18, 2026'; const dt = new Date(iso + 'T12:00:00'), same = dt.toDateString() === new Date().toDateString(); return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + (same ? ' · Today' : ''); };
 function updCard([v, t, items], latest) {
@@ -15496,5 +15497,115 @@ function shoeExtra(p, sk, fx2, fy2, fwx, fwy, sc, up, so, ell) {   // drawn over
 Object.assign(TRAIL_EMO, { confetti: '🎊', smoke: '💨', toxic: '☢️', ember: '♨️', frost: '🥶', money: '💵', plasma: '⚛️', shadow: '👤', sakura: '💮', aurora: '🌀', mythic: '🦄', coinrain: '🤑' });
 Object.assign(FX_EMO, { bubbles: '🫧', snow: '☃️', notes: '📼', money: '💸', rose: '🌹', meteor: '☄️', plane: '✈️', sunflower: '🌻', blossom: '🌸', butterfly: '🦋', trophy: '🏆', diamond: '💎' });
 
+})();
+</script>
+<style id="hhFix236">
+@media (pointer:coarse){
+  html body #panel .gks{min-height:38px;padding:9px 6px}
+  html body #panel .hx-link, html body #hx .hx-link{position:relative}
+  html body #panel .hx-link::after, html body #hx .hx-link::after{content:"";position:absolute;inset:-12px -10px}
+}
+</style>
+<script>
+/* v236: keyboard focus for dialogs. Opening a dialog moves focus inside it, Tab stays in it, and closing it
+   gives focus back to the control that opened it. The level-up screen and the menu keep their own handling. */
+(function () {
+  var state = new WeakMap(), timer = null, lastOut = null;
+  var SEL = '.ov:not(#menu), #hhUpd';
+  function isDlg(el) { return !!(el && el.nodeType === 1 && (el.id === 'hhUpd' || (el.classList && el.classList.contains('ov') && el.id !== 'menu'))); }
+  function dialogs() {
+    var out = [], list = document.querySelectorAll(SEL), fx = document.getElementById('unlockFx');
+    if (fx && !fx.hidden && !fx.classList.contains('out')) return out;
+    for (var c = 0; c < 2; c++) { var ce = document.getElementById(c ? 'cupPod' : 'cupCut'); if (ce && !ce.hidden && !ce.classList.contains('out')) return out; }
+    for (var i = 0; i < list.length; i++) {
+      var el = list[i];
+      if (!el.hidden && !el.classList.contains('hhout') && el.getClientRects().length) out.push(el);
+    }
+    return out;
+  }
+  function topDlg() { var d = dialogs(); return d.length ? d[d.length - 1] : null; }
+  function focusables(root) {
+    var all = root.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'), out = [];
+    for (var i = 0; i < all.length; i++) {
+      var e = all[i];
+      if (e.hidden || !e.getClientRects().length || getComputedStyle(e).visibility === 'hidden') continue;
+      out.push(e);
+    }
+    return out;
+  }
+  function focusIn(dlg) {
+    var target = dlg.querySelector('.sheet[role="dialog"]') || dlg.querySelector('.sheet') || dlg;
+    if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+    if (!target.style.outline) target.style.outline = 'none';
+    try { target.focus({ preventScroll: true }); } catch (e) { try { target.focus(); } catch (e2) { /* old browser */ } }
+  }
+  function sync() {
+    timer = null;
+    var open = dialogs(), top = open.length ? open[open.length - 1] : null;
+    var all = document.querySelectorAll(SEL);
+    for (var i = 0; i < all.length; i++) {
+      var el = all[i], st = state.get(el);
+      if (!st || !st.open || open.indexOf(el) !== -1) continue;
+      st.open = false; clearTimeout(st.t);
+      var a = document.activeElement;
+      if (top) { if (!top.contains(a)) focusIn(top); }
+      else if ((el.contains(a) || !a || a === document.body) && st.opener && st.opener.isConnected && st.opener.getClientRects().length) {
+        try { st.opener.focus({ preventScroll: true }); } catch (e) { /* ok */ }
+      }
+    }
+    for (var j = 0; j < open.length; j++) {
+      var d = open[j], s = state.get(d);
+      if (!s) { s = { open: false, opener: null, t: 0 }; state.set(d, s); }
+      if (s.open) continue;
+      s.open = true;
+      var cur = document.activeElement;
+      if (cur && cur !== document.body && !(cur.closest && cur.closest(SEL))) s.opener = cur;
+      else if (lastOut && lastOut.isConnected && lastOut.getClientRects().length) s.opener = lastOut;
+      else s.opener = null;
+      if (!d.contains(cur)) {
+        (function (dlg, st) {
+          st.t = setTimeout(function () {
+            if (!state.get(dlg) || !state.get(dlg).open) return;
+            if (!dlg.contains(document.activeElement) && topDlg() === dlg) focusIn(dlg);
+          }, 60);
+        })(d, s);
+      }
+    }
+  }
+  function plan() { if (timer == null) timer = setTimeout(sync, 0); }
+  function interesting(n) { return n && n.nodeType === 1 && (isDlg(n) || n.id === 'unlockFx' || n.id === 'cupCut' || n.id === 'cupPod' || (n.querySelector && n.querySelector(SEL))); }
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Tab' || e.altKey || e.ctrlKey || e.metaKey) return;
+    var top = topDlg(); if (!top) return;
+    var f = focusables(top), a = document.activeElement, sheet = top.querySelector('.sheet[role="dialog"]');
+    if (!top.contains(a)) { e.preventDefault(); (f[0] || sheet || top).focus(); return; }
+    if (!f.length) { e.preventDefault(); return; }
+    var i = f.indexOf(a);
+    if (e.shiftKey) { if (i <= 0) { e.preventDefault(); f[f.length - 1].focus(); } }
+    else if (i === -1 || i === f.length - 1) { e.preventDefault(); f[0].focus(); }
+  }, true);
+  document.addEventListener('focusin', function (e) {
+    var t = e.target;
+    if (t && !(t.closest && t.closest(SEL))) lastOut = t;
+    var top = topDlg(); if (top && !top.contains(t)) focusIn(top);
+  });
+  document.addEventListener('pointerdown', function (e) {
+    var t = e.target && e.target.closest ? e.target.closest('button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])') : null;
+    if (t && !(t.closest && t.closest(SEL))) lastOut = t;
+  }, true);
+  document.addEventListener('click', function () {
+    setTimeout(function () { var top = topDlg(); if (top && !top.contains(document.activeElement)) focusIn(top); }, 0);
+  }, true);
+  new MutationObserver(function (list) {
+    for (var i = 0; i < list.length; i++) {
+      var m = list[i];
+      if (m.type === 'attributes') { if (interesting(m.target)) return plan(); }
+      else {
+        for (var k = 0; k < m.addedNodes.length; k++) if (interesting(m.addedNodes[k])) return plan();
+        for (var q = 0; q < m.removedNodes.length; q++) if (interesting(m.removedNodes[q])) return plan();
+      }
+    }
+  }).observe(document.body, { attributes: true, attributeFilter: ['hidden', 'class'], subtree: true, childList: true });
+  sync();
 })();
 </script>
