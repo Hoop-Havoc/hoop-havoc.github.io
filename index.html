@@ -14282,8 +14282,9 @@ const PX_NOTES2 = [
     'The matchup screen shows the real players, in their own kits and looks.',
     'On phones: bigger menu words and buttons, Lob no longer sits on top of Jump, and the top bar is never cut off.',
     'New Flashes slider next to Screen Shake in Settings, for softer or no screen flashes.'];
-const GAME_VERSION = 242;
+const GAME_VERSION = 243;
 const UPDATES = [
+  [243, 'Overnight UI refinements', ['Menu and dialog buttons on touch screens are now 44px tall, so Back, Start over, Play the quarterfinal and Done are easier to tap on a phone.', 'Section pages now end above the bottom dock, so Locker, Shop, Career, Quests, Settings and the Leaderboard no longer slide under it.', 'Scrollable pages and dialogs show a slim pixel scrollbar, so it is clear when more content is below the fold.', 'The Locker preview and kit row shrink to fit laptop and phone screens, the Timeout menu is more compact on phones, and tab, kit and top-bar buttons are bigger for touch.']],
   [242, 'Straight onto the court', ['Pressing Play now closes the menu in pixel blocks, shows the matchup, and opens straight onto the court. It is shorter, there is no flash or shake, and a tap or key still skips it.', 'Splatters work again: paint flies, lands on the floor and the backboard, drips and fades. A dunked-on player stays a puddle until the next point.', 'Greens are redrawn in pixels: the release star, the burning ball, the glow around the shooter and the tower of light at the rim.', 'Every ball trail, score effect and power-up is now drawn in the same pixels as the court, and arc, ring and dot shot meters are built from blocks.']],
   [241, 'Every pixel in place', ['Shot meters, pop-ups, power-up cards, the pause screen and every menu box are now drawn on the pixel grid with a pixel font.', 'The swipe between points is built from pixel blocks and covers wide screens edge to edge.', 'Halftime is rebuilt: both scores, faces, top scorers and stat bars, with a countdown to the second half.', 'The court is drawn with less work per frame, so every map runs smoother.']],
   [240, 'Sprites everywhere', ['Quests, your career stats and the Settings help buttons now have their own pixel sprites.', 'New players get a proper welcome, with a bouncing ball.']],
@@ -14550,7 +14551,7 @@ const UPDATES = [
   [47, 'Polish Drop', ['Custom title cards for every court, better blocks, behind-the-back passes, real power-up icons and ice blocks.']],
   [46, 'New Look', ['A full UI revamp, court celebrations, and baskets that always count.']],
 ];
-const UPD_DATES = {242: '2026-12-25', 241: '2026-12-26', 240: '2026-12-26', 239: '2026-12-26', 238: '2026-12-25', 237: '2026-12-25', 236: '2026-12-25', 235: '2026-12-24', 234: '2026-12-24', 233: '2026-12-24', 232: '2026-12-24', 231: '2026-12-23', 230: '2026-12-23', 229: '2026-12-17', 228: '2026-12-16', 227: '2026-12-16', 226: '2026-12-16', 225: '2026-12-16', 224: '2026-12-15', 223: '2026-12-15', 222: '2026-12-15', 221: '2026-12-14', 220: '2026-12-14', 219: '2026-12-14', 218: '2026-12-14', 217: '2026-12-14', 216: '2026-12-14', 215: '2026-12-14', 214: '2026-12-14', 213: '2026-12-13', 212: '2026-12-13', 211: '2026-12-12', 210: '2026-12-12', 209: '2026-12-12', 208: '2026-12-12', 207: '2026-12-12', 206: '2026-12-12', 204: '2026-12-12', 203: '2026-12-07', 202: '2026-12-07', 201: '2026-12-07', 200: '2026-12-07', 199: '2026-12-07', 198: '2026-12-07', 197: '2026-12-07', 195: '2026-12-07', 194: '2026-12-07', 192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
+const UPD_DATES = {243: '2026-12-26', 242: '2026-12-25', 241: '2026-12-26', 240: '2026-12-26', 239: '2026-12-26', 238: '2026-12-25', 237: '2026-12-25', 236: '2026-12-25', 235: '2026-12-24', 234: '2026-12-24', 233: '2026-12-24', 232: '2026-12-24', 231: '2026-12-23', 230: '2026-12-23', 229: '2026-12-17', 228: '2026-12-16', 227: '2026-12-16', 226: '2026-12-16', 225: '2026-12-16', 224: '2026-12-15', 223: '2026-12-15', 222: '2026-12-15', 221: '2026-12-14', 220: '2026-12-14', 219: '2026-12-14', 218: '2026-12-14', 217: '2026-12-14', 216: '2026-12-14', 215: '2026-12-14', 214: '2026-12-14', 213: '2026-12-13', 212: '2026-12-13', 211: '2026-12-12', 210: '2026-12-12', 209: '2026-12-12', 208: '2026-12-12', 207: '2026-12-12', 206: '2026-12-12', 204: '2026-12-12', 203: '2026-12-07', 202: '2026-12-07', 201: '2026-12-07', 200: '2026-12-07', 199: '2026-12-07', 198: '2026-12-07', 197: '2026-12-07', 195: '2026-12-07', 194: '2026-12-07', 192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
 const updDate = v => { if (UPD_DATES[v]) return UPD_DATES[v]; if (v < 63) return ''; for (let x = v + 1; x <= GAME_VERSION; x++) if (UPD_DATES[x]) return UPD_DATES[x]; return ''; };
 const updFmt = iso => { if (!iso) return 'Before Nov 18, 2026'; const dt = new Date(iso + 'T12:00:00'), same = dt.toDateString() === new Date().toDateString(); return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + (same ? ' · Today' : ''); };
 function updCard([v, t, items], latest) {
@@ -16412,4 +16413,67 @@ html:not(#_):not(#_):not(#_):not(#_) body:has(#pause:not([hidden])) #toast{top:a
 .htr>i{height:calc(var(--k)*12);background:repeating-linear-gradient(90deg,transparent 0 8px,#151022 8px 10px),linear-gradient(var(--tc),var(--tc)) right/var(--w) 100% no-repeat,rgba(255,255,255,.1);box-shadow:none}.htr>i.r{background-position:0 0,left,0 0}
 .htc{margin:0;font:600 calc(var(--k)*14)/1.2 var(--pixel);color:#b8bce0}.htc b{color:#ffcf4a}
 @media (max-height:470px){html:not(#_):not(#_):not(#_):not(#_) body:not(.hxpage) #panel:has(.ht2) .sheet{padding:0 calc(var(--k)*14)!important;gap:4px!important;max-height:calc(100% - 6px)!important}#panel:has(.ht2) h2{margin:0!important;font-size:22px!important}.ht2{gap:4px}.htt{height:60px}.htt .htf{height:58px}.htt img{height:66px}.htt b{font-size:34px}.htn{padding-bottom:6px;font-size:13px}.htl>div{padding:2px 8px}.htl small{display:none}.htr{font-size:15px}.htr>span{font-size:13px}.htr .pxi{width:16px;height:16px}.htr>i{height:9px}.htc{font-size:12px}}
+</style>
+<style id="hhPx4">
+/* v243 Overnight UI refinements: section pages end above the dock, scrollbars are visible, Locker and Timeout fit short screens, touch targets are thumb-sized, and home buttons hidden behind a page leave the Tab order. */
+
+/* 1. full pages stop above the dock (dock = bottom 10u + 54u on desktop, 6px + 48px on phones) */
+html body.hxpage #panel{bottom:calc(var(--u)*70)}
+html body.hxpage #wrap.small #panel{bottom:60px}
+html body.hxpage #panel .sheet{padding-bottom:calc(var(--u)*6)!important}
+html body.hxpage #panelBody{padding-bottom:calc(var(--u)*14)}
+/* the home tiles behind an open page must not take focus or clicks */
+html body.hxpage #hx .hx-main{visibility:hidden}
+
+/* 2. visible pixel scrollbars on every scrolling surface, and overscroll stays inside it */
+html body #panel #panelBody,html body #panel .sheet,html body #pause .sheet,html body #over .sheet,html body #panel .lblist,html body #panel .shopgrid,html body #panel .gtabs{scrollbar-width:thin;scrollbar-color:#5a4d96 #120d22;overscroll-behavior:contain;scroll-padding-bottom:calc(var(--u)*14)}
+html body #panel #panelBody::-webkit-scrollbar,html body #panel .sheet::-webkit-scrollbar,html body #pause .sheet::-webkit-scrollbar,html body #over .sheet::-webkit-scrollbar,html body #panel .lblist::-webkit-scrollbar,html body #panel .shopgrid::-webkit-scrollbar,html body #panel .gtabs::-webkit-scrollbar{width:10px;height:10px}
+html body #panel #panelBody::-webkit-scrollbar-track,html body #panel .sheet::-webkit-scrollbar-track,html body #pause .sheet::-webkit-scrollbar-track,html body #over .sheet::-webkit-scrollbar-track,html body #panel .lblist::-webkit-scrollbar-track,html body #panel .shopgrid::-webkit-scrollbar-track,html body #panel .gtabs::-webkit-scrollbar-track,html body #panel #panelBody::-webkit-scrollbar-corner,html body #pause .sheet::-webkit-scrollbar-corner,html body #over .sheet::-webkit-scrollbar-corner{background:#120d22}
+html body #panel #panelBody::-webkit-scrollbar-thumb,html body #panel .sheet::-webkit-scrollbar-thumb,html body #pause .sheet::-webkit-scrollbar-thumb,html body #over .sheet::-webkit-scrollbar-thumb,html body #panel .lblist::-webkit-scrollbar-thumb,html body #panel .shopgrid::-webkit-scrollbar-thumb,html body #panel .gtabs::-webkit-scrollbar-thumb{background:#5a4d96;border:2px solid #120d22}
+html body #panel #panelBody::-webkit-scrollbar-thumb:hover,html body #panel .sheet::-webkit-scrollbar-thumb:hover,html body #pause .sheet::-webkit-scrollbar-thumb:hover,html body #over .sheet::-webkit-scrollbar-thumb:hover,html body #panel .lblist::-webkit-scrollbar-thumb:hover,html body #panel .shopgrid::-webkit-scrollbar-thumb:hover,html body #panel .gtabs::-webkit-scrollbar-thumb:hover{background:#ffb52e}
+
+/* 3. Locker: the preview gives back height so the kit row fits on laptops and in phone landscape */
+@media (min-height:431px){
+  html body #panel .gstage .lookpv{height:clamp(132px,18vh,210px)}
+  html body #panel .gar canvas.fxprev.gfx{height:clamp(64px,10vh,96px)}
+  html body #panel .gplate{padding-bottom:4px}
+}
+
+/* 4. thumb-sized tabs, kit slots and top-bar buttons on phone-sized layouts */
+html body #wrap.small #hx .hx-cbtn{width:40px;height:40px}
+html body #wrap.small #hx .hx-ver :is(.verbtn,.hx-on){min-height:32px;display:inline-flex;align-items:center}
+html body #wrap.small #panel .gtab{min-height:36px;padding:8px 10px;font-size:12px}
+html body #wrap.small #panel .gkp{width:36px;height:36px}
+html body #wrap.small #panel .gks{min-height:34px;padding:6px 4px}
+html body #wrap.small #panel .pgsw button{min-height:36px;box-sizing:border-box}
+html body #wrap.small #panel .qrr{min-height:32px}
+html body #wrap.small #panel .gmore{min-height:34px}
+html:not(#_):not(#_):not(#_) body #panel .gks:focus-visible{outline:3px solid #fff!important;outline-offset:-4px!important}
+
+/* 5. short screens: Locker side column and the Timeout sheet compact instead of hiding their last row */
+@media (max-height:430px){
+  html body #panel .gside1{padding:4px 8px 2px}
+  html body #panel .gstage .lookpv{height:96px}
+  html body #panel .gplate{padding-bottom:2px;margin-bottom:2px}
+  html body #panel .gplate small{display:none}
+  html body #panel .gkit{padding:4px 3px;gap:2px}
+  html body #panel .gkp{width:36px;height:36px}
+  html body #panel .gks{min-height:34px;padding:4px 3px;font-size:9px}
+}
+@media (max-height:470px){
+  html:not(#_):not(#_):not(#_):not(#_) body #pause .sheet{padding:calc(var(--k)*6) calc(var(--k)*14)!important}
+  html body #pause .pgrid2{gap:calc(var(--k)*12)}
+  html body #pause .pcol{gap:calc(var(--k)*5)}
+  html body #pause .row{gap:5px}
+  html body #pause .row .btn{padding-top:4px!important;padding-bottom:4px!important}
+  html body #pause .toggles{gap:4px}
+  html body #pause .toggles .tog{padding:4px 8px}
+  html body #pause .h3{margin:0}
+  html body #pause .pgoal{padding:5px 8px}
+  html body #pause .pteam{padding:4px 6px}
+  html body #pause .pteam b{font-size:26px}
+}
+
+/* 6. dock press feedback (no hover-only effects on touch) */
+html body #hx .hx-nav button:active{transform:translateY(1px)}
 </style>
