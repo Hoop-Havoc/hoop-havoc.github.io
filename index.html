@@ -10607,7 +10607,7 @@ function showOver(w) {
   if (O) { O.classList.remove('vwin', 'vlose', 'vtwo'); void O.offsetWidth; O.classList.add(myWin === false ? 'vlose' : myWin === true ? 'vwin' : 'vtwo'); O.style.setProperty('--wc', t.color);
     let fx = O.querySelector('.ofx'); if (!fx) { fx = document.createElement('div'); fx.className = 'ofx'; fx.setAttribute('aria-hidden', 'true'); O.prepend(fx); }
     fx.innerHTML = Array.from({ length: 36 }, (_, i) => `<i style="left:${Math.random() * 100}%;animation-delay:${(Math.random() * 1.2).toFixed(2)}s;animation-duration:${(1.8 + Math.random() * 1.6).toFixed(2)}s;background:${myWin === false ? 'rgba(170,190,230,.55)' : pick([t.color, '#ffd34d', '#ffffff', teams[1 - w].color])};--r:${Math.round(Math.random() * 360)}deg"></i>`).join('');
-    const cnt = (el, to) => { if (!el) return; const t0 = performance.now(); const f = now => { const k = Math.min(1, (now - t0) / 900); el.textContent = Math.round(to * (1 - (1 - k) ** 3)); if (k < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); };
+    const cnt = (el, to) => { if (!el) return; const t0 = performance.now(); const f = now => { const k = Math.max(0, Math.min(1, (now - t0) / 900)); el.textContent = Math.round(to * (1 - (1 - k) ** 3)); if (k < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); };
     cnt(fsL, teams[0].score); cnt(fsR, teams[1].score); }
   // box score: each stat gets a bar for each side, growing out from the middle
   const rows = [['Baskets', 'baskets'], ['Dunks', 'dunks'], ['Alley-oops', 'oops'], ['Deep shots', 'deep'], ['Greens', 'greens'], ['Blocks', 'blocks'], ['Steals', 'steals'], ['Best streak', 'best'], ['Biggest lead', 'lead']];
@@ -11374,7 +11374,7 @@ function unlocksBetween(a, b) { for (let l = a + 1; l <= b; l++) if (unlocksAt(l
 setTimeout(() => { try { if (SV.garSeenL === undefined) { SV.garSeenL = lvlInfo().L; persist(); } lockerDot(); } catch (e) {} }, 300);
 const levelCoins = L => Math.round((40 + 7.5 * L) / 5) * 5;   // v217: half what it was. Level 10: 115, level 30: 265
 var matchCoins0 = null;
-function coinCount(el, from, to, fmt, dur = 1100) { if (!el) return; const t0 = performance.now(); const f = now => { const k = Math.min(1, (now - t0) / dur), e = 1 - (1 - k) ** 3; el.innerHTML = fmt(Math.round(from + (to - from) * e)); if (k < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); }
+function coinCount(el, from, to, fmt, dur = 1100) { if (!el) return; const t0 = performance.now(); const f = now => { const k = Math.max(0, Math.min(1, (now - t0) / dur)), e = 1 - (1 - k) ** 3; el.innerHTML = fmt(Math.round(from + (to - from) * e)); if (k < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); }
 function gainXP(n) {
   if (autoPlay) return; n = Math.round(n * 1.125);   // 1.5x the old rate
   const b = lvlInfo().L; grandL(); SV.xp += n; SV.coins = coinsOf() + Math.max(1, Math.round(n * 0.45)); const a = lvlInfo().L; for (let L = b + 1; L <= a; L++) SV.coins += levelCoins(L); persist();   // v217: coins for playing (0.45 per XP), and a level-up bonus that grows with the level
