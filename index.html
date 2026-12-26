@@ -1642,7 +1642,7 @@ function startRound(fresh = true) {
   if (fresh && round === 1 && !attract && !tutorial() && !(net && net.ready && !net.host) && !(autoPlay && autoGames > 1)) pregame = { t: 0, dur: autoPlay ? 3.2 : 4.4 };
   if (!attract && !practice() && fresh) setTimeout(() => { for (const p of players) if (Math.random() < 0.7) react(p, pick(['clap', 'stretch', 'bounce', 'clap']), 1.1); }, 30);   // warm-ups during the intro card
   if (!attract && mode !== 4 && !SV.maps.includes(court.deco)) { SV.maps.push(court.deco); persist(); if (SV.maps.length >= 12) unlock('maps'); }
-  goldenRound = !attract && !practice() && (rules().golden || !chaos && goalCount > 0 && Math.random() < 0.12);   // every so often: a golden ball worth double
+  goldenRound = !attract && !practice() && !rules().nogold && (rules().golden || !chaos && goalCount > 0 && Math.random() < 0.12);   // every so often: a golden ball worth double
   if (!attract && !practice() && goalCount > 0 && !(isMatchPoint(0) && isMatchPoint(1))) for (let i = 0; i < 2; i++) if (isMatchPoint(i)) { const D = teams[1 - i]; afterIntro(() => { if (state === 'play' || state === 'intro') { pop('DE-FENSE! DE-FENSE!', W / 2, 160, D.color); roar(1.2, 0.08); } }, 400); }   // v216: the crowd begs for a stop
   if (goldenRound) afterIntro(() => { goldQ = { t: 0, name: 'Golden ball', desc: 'Every basket gets +2 this point.', c: '#ffd34d', tag: 'Bonus' }; }, 120);   // v220: shown once the court title is done, not on top of it
   if (tutorial()) { teams[1].cpu = tutCast() === 'block'; }
@@ -5559,8 +5559,8 @@ function scored(ti, hp) {
   blockReplay = null;
   const _was = teams[ti].score, _opp = teams[1 - ti].score;
   ball.airChk = false;
-  const B0 = teams[1 - ti].score; teams[ti].score += pts; goalCount++; teams[ti].pop = 1; music.crash = true;
-  if (!attract && hp && isFinite(hp.cx)) { ctx.font = '700 26px ' + DISPLAY; pops.push({ txt: '+' + pts, x: hp.cx, y: (hp.rimY || 300) - 46, c: teams[ti].color, t: 0, w: 40, plus: 1 }); }
+  const B0 = teams[1 - ti].score; pts = xPts(ti, pts, sh !== -1 && sh !== ti); teams[ti].score += pts; goalCount++; teams[ti].pop = 1; music.crash = true;
+  if (!attract && pts && !(contest && contest.kind === 'rush') && hp && isFinite(hp.cx)) { ctx.font = '700 26px ' + DISPLAY; pops.push({ txt: '+' + pts, x: hp.cx, y: (hp.rimY || 300) - 46, c: teams[ti].color, t: 0, w: 40, plus: 1 }); }
   if (!attract && !practice()) {
     const A = teams[ti], B = teams[1 - ti], now = A.score - B.score;
     A.stats.lead = Math.max(A.stats.lead || 0, now);
@@ -5617,7 +5617,7 @@ function scored(ti, hp) {
         setTimeout(() => { if (sum >= 30) say('A perfect thirty!', true); else if (sum >= 27) say(`${sum}! The judges loved it.`, true); else say(`${sum} points.`, true); tone(sum >= 27 ? 880 : 520, 0.25, 'triangle', 0.06); }, 1300);
       } else { contest.log.push(['No Dunk', 0]); contest.last = null; pop('DUNKS ONLY!', W / 2, 250, '#ff4f6d'); }
       contest.n++;
-    } else {
+    } else if (contest.kind === 'rush') rushScore(hp); else {
       const isDeep = !ball.dunk && !ball.oop && Math.abs(ball.shotX - hp.boardX) > DEEP, v = isDeep ? 3 + (ball.green ? 1 : 0) : 0;
       contest.total += v; if (isDeep) contest.makes++;
       pop(v ? `+${v}` : 'GET BEHIND THE LINE!', hp.cx, hp.rimY - 96, v ? '#5dff7a' : '#ff4f6d');
@@ -5650,7 +5650,7 @@ function scored(ti, hp) {
   if (banner.big) { roar(2.2, 0.14); crowdJump = 1.6; }
   if (!attract && !tutorial() && !practice() && !(net && net.ready && !netHost())) { const big = !!(ball.dunk || ball.green || banner.big); for (const T of [ti, 1 - ti]) if (teams[T].cpu && Math.random() < (T === ti ? (big ? 0.75 : 0.45) : 0.2)) setTimeout(() => { try { botEmote(T, T === ti); } catch (e) {} }, T === ti ? 700 : 1100); }   // v209: bots celebrate (and sulk) with real emotes
   if (crowdMap() && !attract && !tutorial()) { crowdJump = Math.max(crowdJump, 1); if (!banner.big) crowdSay('score'); for (let i = 0; i < 30; i++) spark(rand(40, W - 40), rand(190, 300), pick(MAP_PAL[court.deco] || ['#ffd34d', '#ffffff']), rand(-60, 60), rand(-260, -120), true); }   // the stands go up on every bucket
-  state = 'scored'; stateT = tutorial() ? 1.7 : practice() ? (contest ? (contest.kind === 'three' ? 0.9 : 2.9) : 2.4) : 3;
+  state = 'scored'; stateT = tutorial() ? 1.7 : practice() ? (contest ? (contest.kind !== 'dunk' ? 0.9 : 2.9) : 2.4) : 3;
   if (sh === ti && ball.green && !contest) stateT = Math.max(stateT, practice() ? 3.4 : ['lava', 'jungle', 'water', 'egypt', 'haunted', 'roof', 'sky'].includes(court.deco) ? 4.3 : 3.8);   // the long celebrations get room to play timeScale = 0.35;   // the tutorial gets you back to it faster shake = Math.max(shake, 8); crowdJump = 1;
   for (let i = 0; i < 40; i++) spark(hp.cx, hp.rimY + 20, pick(['#ffc83d', teams[ti].color, '#ffffff']), rand(-260, 260), rand(-420, 40), true);
   hiss(0.35, 0.09); setTimeout(() => tone(150, 0.55, 'sawtooth', 0.06), 120);
@@ -5964,7 +5964,7 @@ function drawPregame() {
     ctx.save(); ctx.globalAlpha = out * ik; ctx.translate(0, (1 - ik) * 60);
     { const EX2 = OXP / scale + 40; ctx.fillStyle = 'rgba(10,6,20,.82)'; ctx.fillRect(-EX2, 380, W + EX2 * 2, 112); ctx.fillStyle = MUSTARD; ctx.fillRect(-EX2, 380, W + EX2 * 2, 4); }
     const modeName = inTour() ? ('Tournament ' + BRK_RND[brk.round].toLowerCase() + ': ' + niceName(teams[1].name)) : daily ? 'Daily challenge' : contest ? 'Contest' : net && net.ready ? 'Online game' : autoPlay ? 'CPU vs CPU' : mode === 2 ? 'Multiplayer' : 'Vs the CPU';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `28px ${DISPLAY}`; ctx.fillStyle = CREAM; ctx.fillText(`${modeName}, first to ${WIN}${rules().by2 ? ', win by 2' : ''}`, W / 2, 410);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `28px ${DISPLAY}`; ctx.fillStyle = CREAM; ctx.fillText(`${xName() || modeName}, ${xFirst()}${rules().by2 ? ', win by 2' : ''}`, W / 2, 410);
     const tags = [solo() ? '1 on 1' : players.filter(p => p.team === 0).length + ' on ' + players.filter(p => p.team === 1).length];
     [['big', 'Big heads'], ['lowg', 'Low gravity'], ['highg', 'Heavy gravity'], ['turbo', 'Turbo'], ['slow', 'Slow motion'], ['nopow', 'No power-ups'], ['frenzy', 'Power-up frenzy'], ['quick', 'Quick game'], ['mercy', 'Mercy rule'], ['samecourt', 'One court'], ['plain', 'Plain points'], ['golden', 'Golden every point'], ['allhavoc', 'Havoc every point'], ['nohavoc', 'No Havoc']].forEach(([k, l]) => rules()[k] && tags.push(l));
     ctx.font = `700 13px ${TEXT}`; const ws = tags.map(x => ctx.measureText(x).width + 24), tw2 = ws.reduce((x, y) => x + y + 8, -8); let xx = W / 2 - tw2 / 2;
@@ -6427,7 +6427,7 @@ function drawBackground0() {
     // LED board along the baseline, scrolling
     ctx.fillStyle = '#07080d'; ctx.fillRect(0, GROUND - 28, W, 28);
     ctx.save(); ctx.beginPath(); ctx.rect(0, GROUND - 26, W, 24); ctx.clip();
-    const msg = [['Hoop Havoc', '#ffffff'], [(solo() ? '1v1, ' : '') + 'First To ' + WIN, '#ffc83d'], [niceName(teams[0].name), teams[0].color], ['Vs', '#9aa0b8'], [niceName(teams[1].name), teams[1].color]];
+    const msg = [['Hoop Havoc', '#ffffff'], [(solo() ? '1v1, ' : '') + (xName() || 'First To ' + WIN), '#ffc83d'], [niceName(teams[0].name), teams[0].color], ['Vs', '#9aa0b8'], [niceName(teams[1].name), teams[1].color]];
     const led = ledStrip(msg), lw = led.lw; let lx = -((time * 70) % lw);
     for (; lx < W; lx += lw) ctx.drawImage(led, lx, GROUND - 26, lw, 24);
     ctx.restore(); ctx.textBaseline = 'alphabetic';
@@ -8309,7 +8309,7 @@ function drawHUD() {
   }
   // middle: the target, and a possession arrow like a real arena board
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = MUTED; ctx.font = `600 13px ${TEXT}`;
-  ctx.fillText(practice() ? 'Practice' : solo() ? `1v1 To ${WIN}` : `To ${WIN}`, cx, by + 15);
+  { const g = xGoalHud(); if (g) { ctx.fillStyle = g[1]; ctx.font = `700 ${g[2]}px ${TEXT}`; ctx.fillText(g[0], cx, by + 15, midW - 4); } else ctx.fillText(practice() ? 'Practice' : solo() ? `1v1 To ${WIN}` : `To ${WIN}`, cx, by + 15); }
   for (let i = 0; i < 2; i++) {
     const d = i ? 1 : -1, ax = cx + d * 12, ay = by + 33;
     ctx.fillStyle = hold === i ? MUSTARD : 'rgba(255,240,207,.15)';
@@ -10495,18 +10495,18 @@ function togglePause() {
   paused = !paused; const pauseEl = $('pause'); if (pauseEl) pauseEl.hidden = !paused; setTimeout(() => { try { syncPrac(true); } catch (e) {} }, 0);
   if (paused) {
     const pauseInfo = $('pauseInfo'), pauseKeys = $('pauseKeys'), pauseScore = $('pauseScore'), bRestart = $('bRestart'), bResume = $('bResume');
-    const inf = []; if (!practice()) { inf.push(inTour() ? 'Tournament ' + BRK_RND[brk.round].toLowerCase() : daily ? 'Daily challenge' : net && net.ready ? 'Online' : autoPlay ? 'CPU vs CPU' : mode === 2 ? 'Multiplayer' : contest ? 'Contest' : 'Vs the CPU'); inf.push('first to ' + WIN); if (rules().by2) inf.push('win by 2'); if (chaos && HAVOC[chaos]) inf.push('Havoc round: ' + HAVOC[chaos].name + (chaos2 && HAVOC[chaos2] ? ' + ' + HAVOC[chaos2].name : '') + ', +1 a basket'); if (goldenRound) inf.push('golden ball: +2 a basket'); }
+    const inf = []; if (!practice()) { inf.push(inTour() ? 'Tournament ' + BRK_RND[brk.round].toLowerCase() : daily ? 'Daily challenge' : net && net.ready ? 'Online' : autoPlay ? 'CPU vs CPU' : mode === 2 ? 'Multiplayer' : contest ? 'Contest' : 'Vs the CPU'); if (xName()) inf.push(xName()); inf.push('first to ' + WIN); if (rules().by2) inf.push('win by 2'); if (chaos && HAVOC[chaos]) inf.push('Havoc round: ' + HAVOC[chaos].name + (chaos2 && HAVOC[chaos2] ? ' + ' + HAVOC[chaos2].name : '') + ', +1 a basket'); if (goldenRound) inf.push('golden ball: +2 a basket'); }
     if (pauseInfo) pauseInfo.innerHTML = inf.filter(x => !/^first to/i.test(x)).map(x => `<span class="pchip">${x.replace(/^./, m => m.toUpperCase())}</span>`).join('') + `<span class="pchip" data-keep>v${GAME_VERSION}</span>`;
     if (bRestart) bRestart.hidden = inTour();   // no restarting a tournament game: win it or lose it
     const key = (k, t) => `<span><kbd>${k}</kbd> ${t}</span>`;
-    const goal = tutorial() ? 'Finish this lesson. Back and Next move between lessons.' : contest ? (contest.kind === 'dunk' ? `Dunk ${Math.min(contest.n + 1, contest.max)} of ${contest.max}. Score so far: ${contest.total}. Bronze 90, silver 110, gold 130.` : `Makes ${contest.makes} of ${contest.shots}. ${Math.max(0, Math.ceil(contest.t))} seconds left.`)
+    const goal = tutorial() ? 'Finish this lesson. Back and Next move between lessons.' : contest ? (contest.kind === 'dunk' ? `Dunk ${Math.min(contest.n + 1, contest.max)} of ${contest.max}. Score so far: ${contest.total}. Bronze 90, silver 110, gold 130.` : `${contest.kind === 'rush' ? `Score ${contest.total}. Greens add time.` : `Makes ${contest.makes} of ${contest.shots}.`} ${Math.max(0, Math.ceil(contest.t))} seconds left.`)
       : daily ? `Daily challenge: ${daily.goal[1]}.` : inTour() ? `Tournament ${BRK_RND[brk.round].toLowerCase()}: win to move on, lose and you're out.` : practice() ? 'Free shooting. Turn on Big green to learn the timing.' : autoPlay ? 'Sit back: CPU vs CPU plays on its own.'
       : `First to ${WIN}${rules().by2 ? ', win by 2' : ''}.`;
-    const goal2 = typeof modeX !== 'undefined' && modeX ? ({ party: `Power Party: grab the power-ups. First to ${WIN}.`, chaos: `Havoc Mode: every point is a Havoc round. First to ${WIN}.`, gauntlet: `Gauntlet, win ${(gaunt.n || 0) + 1}: first to ${WIN}. One loss ends the run.` })[modeX] : null;
+    const goal2 = typeof modeX !== 'undefined' && modeX ? ({ party: `Power Party: grab the power-ups. First to ${WIN}.`, chaos: `Havoc Mode: every point is a Havoc round. First to ${WIN}.`, gauntlet: `Gauntlet, win ${(gaunt.n || 0) + 1}: first to ${WIN}. One loss ends the run.` })[modeX] || (xm() && xm().goal) : null;
     if (pauseInfo) pauseInfo.insertAdjacentHTML('afterbegin', `<div class="pgoal"><b>Goal</b><span>${goal2 || goal}</span></div>`);
     if (pauseKeys) pauseKeys.innerHTML = isTouch ? '' : mode !== 2 || (net && net.ready) ? `<div><b style="color:${teams[0].color}">You</b>${key('W, I or ↑', 'hop, hold to shoot')}${key('A D, J L or ← →', 'steer')}${key('E or O', 'lob')}${key('Q or U', 'pass')}</div>` : `<div><b style="color:${teams[0].color}">Left</b>${key('W', 'hop, hold to shoot')}${key('E', 'lob')}${key('Q', 'pass')}</div>` + (mode === 2 && !(net && net.ready) ? `<div><b style="color:${teams[1].color}">Right</b>${key('I or ↑', 'hop, hold to shoot')}${key('J L or ← →', 'steer')}${key('O', 'lob')}${key('U', 'pass')}</div>` : '');
     const tb = i => `<div class="pteam" style="--tc:${escH(teams[i].color)}"><span>${escH(niceName(teams[i].name))}</span><b>${escH(teams[i].score)}</b></div>`;
-    if (pauseScore) pauseScore.innerHTML = practice() ? `<div class="pcourt">${niceName(court.name)}</div>` : `${tb(0)}<div class="pmid"><small>${niceName(court.name)}</small><small>First to ${escH(WIN)}</small></div>${tb(1)}`; 
+    if (pauseScore) pauseScore.innerHTML = practice() ? `<div class="pcourt">${niceName(court.name)}</div>` : `${tb(0)}<div class="pmid"><small>${niceName(court.name)}</small><small>${xName() || `First to ${escH(WIN)}`}</small></div>${tb(1)}`; 
     if (bResume) bResume.focus(); }
 }
 function pauseTitleCard() {
@@ -10541,7 +10541,7 @@ function themePause() {
   let slot = $('pTitleSlot'); if (!slot) { slot = document.createElement('div'); slot.id = 'pTitleSlot'; $('pauseTitle').after(slot); }
   slot.replaceChildren(pauseTitleCard());
   $('pauseKeys').innerHTML = pauseControls();
-  const mid = $('pauseScore').querySelector('.pmid'); if (mid) mid.innerHTML = `<small>First to ${WIN}</small>`;
+  const mid = $('pauseScore').querySelector('.pmid'); if (mid) mid.innerHTML = `<small>${xName() || `First to ${WIN}`}</small>`;
 }
 { const _tp = togglePause; togglePause = function () { _tp.apply(this, arguments); if (paused && !$('pause').hidden) try { themePause(); if (!$('pPow')) { const tg = $('pause').querySelector('.toggles'); if (tg) { tg.insertAdjacentHTML('afterend', '<button type="button" class="btn alt pgbtn" id="pPow"><b>Power-up guide</b></button>'); $('pPow').onclick = () => openPowerGuide(); } } } catch (e) {} }; }
 addEventListener('keydown', e => {   // arrow keys walk the buttons of whatever screen is up: pause, a panel, the results, or the main menu
@@ -11233,41 +11233,36 @@ function homeX() {   // the home screen, rebuilt: a top bar, a big Play now tile
   const ic = { tour: '<path d="M7 4h10v4a5 5 0 0 1-10 0zM5 5H3v2a3 3 0 0 0 3 3M19 5h2v2a3 3 0 0 1-3 3M12 13v4M8 20h8"/>', multi: '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5M15 15c3 0 6 1.5 6 4"/>', prac: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>' };
   const x = document.createElement('div'); x.id = 'hx'; x.dataset.keep = '';
   x.innerHTML = `<header class="hx-top"><div class="hx-logo">Hoop <span>Havoc</span></div><span class="hx-ver"></span>
-    <nav class="hx-nav" aria-label="Home"><button type="button" class="on" data-x="play">Play</button><button type="button" data-x="locker">Locker</button><button type="button" data-x="shop">Shop</button><button type="button" data-x="career">Career</button><button type="button" data-x="lb">Leaderboard</button><button type="button" data-x="settings">Settings</button></nav>
+    <nav class="hx-nav" aria-label="Home"><i class="hx-ind" aria-hidden="true"></i>${[['home', 'Home', 'home'], ['modes', 'Modes', 'pad'], ['locker', 'Locker', 'shirt'], ['shop', 'Shop', 'bag'], ['career', 'Career', 'star'], ['quests', 'Quests', 'book']].map(([k, n, i]) => `<button type="button" data-x="${k}">${pxIconImg(i)}${n}</button>`).join('')}</nav>
     <div class="hx-me"></div></header>
     <div class="hx-main"><section class="hx-left">
-      <button type="button" class="hx-hero" data-x="play">${ball}<small>Quick match</small><b>Play now</b><span class="hx-sub" id="hxSub"></span></button>
+      <div class="hx-play"><button type="button" class="hx-hero" data-x="play">${ball}<small>Quick match</small><b>Play now</b><span class="hx-sub" id="hxSub"></span></button>
+        <div class="hx-set" role="group" aria-label="Match setup"><span class="hx-setup"></span><button type="button" data-x="court">Court</button><button type="button" data-x="rules">Rules</button><button type="button" data-x="foe" class="hx-foe" title="Rival colour">Rival</button></div></div>
       <div class="hx-tiles">
-        <button type="button" class="hx-tile" data-x="tour"><svg viewBox="0 0 24 24" style="stroke:#ffc53d" aria-hidden="true">${ic.tour}</svg><b>Tournament</b><small id="hxTour"></small></button>
-        <button type="button" class="hx-tile" data-x="multi"><svg viewBox="0 0 24 24" style="stroke:#7fd4ff" aria-hidden="true">${ic.multi}</svg><b>Multiplayer</b><small>Same device or online</small></button>
-        <button type="button" class="hx-tile" data-x="prac"><svg viewBox="0 0 24 24" style="stroke:#5dff7a" aria-hidden="true">${ic.prac}</svg><b>Practice</b><small>Work on your greens</small></button>
-        <button type="button" class="hx-tile" data-x="modes"><svg viewBox="0 0 24 24" style="stroke:#ff8fcf" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg><b>More modes</b><small>Party modes and contests</small></button>
+        <button type="button" class="hx-tile" data-x="today"><b>Mode of the day</b><small></small></button>
+        <button type="button" class="hx-tile" data-x="tour"><b>Tournament</b><small id="hxTour"></small></button>
+        <button type="button" class="hx-tile" data-x="multi"><b>Multiplayer</b><small>Same device or online</small></button>
+        <button type="button" class="hx-tile" data-x="prac"><b>Practice</b><small>Work on your greens</small></button>
       </div>
     </section>
     <aside class="hx-right">
       <div class="hx-card"><div class="hx-ch"><b id="hxLvl">Level 1</b><small id="hxXp"></small></div><div class="hx-bar"><i id="hxBarI"></i></div></div>
-      <div class="hx-card hx-next"><div class="hx-ch"><b>Next match</b></div><div class="hx-row"><span class="hx-setup"></span><button type="button" data-x="court">Court</button><button type="button" data-x="rules">Rules</button><button type="button" data-x="foe" class="hx-foe" title="Rival colour">Rival</button></div></div>
+      <button type="button" class="hx-card hx-qc" data-x="quests"><div class="hx-ch"><b>Daily quests</b></div><ul id="hxQ"></ul></button>
       <div class="hx-card hx-lbc"><div class="hx-ch"><b>Leaderboard</b><button type="button" class="hx-link" data-x="lb">See all</button></div><ol class="hx-lb" id="hxLb"><li class="hx-lbm">Loading…</li></ol></div>
     </aside></div>`;
   menu.appendChild(x);
-  { const me = x.querySelector('.hx-me'); const cp = $('coinPill'), ac = $('bAcct'); if (cp) me.appendChild(cp); if (ac) me.appendChild(ac); }
+  { const me = x.querySelector('.hx-me'); const cp = $('coinPill'), ac = $('bAcct'); if (cp) me.appendChild(cp); if (ac) me.appendChild(ac); me.insertAdjacentHTML('beforeend', `<button type="button" class="hx-gear" data-x="settings" aria-label="Settings" title="Settings">${pxIconImg('gear')}</button>`); }
   { const st = $('bSetup'), v = $('bVer'), sl = x.querySelector('.hx-setup'), vs = x.querySelector('.hx-ver'); if (st && sl) sl.replaceWith(st); else if (st) x.querySelector('.hx-hero').after(st); if (v) vs.appendChild(v); }
-  const PAGES = ['locker', 'shop', 'career', 'lb', 'settings'];
-  const setNav = k => x.querySelectorAll('.hx-nav [data-x]').forEach(b => { const on = b.dataset.x === k; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false'); });
+  const PAGES = ['modes', 'locker', 'shop', 'career', 'quests', 'lb', 'settings'], nav = x.querySelector('.hx-nav');
+  const setNav = k0 => { const k = k0 === 'play' || !k0 ? 'home' : k0, all = [...nav.querySelectorAll('[data-x]')], ix = all.findIndex(b => b.dataset.x === k);
+    all.forEach((b, i) => { const on = i === ix; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+    nav.style.setProperty('--n', all.length); if (ix >= 0) nav.style.setProperty('--i', ix); nav.classList.toggle('none', ix < 0); x.querySelector('.hx-gear').classList.toggle('on', k === 'settings'); };
   const go = k => { tone(700, 0.04, 'triangle', 0.025); const click = id => { const b = $(id); if (b) b.click(); };
-    if (PAGES.includes(k)) {   // the top bar's sections open as full pages under the bar, not popups
-      document.body.classList.add('hxpage'); hxPageKey = k; setNav(k);
-      $('panel').dataset.page = k; if (k === 'locker') openLocker('team'); else if (k === 'shop') openShop(); else if (k === 'lb') openLeaderboard(); else if (k === 'career') openLocker('career'); else openLocker('settings');
-      $('panel').dataset.page = k; return; }
-    if (k === 'trophies') { go('career'); openLocker('trophies'); return; }
-    if (k === 'play' && document.body.classList.contains('hxpage')) { try { ballRoll(); } catch (e) {} setTimeout(() => closePanel(true), 120); return; }
-    if (k === 'play') click('b1p'); else if (k === 'multi') click('b2p'); else if (k === 'prac') startGame(3); else if (k === 'locker') openLocker(); else if (k === 'shop') openShop(); else if (k === 'lb') openLeaderboard();
-    else if (k === 'settings') openLocker('settings'); else if (k === 'trophies') openLocker('trophies'); else if (k === 'modes') click('bModes'); else if (k === 'court') click('bCourt'); else if (k === 'foe') { if (typeof openFoe === 'function') openFoe(); } else if (k === 'rules') click('bRules'); else if (k === 'how') click('bTut');
-    else if (k === 'tour') openBrk(); };
+    if (PAGES.includes(k)) { if (pgOn() && hxPageKey === k) { $('panelBody').scrollTop = 0; return; } openPage(k); return; }   // the dock opens full pages
+    if (k === 'home') goHome(); else if (k === 'play') click('b1p'); else if (k === 'today') openMode(xToday()); else if (k === 'multi') click('b2p'); else if (k === 'prac') startGame(3);
+    else if (k === 'court') click('bCourt'); else if (k === 'foe') { if (typeof openFoe === 'function') openFoe(); } else if (k === 'rules') click('bRules'); else if (k === 'how') click('bTut'); else if (k === 'tour') openBrk(); };
   x.addEventListener('click', e => { const b = e.target.closest('[data-x]'); if (b) go(b.dataset.x); });
   hxSetNav = setNav; try { syncFoeBtn(); } catch (e) {}
-  { const pg = k => () => { if (!document.body.classList.contains('hxpage')) return; hxPageKey = k; setNav(k); $('panel').dataset.page = k; };   // v210: opening the Shop or Settings from a pill moves the highlight too
-    const cp = $('coinPill'), ac = $('bAcct'); if (cp) cp.addEventListener('click', pg('shop')); if (ac) ac.addEventListener('click', pg('settings')); }
   const sync = () => { const I = lvlInfo(); $('hxLvl').textContent = `Level ${I.L}`; $('hxXp').textContent = I.max ? 'Max level' : `${I.cur} / ${I.need} XP`; $('hxBarI').style.width = (I.max ? 100 : 100 * I.cur / I.need) + '%';
     const chip = $('bSetup'), st = chip ? chip.textContent.trim() : '2v2, Pro'; $('hxSub').textContent = `${st.replace(', ', ' vs the CPU, ')}, first to ${(SV.rules || {}).quick ? 11 : 21}`;
     $('hxTour').textContent = brkLive() ? `Up next: the ${BRK_RND[SV.brk.round].toLowerCase()}` : 'Eight teams, three rounds'; };
@@ -12351,7 +12346,7 @@ function ballRoll() {
   document.body.appendChild(cov);
   const rc = cov.querySelector('.rc'), rb = cov.querySelector('.rb'), rsp = cov.querySelector('.rsp'), rsh = cov.querySelector('.rs'), re = cov.querySelector('.re'), rts = [], streak = cov.querySelector('.rstreak'); let lastCx = null;
   if (reduce) { cov.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300 }).onfinish = () => { cov.remove(); rollBusy = false; }; return; }
-  const D = 900, hold = 160, t0 = performance.now(), hist = []; let lastHit = -1;
+  const D = 520, hold = 50, t0 = performance.now(), hist = []; let lastHit = -1;
   const puff = (x, y, B) => { for (let k = 0; k < 6; k++) { const d = document.createElement('i'); d.className = 'rd'; const sz = B * (0.06 + Math.random() * 0.06); d.style.cssText = `left:${x}px;top:${y}px;width:${sz}px;height:${sz}px`; cov.appendChild(d); d.animate([{ transform: 'translate(-50%,-50%) scale(.4)', opacity: 0.7 }, { transform: `translate(${-50 - (60 + Math.random() * 120)}%, ${-50 - Math.random() * 160}%) scale(1.6)`, opacity: 0 }], { duration: 520, easing: 'cubic-bezier(.2,.7,.3,1)' }).onfinish = () => d.remove(); } };
   const step = now => {
     const vw = innerWidth, vh = innerHeight, B = Math.min(vh * 0.4, vw * 0.34), u = clamp((now - t0 - hold) / D, 0, 1), e = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
@@ -12761,7 +12756,7 @@ function openLocker(tab) {
     if ($('panel').dataset.page === 'career') { const sw = document.createElement('div'); sw.className = 'pgsw'; sw.setAttribute('role', 'tablist');
       sw.innerHTML = [['team', 'Team'], ['career', 'Stats'], ['trophies', 'Trophies']].map(([k, l]) => `<button type="button" role="tab" data-pgsw="${k}" aria-selected="${k === next}">${l}</button>`).join('');
       pb.insertBefore(sw, room); sw.querySelectorAll('[data-pgsw]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); openLocker(b.dataset.pgsw); })); } }
-  { const pg = document.body.classList.contains('hxpage') ? $('panel').dataset.page : null; garOnly = pg === 'locker' ? ['meter', 'colour', 'jersey', 'shoes', 'band', 'trail', 'scorefx', 'outfit'] : pg === 'career' ? ['team', 'ult', 'skills', 'star'] : null; if (garOnly && !garOnly.includes(garTab)) garTab = garOnly[0]; }
+  { const pg = document.body.classList.contains('hxpage') ? $('panel').dataset.page : null; garOnly = pg === 'locker' ? ['meter', 'colour', 'jersey', 'shoes', 'band', 'trail', 'scorefx', 'emote', 'outfit'] : pg === 'career' ? ['team', 'ult', 'skills', 'star'] : null; if (garOnly && !garOnly.includes(garTab)) garTab = garOnly[0]; }
   if (next === 'team') { try { garage(room); } catch (e) { console.warn(e); try { lockerCosmetics(room); } catch (e2) {} } }
 }
 function openLocker0(tab) {
@@ -13523,8 +13518,8 @@ addEventListener('keydown', e => {
   for (const ev of ['pointerdown', 'touchstart']) { b.addEventListener(ev, e => e.stopPropagation(), { passive: true }); pop2.addEventListener(ev, e => e.stopPropagation(), { passive: true }); }
   b.addEventListener('click', e => { if (pop2.hidden) fill(); pop2.hidden = !pop2.hidden; e.currentTarget.blur(); });
   pop2.addEventListener('click', e => {
-    if (e.target.closest('[data-emoshop]')) { pop2.hidden = true; toast('More emotes', 'Buy backflips, the moonwalk, ground pounds and more in the Shop, under Emotes.'); return; }
-    if (e.target.closest('[data-emoedit]')) { pop2.hidden = true; toast('Arrange your emotes', 'Open Settings and go to Controls to pick which emote sits in each slot and which key plays it.'); return; }
+    if (e.target.closest('[data-emoshop]')) { pop2.hidden = true; emoteStore('shop'); return; }
+    if (e.target.closest('[data-emoedit]')) { pop2.hidden = true; emoteStore('slots'); return; }
     const t = e.target.closest('[data-emo]'); if (!t) return; emoteFor(net && net.ready ? Math.max(0, netMyTeam()) : 0, t.dataset.emo); pop2.hidden = true; });
   setInterval(() => { const on = document.body.classList.contains('ingame') && !attract && mode !== 4 && $('menu').hidden; if (b.hidden === on) b.hidden = !on; if (!on && !pop2.hidden) pop2.hidden = true; }, 250); }
 // the Shop's Emotes tab
@@ -14288,12 +14283,13 @@ const PX_NOTES2 = [
     'The matchup screen shows the real players, in their own kits and looks.',
     'On phones: bigger menu words and buttons, Lob no longer sits on top of Jump, and the top bar is never cut off.',
     'New Flashes slider next to Screen Shake in Settings, for softer or no screen flashes.'];
-const GAME_VERSION = 246;
+const GAME_VERSION = 247;
 const UPDATES = [
+  [247, 'New ways to play', ['Seven new modes: Beat the Buzzer, Turf War, Hot Potato, Tug of War, Dunk War, Comeback and Green Rush. Most also work with two players on one device.', 'Every mode now lives on its own Modes page, with how to play, your best and a Surprise me button. The home screen picks a new mode every day.', 'Going from page to page is quick and smooth. Nothing covers the screen or eats your taps any more.', 'The menu is laid out again: match setup sits next to Play now, your daily quests are on the home screen, and Settings is the gear at the top.', 'Shop: the picture and the Buy button always stay on screen, and the list keeps its place after you buy. The coins button now opens the full Shop.', 'Locker: your emotes are in there now, and every shot meter shows its picture straight away.', 'The plus and pencil on the emote bar open your emotes in the middle of a game, and the game waits for you.', 'Popups you open from a page take you back to that page. New trophies and a new daily quest for the new modes.']],
   [246, 'Back on top', ['Fixed: Court, Rules, Rival, Tournament, More modes and every other popup opened behind the menu, so nothing on them could be pressed.']],
   [245, 'The way back', ['Fixed: opening the Shop, Locker, Career, Quests or Settings hid the bottom bar, so there was no way back without reloading.']],
-  [244, 'UI and animation revision', ['Every menu and dialog was checked: broken open/close wiring, wrong element IDs, missing hover and focus states, overlap and z-index layering between sheets, panels and the dock, awkward overflow on small screens, and janky or missing open, close, hover and press animations are fixed. Animations respect prefers-reduced-motion again.']],
-  [243, 'Overnight UI refinements', ['Menu and dialog buttons on touch screens are now 44px tall, so Back, Start over, Play the quarterfinal and Done are easier to tap on a phone.', 'Section pages now end above the bottom dock, so Locker, Shop, Career, Quests, Settings and the Leaderboard no longer slide under it.', 'Scrollable pages and dialogs show a slim pixel scrollbar, so it is clear when more content is below the fold.', 'The Locker preview and kit row shrink to fit laptop and phone screens, the Timeout menu is more compact on phones, and tab, kit and top-bar buttons are bigger for touch.']],
+  [244, 'Menu and animation revision', ['Every menu and dialog was checked: broken open/close wiring, wrong element IDs, missing hover and focus states, overlap and z-index layering between sheets, panels and the dock, awkward overflow on small screens, and janky or missing open, close, hover and press animations are fixed. Animations respect prefers-reduced-motion again.']],
+  [243, 'Overnight refinements', ['Menu and dialog buttons on touch screens are now 44px tall, so Back, Start over, Play the quarterfinal and Done are easier to tap on a phone.', 'Section pages now end above the bottom dock, so Locker, Shop, Career, Quests, Settings and the Leaderboard no longer slide under it.', 'Scrollable pages and dialogs show a slim pixel scrollbar, so it is clear when more content is below the fold.', 'The Locker preview and kit row shrink to fit laptop and phone screens, the Timeout menu is more compact on phones, and tab, kit and top-bar buttons are bigger for touch.']],
   [242, 'Straight onto the court', ['Pressing Play now closes the menu in pixel blocks, shows the matchup, and opens straight onto the court. It is shorter, there is no flash or shake, and a tap or key still skips it.', 'Splatters work again: paint flies, lands on the floor and the backboard, drips and fades. A dunked-on player stays a puddle until the next point.', 'Greens are redrawn in pixels: the release star, the burning ball, the glow around the shooter and the tower of light at the rim.', 'Every ball trail, score effect and power-up is now drawn in the same pixels as the court, and arc, ring and dot shot meters are built from blocks.']],
   [241, 'Every pixel in place', ['Shot meters, pop-ups, power-up cards, the pause screen and every menu box are now drawn on the pixel grid with a pixel font.', 'The swipe between points is built from pixel blocks and covers wide screens edge to edge.', 'Halftime is rebuilt: both scores, faces, top scorers and stat bars, with a countdown to the second half.', 'The court is drawn with less work per frame, so every map runs smoother.']],
   [240, 'Sprites everywhere', ['Quests, your career stats and the Settings help buttons now have their own pixel sprites.', 'New players get a proper welcome, with a bouncing ball.']],
@@ -14560,7 +14556,7 @@ const UPDATES = [
   [47, 'Polish Drop', ['Custom title cards for every court, better blocks, behind-the-back passes, real power-up icons and ice blocks.']],
   [46, 'New Look', ['A full UI revamp, court celebrations, and baskets that always count.']],
 ];
-const UPD_DATES = {246: '2026-12-26', 245: '2026-12-26', 244: '2026-12-26', 243: '2026-12-26', 242: '2026-12-25', 241: '2026-12-26', 240: '2026-12-26', 239: '2026-12-26', 238: '2026-12-25', 237: '2026-12-25', 236: '2026-12-25', 235: '2026-12-24', 234: '2026-12-24', 233: '2026-12-24', 232: '2026-12-24', 231: '2026-12-23', 230: '2026-12-23', 229: '2026-12-17', 228: '2026-12-16', 227: '2026-12-16', 226: '2026-12-16', 225: '2026-12-16', 224: '2026-12-15', 223: '2026-12-15', 222: '2026-12-15', 221: '2026-12-14', 220: '2026-12-14', 219: '2026-12-14', 218: '2026-12-14', 217: '2026-12-14', 216: '2026-12-14', 215: '2026-12-14', 214: '2026-12-14', 213: '2026-12-13', 212: '2026-12-13', 211: '2026-12-12', 210: '2026-12-12', 209: '2026-12-12', 208: '2026-12-12', 207: '2026-12-12', 206: '2026-12-12', 204: '2026-12-12', 203: '2026-12-07', 202: '2026-12-07', 201: '2026-12-07', 200: '2026-12-07', 199: '2026-12-07', 198: '2026-12-07', 197: '2026-12-07', 195: '2026-12-07', 194: '2026-12-07', 192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
+const UPD_DATES = {247: '2026-12-26', 246: '2026-12-26', 245: '2026-12-26', 244: '2026-12-26', 243: '2026-12-26', 242: '2026-12-25', 241: '2026-12-26', 240: '2026-12-26', 239: '2026-12-26', 238: '2026-12-25', 237: '2026-12-25', 236: '2026-12-25', 235: '2026-12-24', 234: '2026-12-24', 233: '2026-12-24', 232: '2026-12-24', 231: '2026-12-23', 230: '2026-12-23', 229: '2026-12-17', 228: '2026-12-16', 227: '2026-12-16', 226: '2026-12-16', 225: '2026-12-16', 224: '2026-12-15', 223: '2026-12-15', 222: '2026-12-15', 221: '2026-12-14', 220: '2026-12-14', 219: '2026-12-14', 218: '2026-12-14', 217: '2026-12-14', 216: '2026-12-14', 215: '2026-12-14', 214: '2026-12-14', 213: '2026-12-13', 212: '2026-12-13', 211: '2026-12-12', 210: '2026-12-12', 209: '2026-12-12', 208: '2026-12-12', 207: '2026-12-12', 206: '2026-12-12', 204: '2026-12-12', 203: '2026-12-07', 202: '2026-12-07', 201: '2026-12-07', 200: '2026-12-07', 199: '2026-12-07', 198: '2026-12-07', 197: '2026-12-07', 195: '2026-12-07', 194: '2026-12-07', 192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
 const updDate = v => { if (UPD_DATES[v]) return UPD_DATES[v]; if (v < 63) return ''; for (let x = v + 1; x <= GAME_VERSION; x++) if (UPD_DATES[x]) return UPD_DATES[x]; return ''; };
 const updFmt = iso => { if (!iso) return 'Before Nov 18, 2026'; const dt = new Date(iso + 'T12:00:00'), same = dt.toDateString() === new Date().toDateString(); return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + (same ? ' · Today' : ''); };
 function updCard([v, t, items], latest) {
@@ -14686,7 +14682,7 @@ function frameExtras(el) {
   if (contest && !contestOpen && state === 'play') {
     contest.t -= el;
     if (contest.t <= 0) {
-      if (contest.kind === 'three') { pop('TIME!', W / 2, 200, '#ff4f6d'); finishContest(); }
+      if (contest.kind !== 'dunk') { pop('TIME!', W / 2, 200, '#ff4f6d'); finishContest(); }
       else { contest.t = 9; contest.log.push(['Time Ran Out', 0]); contest.n++; pop('TIME!', W / 2, 200, '#ff4f6d'); tone(160, 0.4, 'square', 0.05); if (contest.n >= contest.max) finishContest(); else startRound(false); }
     }
   }
@@ -14802,7 +14798,7 @@ function drawExtras() {
   }
   if (contest && state !== 'replay') {
     const c = contest, tm = Math.max(0, Math.ceil(c.t));
-    const line = c.kind === 'dunk' ? `Dunk ${Math.min(c.n + 1, c.max)} Of ${c.max}     Total ${c.total}     0:${String(tm).padStart(2, '0')}` : `Score ${c.total}     Deep Makes ${c.makes}     ${Math.floor(tm / 60)}:${String(tm % 60).padStart(2, '0')}`;
+    const line = c.kind === 'dunk' ? `Dunk ${Math.min(c.n + 1, c.max)} Of ${c.max}     Total ${c.total}     0:${String(tm).padStart(2, '0')}` : c.kind === 'rush' ? `Score ${c.total}     In a row ${c.row || 0}     ${Math.floor(tm / 60)}:${String(tm % 60).padStart(2, '0')}` : `Score ${c.total}     Deep Makes ${c.makes}     ${Math.floor(tm / 60)}:${String(tm % 60).padStart(2, '0')}`;
     ctx.font = `600 17px ${TEXT}`; const w = ctx.measureText(line).width + 30;
     inkTag(W / 2 - w / 2, 76, w, 36, 12, INK); ctx.fillStyle = (c.kind === 'dunk' ? tm <= 3 : tm <= 10) ? '#ff7a7a' : CREAM;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(line, W / 2, 94.5); ctx.textBaseline = 'alphabetic';
@@ -14822,17 +14818,17 @@ function drawExtras() {
   }
 }
 // ---- contests ----
-function startContest(kind) { contest = { kind, n: 0, max: 5, t: kind === 'dunk' ? 9 : 60, total: 0, log: [], used: [], last: null, makes: 0, shots: 0 }; startGame(3, 21, 'contest'); }
+function startContest(kind) { contest = { kind, n: 0, max: 5, t: kind === 'dunk' ? 9 : kind === 'rush' ? 30 : 60, total: 0, log: [], used: [], last: null, makes: 0, shots: 0 }; startGame(3, 21, 'contest'); }
 function finishContest() {
   if (!contest || contestOpen) return;
   contestOpen = true; paused = true;
   const c = contest, k = c.kind, score = c.total, prev = (SV.best && SV.best[k]) || 0, isRec = score > prev;
   if (isRec) { SV.best[k] = score; persist(); }
   if (k === 'dunk') setTimeout(() => toast(score >= 130 ? 'Gold medal!' : score >= 110 ? 'Silver medal!' : score >= 90 ? 'Bronze medal!' : 'Keep practising', `${score} points from five dunks. Bronze 90, silver 110, gold 130.`), 400);
-  if (k === 'dunk' && score >= 100) unlock('dunk100'); if (k === 'three' && score >= 20) unlock('three20');
-  const xp = Math.round(k === 'dunk' ? score * 1.5 : score * 3); if (xp) gainXP(xp);
+  if (k === 'dunk' && score >= 100) unlock('dunk100'); if (k === 'three' && score >= 20) unlock('three20'); if (k === 'rush' && score >= 40) unlock('m_rush');
+  const xp = Math.round(k === 'dunk' ? score * 1.5 : k === 'rush' ? Math.min(150, score * 2) : score * 3); if (xp) gainXP(xp);
   const rows = c.log.map(([n, v], i) => `<div><em>Dunk ${i + 1}</em>${n}<span>${v} Points</span></div>`).join('');
-  openPanel(k === 'dunk' ? 'Dunk Contest' : '3-Point Shootout', `<div class="ht"><div class="sc">${score} Points</div><p>${isRec ? 'New personal best!' : `Personal best: ${prev}.`}${xp ? ` +${xp} XP.` : ''}</p>${k === 'dunk' ? `<div class="brk">${rows}</div>` : `<p>${c.makes} deep makes from ${c.shots} shots.</p>`}</div>`,
+  openPanel(k === 'dunk' ? 'Dunk Contest' : k === 'rush' ? 'Green Rush' : '3-Point Shootout', `<div class="ht"><div class="sc">${score} Points</div><p>${isRec ? 'New personal best!' : `Personal best: ${prev}.`}${xp ? ` +${xp} XP.` : ''}</p>${k === 'dunk' ? `<div class="brk">${rows}</div>` : k === 'rush' ? `<p>${c.greens || 0} greens, ${c.bestRow || 0} in a row at best.</p>` : `<p>${c.makes} deep makes from ${c.shots} shots.</p>`}</div>`,
     [['Go Again', () => startContest(k), 'red'], ['Menu', toMenu]]);
   say(isRec ? `${score} points. A new personal best!` : `${score} points.`, true);
 }
@@ -15126,7 +15122,7 @@ function questAfterGame(w) {
   if (attract || autoPlay || practice() || contest || (mode === 2 && !online) || !teams || !teams[0]) return;
   const Q = qState(), me = online ? Math.max(0, netMyTeam()) : 0, T = teams[me], O = teams[1 - me], S = T.stats || {}, won = w === me, tour = !online && inTour();
   const add = { games: 1, win: won ? 1 : 0, greens: S.greens || 0, dunks: (S.dunks || 0) + (S.oops || 0), blocks: S.blocks || 0, steals: S.steals || 0, deep: S.deep || 0, oops: S.oops || 0, points: T.score || 0,
-    blowout: won && T.score - O.score >= 10 ? 1 : 0, tourwin: won && tour ? 1 : 0, title: !online && brkFinalWin(w) ? 1 : 0, online: online ? 1 : 0, legend: won && !online && !tour && mode === 1 && diff === 'legend' ? 1 : 0 };
+    blowout: won && T.score - O.score >= 10 ? 1 : 0, tourwin: won && tour ? 1 : 0, title: !online && brkFinalWin(w) ? 1 : 0, modes: modeX ? 1 : 0, online: online ? 1 : 0, legend: won && !online && !tour && mode === 1 && diff === 'legend' ? 1 : 0 };
   Q.ws = won ? (Q.ws || 0) + 1 : 0;
   const fresh = [];
   for (const [c] of Q_KINDS) { const s = Q[c]; if (won && court && court.deco && !s.courts.includes(court.deco)) s.courts.push(court.deco);
@@ -15751,7 +15747,7 @@ const pxArena = (I) => ({
     if (i === 0) pFansDraw(ls[0].f1, 0.7);
     else if (i === 1) { pFansDraw(ls[1].f2); try { drawCrowdBubbles(); } catch (e) {} for (let q = 0; q < 5; q++) { const T0 = F2(time * 6) + q * 17, a = hash(T0); if (a > 0.45) continue; const x = pS(hash(T0 * 1.7) * W), y = pS(296 + hash(T0 * 2.9) * 130); ctx.fillStyle = '#fff'; ctx.fillRect(x - 1, y - 5, 2, 10); ctx.fillRect(x - 5, y - 1, 10, 2); if (crowdJump > 0.4) pxLight(x, y, 60, 0.5, '#ffffff'); }
       ctx.fillStyle = '#07050f'; ctx.fillRect(-300, GROUND - 34, 1560, 40); ctx.save(); ctx.beginPath(); ctx.rect(-300, GROUND - 32, 1560, 26); ctx.clip();
-      const led = ledStrip([['Hoop Havoc', '#fff3d6'], [(solo() ? '1v1, ' : '') + 'First To ' + WIN, '#ffb52e'], [niceName(teams[0].name), teams[0].color], ['Vs', '#9a8fc0'], [niceName(teams[1].name), teams[1].color]]), lw = led.lw; ctx.imageSmoothingEnabled = true; for (let lx = -300 - ((time * 60) % lw); lx < 1260; lx += lw) ctx.drawImage(led, pS(lx), GROUND - 32, lw, 24); ctx.imageSmoothingEnabled = false; ctx.restore(); pR(ctx, -300, GROUND - 34, 1560, 2, I ? '#7fd4ff' : '#ff9d3d'); pR(ctx, -300, GROUND - 6, 1560, 2, I ? '#2a5a8a' : '#5a2c3a'); }
+      const led = ledStrip([['Hoop Havoc', '#fff3d6'], [(solo() ? '1v1, ' : '') + (xName() || 'First To ' + WIN), '#ffb52e'], [niceName(teams[0].name), teams[0].color], ['Vs', '#9a8fc0'], [niceName(teams[1].name), teams[1].color]]), lw = led.lw; ctx.imageSmoothingEnabled = true; for (let lx = -300 - ((time * 60) % lw); lx < 1260; lx += lw) ctx.drawImage(led, pS(lx), GROUND - 32, lw, 24); ctx.imageSmoothingEnabled = false; ctx.restore(); pR(ctx, -300, GROUND - 34, 1560, 2, I ? '#7fd4ff' : '#ff9d3d'); pR(ctx, -300, GROUND - 6, 1560, 2, I ? '#2a5a8a' : '#5a2c3a'); }
     else if (!I) {   // the jumbotron runs a little show
       const m = F2(time / 5) % 3, t = time; ctx.fillStyle = '#1d1038'; ctx.fillRect(394, 92, 172, 52); if (m === 0) { ctx.globalAlpha = 0.75; ctx.fillStyle = teams[0].color; ctx.fillRect(394, 92, 86, 52); ctx.fillStyle = teams[1].color; ctx.fillRect(480, 92, 86, 52); ctx.fillStyle = '#fff3d6'; ctx.font = `34px ${DISPLAY}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(teams[0].score, 437, 120); ctx.fillText(teams[1].score, 523, 120); ctx.textBaseline = 'alphabetic'; }
       else if (m === 1) { const bx = 480 + Math.sin(t * 2) * 60, by = 134 - Math.abs(Math.sin(t * 4)) * 28; ctx.fillStyle = '#ff8a3d'; ctx.beginPath(); ctx.arc(bx, by, 9, 0, 7); ctx.fill(); ctx.fillStyle = '#4a1c10'; ctx.fillRect(bx - 9, by - 1, 18, 2); ctx.fillRect(bx - 1, by - 9, 2, 18); }
@@ -16274,6 +16270,309 @@ function pxCard(p, T, cw, ch, num) {
 wrap.addEventListener('scroll', () => { if (wrap.scrollTop || wrap.scrollLeft) wrap.scrollTo(0, 0); });
 
 
+// ================= v247: pages that open and close properly, a new menu, and eight new ways to play =================
+// ---- sprites for the new menu and modes (16 x 16, one letter per pixel) ----
+Object.assign(PXP, { L: '#5dff7a', M: '#2f9e4f', P: '#ff7ac8', V: '#8e5ad8', C: '#7fe3ff', Q: '#4a4180' });
+Object.assign(PXI, {
+  home: ['................', '.......KK.......', '......KRRK......', '.....KRRRRK.....', '....KRRRRRRK....', '...KRRRRRRRRK...', '..KRRRRRRRRRRK..', '.KRRRRRRRRRRRRK.', '.KKKWWWWWWWWKKK.', '...KWWWWWWWWK...', '...KWBBWKKKWK...', '...KWBBWKOKWK...', '...KWWWWKOKWK...', '...KWWWWKOKWK...', '...KKKKKKKKKK...', '................'],
+  pad: ['................', '................', '................', '...KKKK..KKKK...', '..KVVVVKKVVVVK..', '.KVVWVVVVVVYVVK.', '.KVWWWVVVVYVYVK.', '.KVVWVVVVVVYVVK.', 'KVVVVVVVVVVVVVVK', 'KVVVVVKKKKVVVVVK', 'KVVVVK....KVVVVK', 'KVVVK......KVVVK', '.KKK........KKK.', '................', '................', '................'],
+  shirt: ['................', '...KKK....KKK...', '...KRWK..KWRK...', '...KRWK..KWRK...', '...KRRWKKWRRK...', '...KRRRWWRRRK...', '..KKRRRRRRRRKK..', '..KRRRRRRRRRRK..', '..KRRWWWRRWRRK..', '..KRRRRWRWWRRK..', '..KRRRWRRRWRRK..', '..KRRWWWRRWRRK..', '..KRRRRRRRRRRK..', '..KDDDDDDDDDDK..', '..KKKKKKKKKKKK..', '................'],
+  bag: ['................', '.....KKKKKK.....', '....KK....KK....', '....K......K....', '..KKKKKKKKKKKK..', '..KYYYYYYYYYYK..', '..KYYKYYYYKYYK..', '..KYYKYYYYKYYK..', '..KYYYKYYKYYYK..', '..KYYYYKKYYYYK..', '..KYYYYYYYYYYK..', '..KYYYYYYYYYYK..', '..KOOOOOOOOOOK..', '..KOOOOOOOOOOK..', '..KKKKKKKKKKKK..', '................'],
+  star: ['.......KK.......', '......KYYK......', '......KYYK......', '.....KYWYYK.....', '.....KYWYYK.....', 'KKKKKKYWYYKKKKKK', 'KYYYYYWYYYYYYYOK', '.KYYYWYYYYYYYOK.', '..KYYYYYYYYYOK..', '...KYYYYYYYOK...', '...KYYYYYYYOK...', '..KYYYYKKYYYOK..', '..KYYYK..KYYOK..', '.KYYKK....KKOOK.', '.KKK........KKK.', '................'],
+  gear: ['................', '......KKKK......', '..KK.KGGGGK.KK..', '.KGGKKGGGGKKGGK.', '.KGGGGGGGGGGGGK.', '..KGGGGGGGGGGK..', '.KKGGGKKKKGGGKK.', 'KGGGGK....KGGGGK', 'KGGGGK....KGGGGK', '.KKGGGKKKKGGGKK.', '..KGGGGGGGGGGK..', '.KGGGGGGGGGGGGK.', '.KGGKKGGGGKKGGK.', '..KK.KGGGGK.KK..', '......KKKK......', '................'],
+  clock: ['....KK....KK....', '...KRRK..KRRK...', '....KKKKKKKK....', '...KKWWWWWWKK...', '..KWWWWKKWWWWK..', '.KWWWWWKKWWWWWK.', '.KWWWWWKKWWWWWK.', 'KWWWWWWKKWWWWWWK', 'KWWWWWWKKKKWWWWK', 'KWWWWWWWWWWWWWWK', '.KWWWWWWWWWWWWK.', '.KWWWWWWWWWWWWK.', '..KWWWWWWWWWWK..', '...KKWWWWWWKK...', '..KK.KKKKKK.KK..', '................'],
+  roller: ['................', '.KKKKKKKKKKKK...', 'KBBBBBBBBBBBBK..', 'KBWWBBBBBBBBBKK.', 'KBBBBBBBBBBBBKGK', 'KEEEEEEEEEEEEKGK', '.KKKKKKKKKKKKGK.', '......KGGGGGGGK.', '......KGKKKKKK..', '.....KKGKK......', '.....KRRRK......', '.....KRRRK......', '.....KRRRK......', '.....KDDDK......', '.....KDDDK......', '......KKK.......'],
+  bomb: ['...........YY...', '..........YRRY..', '.........K.YY...', '........K.......', '.....KKKKKK.....', '...KKGGQQQQKK...', '..KQGWGQQQQQQK..', '..KGWGQQQQQQQK..', '.KQGGQQQQQQQQQK.', '.KQQQQQQQQQQQQK.', '.KQQQQQQQQQQQQK.', '.KQQQQQQQQQQQQK.', '..KQQQQQQQQQQK..', '..KQQQQQQQQQQK..', '...KKQQQQQQKK...', '.....KKKKKK.....'],
+  rope: ['................', '................', '.......KK.......', '.......KRRKK....', '.......KRRRRKK..', '.......KRRRRRRK.', '.......KRRRRKK..', '.......KRRKK....', '.......KK.......', 'KKKKKKKKKKKKKKKK', 'KOSOSOSOSOSOSOSK', 'KSOSOSOSOSOSOSOK', 'KKKKKKKKKKKKKKKK', '................', '................', '................'],
+  slam: ['.....KKKKKK.....', '....KOOKOOOK....', '...KOOOKOOOOK...', '...KKKKKKKKKK...', '...KOOOKOOOOK...', '....KOOKOOOK....', '.....KKKKKK.....', 'Y..............Y', '.Y............Y.', 'KKKKKKKKKKKKKKKK', 'KRRRRRRRRRRRRRRK', 'KKKKKKKKKKKKKKKK', '..KWKWKWKWKWK...', '...KWKWKWKWK....', '....KWKWKWK.....', '.....KKKKK......'],
+  rise: ['................', '.........KKKKKK.', '.........KLLLLK.', '..........KLLLK.', '.........KLLLLK.', '........KLLLKLK.', '..KK...KLLLK....', '.KLLK.KLLLK.....', 'KLLLLKLLLK......', 'KLLLLLLLK.......', '.KKLLLLK........', '...KLLK.........', '....KK..........', '................', '................', '................'],
+  dice: ['................', '..KKKKKKKKKKKK..', '.KWWWWWWWWWWWWK.', '.KWKKWWWWWWKKWK.', '.KWKKWWWWWWKKWK.', '.KWWWWWWWWWWWWK.', '.KWWWWWWWWWWWWK.', '.KWWWWWKKWWWWWK.', '.KWWWWWKKWWWWWK.', '.KWWWWWWWWWWWWK.', '.KWWWWWWWWWWWWK.', '.KWKKWWWWWWKKWK.', '.KWKKWWWWWWKKWK.', '.KGGGGGGGGGGGGK.', '..KKKKKKKKKKKK..', '................'],
+  face: ['.....KKKKKK.....', '...KKYYYYYYKK...', '..KYYYYYYYYYYK..', '.KYYYYYYYYYYYYK.', '.KYYYKYYYYKYYYK.', 'KYYYYKYYYYKYYYYK', 'KYYYYKYYYYKYYYYK', 'KYYYYYYYYYYYYYYK', 'KYYYYYYYYYYYYYYK', 'KYYKYYYYYYYYKYYK', 'KYYYKYYYYYYKYYYK', '.KYYYKKKKKKYYYK.', '.KYYYYYYYYYYYYK.', '..KOOOOOOOOOOK..', '...KKOOOOOOKK...', '.....KKKKKK.....'],
+  globe: ['.....KKKKKK.....', '...KKBBLLBBKK...', '..KBBLLLLLBBBK..', '.KBBLLLLLLBBBBK.', '.KBBBLLLLBBBBBK.', 'KBBBBBLLBBBBBBBK', 'KBBBBBBLLBBBBBBK', 'KBBBBBBBBLLLLBBK', 'KBBBBBBBLLLLLLBK', 'KBBBBBBBLLLLLLBK', 'KBBBBBBBBLLLLBBK', '.KBBBBBBBLLLBBK.', '.KBBBBBBBLLBBBK.', '..KBBBBBBLBBBK..', '...KKBBBBBBKK...', '.....KKKKKK.....'],
+  tv: ['....K......K....', '.....K....K.....', '......K..K......', '.KKKKKKKKKKKKKK.', 'KGGGGGGGGGGGGGGK', 'KGKKKKKKKKKKKGGK', 'KGKCCCCCCCCCKGRK', 'KGKCWCCCCCCCKGGK', 'KGKCCCCOOCCCKGYK', 'KGKCCCCOOCCCKGGK', 'KGKCCCCCCCCCKGGK', 'KGKKKKKKKKKKKGGK', 'KGGGGGGGGGGGGGGK', '.KKKKKKKKKKKKKK.', '..KK........KK..', '................'],
+  storm: ['KKKKKKKKKKKKKKKK', 'KGGGWWGGGGGGGGGK', '.KKKKKKKKKKKKKK.', '..KGGWWGGGGGK...', '...KKKKKKKKKK...', '....KGWGGGGK....', '.....KKKKKKKK...', '......KGWGGGK...', '......KKKKKKK...', '.....KGWGGK.....', '.....KKKKKK.....', '......KGWGK.....', '......KKKKK.....', '.......KGWK.....', '.......KKK......', '........K.......'],
+});
+PXI.rush = PXI.bolt.map(r => r.replace(/Y/g, 'L').replace(/O/g, 'M'));
+
+// ---- pages and popups ----
+// On the menu, Modes, Locker, Shop, Career, Quests, Leaderboard and Settings are always full pages.
+// Anything else (match setup, court, power-up guide...) is a popup. A popup opened from a page goes back to that page.
+const PG_ORDER = ['home', 'modes', 'locker', 'shop', 'career', 'quests', 'lb', 'settings'];
+let pgDrawing = 0, pgUnder = null, pgDraw = null, pgWant = null, emoPaused = false;
+const pgOn = () => document.body.classList.contains('hxpage') && !$('panel').hidden, onMenu = () => !$('menu').hidden;
+function pgReset() {   // forget the open page (a game is starting, or we're back home)
+  pgUnder = null; pgDraw = null; hxPageKey = null; document.body.classList.remove('hxpage', 'pgpop'); delete $('panel').dataset.page; if (hxSetNav) hxSetNav('home');
+}
+function pgRoute(k, draw, y) {
+  if (!onMenu() || pgDrawing) return draw();
+  const P = $('panel'), from = pgOn() ? hxPageKey : pgUnder ? pgUnder.k : 'home', back = !!pgUnder;
+  pgUnder = null; document.body.classList.remove('pgpop'); document.body.classList.add('hxpage'); hxPageKey = k; P.dataset.page = k; if (hxSetNav) hxSetNav(k);
+  let r; pgDrawing++; try { r = draw(); } finally { pgDrawing--; P.dataset.page = k; }
+  pgDraw = { k, draw }; if (y) { $('panelBody').scrollTop = y; }
+  if (from !== k || back) pgMove(back ? 'settings' : from, back ? 'home' : k, back);
+  return r;
+}
+function pgMove(a, b, soft) {   // the new page is already there and already takes taps: a pixel-edged curtain slides off it
+  if (RM) return; const ix = k => Math.max(0, PG_ORDER.indexOf(k)), d = ix(b) >= ix(a) ? 1 : -1;
+  let w = $('pgWipe'); if (!w) { w = document.createElement('div'); w.id = 'pgWipe'; w.setAttribute('aria-hidden', 'true'); $('wrap').appendChild(w); }
+  if (!w.animate) return; if (w._a) { w._a.cancel(); w._a = null; }
+  if (!soft) { w.className = d > 0 ? 'r' : 'l'; w.hidden = false; const an = w._a = w.animate([{ transform: 'translateX(0)' }, { transform: `translateX(${d > 0 ? -104 : 104}%)` }], { duration: 240, easing: 'cubic-bezier(.45,0,.25,1)' }); an.onfinish = () => { if (w._a === an) { w.hidden = true; w._a = null; } }; }
+  const box = b === 'home' && !pgOn() ? document.querySelector('#hx .hx-main') : $('panelBody'); if (box) box.animate([{ transform: `translateX(${d * 22}px)` }, { transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.2,.85,.25,1)' });
+}
+function goHome() {
+  const from = pgOn() ? hxPageKey : 'home'; pgUnder = null; document.body.classList.remove('pgpop'); if (from === 'home') { if (!$('panel').hidden) closePanel(); return; }
+  _cp246(true); pgReset(); pgMove(from, 'home');
+}
+function openPage(k) {
+  pgWant = k;
+  try { if (k === 'modes') openModes(); else if (k === 'locker') openLocker('team'); else if (k === 'shop') openShop(); else if (k === 'career') openLocker('career'); else if (k === 'quests') openQuests(); else if (k === 'lb') openLeaderboard(); else openLocker('settings'); } finally { pgWant = null; }
+}
+{ const _op = openPanel; openPanel = function (title) {
+    const P = $('panel'); let pop = false;
+    if (onMenu() && !pgDrawing && pgOn()) {   // a popup on top of a page: remember the page underneath
+      pgUnder = { ...(pgDraw || { k: hxPageKey, draw: () => openPage('settings') }), y: $('panelBody').scrollTop }; pop = true;
+      document.body.classList.remove('hxpage'); document.body.classList.add('pgpop'); delete P.dataset.page; }
+    if (pgDrawing) $('panelBody').dataset.quiet = '1';   // pages come in with the curtain, not row by row
+    const r = _op.apply(this, arguments);
+    if (pop && !RM) { const sh = P.querySelector('.sheet'); if (sh && sh.animate) sh.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 170, easing: 'cubic-bezier(.2,.85,.25,1)' }); }
+    return r; }; }
+const _cp246 = closePanel;
+closePanel = function (now) {
+  const P = $('panel');
+  if (emoPaused) { emoPaused = false; if (paused && $('pause').hidden) paused = false; }
+  if (onMenu() && !P.hidden) {
+    if (pgUnder) { const u = pgUnder; pgRoute(u.k, u.draw, u.y); return; }
+    if (pgOn() && now !== true) { goHome(); return; }
+  }
+  document.body.classList.remove('pgpop');
+  return _cp246.apply(this, arguments);
+};
+{ const _o = openShop; openShop = function (tab) {   // keep your place in the list after buying or trying something on
+    const g0 = document.querySelector('#panel .shopgrid'), was = shopTab, y = g0 && !$('panel').hidden && /^Shop$/.test($('panel').dataset.pt || '') && (!tab || tab === was) ? g0.scrollTop : 0;
+    const r = pgRoute('shop', () => _o.apply(this, arguments)); const g = document.querySelector('#panel .shopgrid'); if (g) g.scrollTop = y; return r; }; }
+{ const _o = openLocker; openLocker = function (tab) {
+    const t = tab || lockerTab, k = pgWant || (t === 'settings' ? 'settings' : t === 'career' || t === 'trophies' || t === 'tree' || t === 'stars' ? 'career' : pgOn() && hxPageKey === 'career' ? 'career' : 'locker');
+    return pgRoute(k, () => { const w = pgWant; pgWant = null; try { return _o.call(this, tab); } finally { pgWant = w; } }); }; }
+{ const _o = openQuests; openQuests = function () { return pgRoute('quests', () => _o.apply(this, arguments)); }; }
+{ const _o = openLeaderboard; openLeaderboard = function () { return pgRoute('lb', () => _o.apply(this, arguments)); }; }
+{ const _g = garage; garage = function (room) { const r = _g.apply(this, arguments); room.querySelectorAll('canvas[data-pv]').forEach(c => { try { meterPreview(c.dataset.pv, c); } catch (e) {} }); return r; }; }   // the shot meter pictures used to stay blank until you switched tabs
+{ const _m = toMenu; toMenu = function () { pgReset(); return _m.apply(this, arguments); }; }
+
+// ---- the Locker gets your emotes, and the in-game emote bar opens them too ----
+GAR_TABS.splice(GAR_TABS.findIndex(t => t[0] === 'outfit'), 0, ['emote', 'Emotes', '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="8.8" cy="10" r="1.5"/><circle cx="15.2" cy="10" r="1.5"/><path d="M7.5 14a5 5 0 0 0 9 0" fill="none" stroke="currentColor" stroke-width="2.2"/>']);
+GAR_SHOP.emote = 'emotes';
+let emoSlot = 0;
+function emoPane() {
+  const bar = emoBarKeys(), own = EMOTES.filter(E => emoOwned(E[0]));
+  return `<p class="gdesc">Tap a slot, then tap the emote you want there.<span class="gcount">${own.length} owned</span></p>
+    <div class="esl" role="group" aria-label="Emote slots">${bar.map((k, i) => `<button type="button" data-eslot="${i}" aria-pressed="${i === emoSlot}" aria-label="Slot ${i + 1}: ${k ? EMO[k][2] : 'empty'}" data-keep><span class="emoi">${k ? EMO[k][1] : ''}</span>${isTouch ? '' : `<small>${kbName(kbCode('emo' + (i + 1)))}</small>`}</button>`).join('')}</div>
+    <div class="shopgrid">${own.map(E => `<button type="button" class="shopt${bar[emoSlot] === E[0] ? ' eq' : ''}" data-eput="${E[0]}"><span class="shopi"><span class="emoi" data-em="${E[0]}">${E[1]}</span></span><b>${E[2]}</b><small class="own">${bar.includes(E[0]) ? 'Slot ' + (bar.indexOf(E[0]) + 1) : 'Owned'}</small></button>`).join('')}</div>${garMore('emote')}`;
+}
+{ const _p = garPane; garPane = function () { return garTab === 'emote' ? emoPane() : _p.apply(this, arguments); }; }
+document.addEventListener('click', e => {
+  const s = e.target.closest && e.target.closest('#panel [data-eslot]'), p = !s && e.target.closest && e.target.closest('#panel [data-eput]'); if (!s && !p) return;
+  if (s) emoSlot = +s.dataset.eslot; else { emoSetSlot(emoSlot, p.dataset.eput); persist(); }
+  tone(s ? 700 : 880, 0.05, 'triangle', 0.03); const box = (s || p).closest('.gpane, .epop'); if (box) box.innerHTML = emoPane();
+});
+function emoteStore(kind) {   // from the bar in a game: the game waits while you shop
+  if (net && net.ready) { toast(kind === 'shop' ? 'More emotes' : 'Your emotes', 'An online game can\'t wait for you. You\'ll find them in the ' + (kind === 'shop' ? 'Shop' : 'Locker') + ' after this one.'); return; }
+  if (state === 'over' || paused) return; emoPaused = true; paused = true;
+  if (kind === 'shop') { shopSel = null; openShop('emotes'); } else openPanel('Your emotes', `<div class="epop">${emoPane()}</div>`, [['Back to the game', () => closePanel(), 'red']]);
+}
+
+// ---- the menu: daily quests on the home screen, and the mode of the day ----
+const MOD_LS = 'hh-modes246'; let modSeen = false; try { modSeen = !!localStorage.getItem(MOD_LS); } catch (e) {}
+function hxQuests() {
+  const box = $('hxQ'); if (!box) return; let h = '';
+  try { const s = qState().d; h = s.ids.map(id => { const q = qFind(id); if (!q) return ''; const v = Math.min(q[3], s.p[id] || 0), dn = !!s.done[id], got = !!s.got[id];
+    return `<li class="${got ? 'got' : dn ? 'dn' : ''}"><span>${q[1]}</span><em>${got ? 'Claimed' : dn ? 'Claim' : v + '/' + q[3]}</em><i style="--v:${v / q[3] * 100}%"></i></li>`; }).join(''); } catch (e) {}
+  if (box._h !== h) { box._h = h; box.innerHTML = h; }
+}
+function hxToday() {
+  const b = document.querySelector('#hx [data-x="today"]'); if (!b) return; const k = xToday(), M = MX[k], sig = k + dayKey(); if (b.dataset.sig === sig) return; b.dataset.sig = sig;
+  b.querySelector('b').textContent = M.n; b.querySelector('small').textContent = 'Mode of the day';
+  setTimeout(() => { try { document.documentElement.style.setProperty('--px-t5', `url(${pxTileArt(M.art || 'roof', 512, 300, 116, 82, M.spr)})`); } catch (e) {} }, 60);
+}
+setInterval(() => { try { if (onMenu()) { hxQuests(); hxToday(); } } catch (e) {} }, 1500);
+setTimeout(() => { try { hxQuests(); hxToday(); if (hxSetNav) hxSetNav(hxPageKey || 'home'); } catch (e) { console.warn(e); } }, 60);
+
+// ---- modes ----
+let xs = null, xPlayers = 1;
+const xOwn = i => xs.z.filter(v => v === i).length, xClock = t => `${Math.floor(Math.ceil(t) / 60)}:${String(Math.ceil(t) % 60).padStart(2, '0')}`;
+const XM = {   // rules for each new mode. to = the score on the board that ends it
+  buzzer: { to: 99, first: () => 'most points in 2 minutes', goal: 'Most points when the clock runs out wins. A shot already in the air still counts, and a tie means the next basket wins.', init: () => ({ t: 120, late: 0 }), won: i => xs.t <= 0 && teams[i].score > teams[1 - i].score, mp: () => false },
+  turf: { to: 4, first: () => 'paint 4 of 5 zones', goal: 'Every basket paints the zone you shot from. Hold 4 of the 5 zones to win, or the most when time runs out.', rules: { nohavoc: true, allhavoc: false, nogold: true, golden: false }, init: () => ({ t: 180, late: 0, z: [-1, -1, -1, -1, -1], fl: -1, ft: -9 }),
+    won: i => xOwn(i) >= 4 || (xs.t <= 0 && xOwn(i) > xOwn(1 - i)), mp: i => xOwn(i) === 3 && xOwn(1 - i) < 4 && state !== 'over',
+    pts: ti => { const paint = k0 => { let k = k0; if (xs.z[k] === ti) { let bd = 99; for (let j = 0; j < 5; j++) if (xs.z[j] !== ti && Math.abs(j - k0) < bd) { bd = Math.abs(j - k0); k = j; } } xs.z[k] = ti; xs.fl = k; xs.ft = time; };
+      const k = clamp(Math.floor((isFinite(ball.shotX) ? ball.shotX : ball.x) / (W / 5)), 0, 4), was = xOwn(ti); paint(k); if (ball._dbl) { paint(k); teams[1 - ti].score = xOwn(1 - ti); } const g = xOwn(ti) - was; teams[ti].score = was; teams[1 - ti].score = xOwn(1 - ti); return g; } },
+  potato: { to: 15, first: () => 'first to 15', goal: 'The ball is a bomb. Whoever is holding it when the fuse runs out gets splatted, and the other team gets 2. First to 15.', rules: { nohavoc: true, allhavoc: false }, init: () => ({ f: 10, max: 10, b: 0 }),
+    round: () => { xs.max = xs.f = rand(8, 11.5); xs.b = 0; xs.pan = false; }, tick: xPotato },
+  tug: { to: 12, first: () => 'pull the rope 12 to win', goal: 'Every basket pulls the rope your way. Pull it 12 to your side to win. Their baskets drag it back.', rules: { nohavoc: true, allhavoc: false }, init: () => ({ rope: 0, show: 0 }),
+    pts: (ti, p) => { xs.rope = clamp(xs.rope + (ti ? -p : p), -12, 12); const a = Math.max(0, xs.rope), b = Math.max(0, -xs.rope); teams[ti].score = (ti ? b : a) - p; teams[1 - ti].score = ti ? a : b; return p; } },
+  dunkwar: { to: 7, first: () => 'dunks only, first to 7', goal: 'Only dunks count. A dunk is worth 1, an alley-oop 2. First to 7.', rules: { nohavoc: true, allhavoc: false, nogold: true, golden: false }, init: () => ({}), pts: (ti, p, own) => own ? 0 : (ball.oop ? 2 : ball.dunk ? 1 : 0) + ((ball.oop || ball.dunk) && ball._dbl ? 1 : 0), cpu: D => ({ ...D, range: 60, lob: Math.min(0.9, D.lob * 1.5), put: 1 }) },
+  comeback: { to: 21, first: () => 'you start 12 down, first to 21', goal: 'You start 12 points down. Get to 21 before they do.', init: () => ({}), start: () => { teams[1].score = 12; } },
+};
+const xm = () => (!attract && modeX && xs && XM[modeX]) || null;
+// the list every mode comes from: [name, one line, sprite, how to play]
+const oldMode = n => () => { const m = MODES.find(x => x[0].toLowerCase() === n.toLowerCase()); if (m) m[2](); };
+const MX = {
+  buzzer: { n: 'Beat the Buzzer', d: 'Two minutes, most points wins', spr: 'clock', cat: 'new', art: 'arena', how: ['Two minutes on the clock. Most points wins.', 'A shot already in the air at the buzzer still counts.', 'Tied? The next basket wins it.'] },
+  turf: { n: 'Turf War', d: 'Score to paint the floor', spr: 'roller', cat: 'new', art: 'roof', how: ['The court is split into 5 zones. Score, and the zone you shot from turns your colour.', 'Shoot from a zone you already own and it paints the nearest one you don\'t.', 'Hold 4 zones to win, or the most after 3 minutes.'] },
+  potato: { n: 'Hot Potato', d: 'Don\'t be holding it at zero', spr: 'bomb', cat: 'new', art: 'lava', how: ['The ball has a lit fuse. The blocks around it burn down.', 'Holding it when it blows? You\'re paint, and they get 2.', 'Baskets still count. First to 15.'] },
+  tug: { n: 'Tug of War', d: 'Every basket pulls the rope', spr: 'rope', cat: 'new', art: 'beach', how: ['One rope, two teams. Every basket pulls it your way.', 'Their baskets drag it back.', 'Pull it 12 to your side to win.'] },
+  dunkwar: { n: 'Dunk War', d: 'Only dunks count', spr: 'slam', cat: 'new', art: 'arena', how: ['Jump shots are worth nothing here.', 'A dunk is 1 point. An alley-oop is 2.', 'First to 7.'] },
+  comeback: { n: 'Comeback', d: 'You start 12 points down', spr: 'rise', cat: 'new', art: 'roof', solo: 1, how: ['They start with 12. You start with 0.', 'Get to 21 first.', 'Change the CPU level with Match setup on the home screen.'] },
+  rush: { n: 'Green Rush', d: 'Greens buy you time', spr: 'rush', cat: 'new', art: 'beach', solo: 1, go: () => startContest('rush'), how: ['30 seconds, just you and the hoop.', 'A green adds time, and greens in a row are worth more: 1, 2, 3, up to 5.', 'A make that isn\'t green is worth 1 and starts the row over.'] },
+  party: { n: 'Power Party', d: 'Power-ups pour from the sky', spr: 'bolt', cat: 'party', go: oldMode('Power Party') },
+  chaos: { n: 'Havoc Mode', d: 'A Havoc round every point', spr: 'storm', cat: 'party', go: oldMode('Havoc Mode') },
+  mayhem: { n: 'Mayhem', d: 'Everything at once', spr: 'flame', cat: 'party', go: oldMode('Mayhem') },
+  gauntlet: { n: 'Gauntlet', d: 'One loss ends the run', spr: 'shield', cat: 'party', go: oldMode('Gauntlet'), best: () => SV.gauntBest ? `Best: ${SV.gauntBest} in a row` : '' },
+  tour: { n: 'Tournament', d: 'Eight teams, three rounds', spr: 'trophy', cat: 'compete', go: () => openBrk(), best: () => brkLive() ? `Next: ${BRK_RND[SV.brk.round].toLowerCase()}` : '' },
+  daily: { n: 'Daily Challenge', d: 'A new goal every day', spr: 'star', cat: 'compete', go: oldMode('Daily Challenge'), best: () => { const d = dailyInfo(); return SV.daily && SV.daily.done && SV.daily.done[d.key] ? 'Done today' : ''; } },
+  hundred: { n: 'First To 100', d: 'The long one', spr: 'ball', cat: 'compete', go: () => openHundred() },
+  dunk: { n: 'Dunk Contest', d: 'Five dunks, three judges', spr: 'hoop', cat: 'compete', go: oldMode('Dunk Contest'), best: () => (SV.best || {}).dunk ? `Best: ${SV.best.dunk}` : '' },
+  three: { n: '3-Point Shootout', d: 'One minute from deep', spr: 'target', cat: 'compete', go: oldMode('3-Point Shootout'), best: () => (SV.best || {}).three ? `Best: ${SV.best.three}` : '' },
+  online: { n: 'Play Online', d: 'Send a friend a code', spr: 'globe', cat: 'friends', go: () => openOnline() },
+  local: { n: 'Same Device', d: 'Two players, one screen', spr: 'duo', cat: 'friends', go: () => startGame(2) },
+  tut: { n: 'Tutorial', d: 'Every move in minutes', spr: 'book', cat: 'learn', go: () => openLessons(false) },
+  prac: { n: 'Practice', d: 'Just you and a hoop', spr: 'hoop', cat: 'learn', go: () => startGame(3) },
+  auto: { n: 'Auto Mode', d: 'Watch the CPUs play', spr: 'tv', cat: 'learn', go: () => startAuto() },
+};
+const MX_CATS = [['new', 'New'], ['party', 'Party'], ['compete', 'Compete'], ['friends', 'With friends'], ['learn', 'Learn and chill']];
+const xWins = k => (SV.best || {})['w_' + k] || 0;
+const mxBest = k => { const M = MX[k]; if (M.best) return M.best(); if (k === 'rush') return (SV.best || {}).rush ? `Best: ${SV.best.rush}` : ''; const w = XM[k] ? xWins(k) : 0; return w ? `Won ${w === 1 ? 'once' : w + ' times'}` : ''; };
+const xDays = ['turf', 'buzzer', 'potato', 'dunkwar', 'tug', 'rush', 'comeback'];
+function xToday() { const d = new Date(); return xDays[Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5)) % xDays.length]; }
+function mxCard(k) { const M = MX[k], b = mxBest(k); return `<button type="button" class="mxc c-${M.cat}" data-mx="${k}">${pxIconImg(M.spr)}<span><b>${M.n}</b><small>${M.d}</small>${b ? `<em>${b}</em>` : ''}</span></button>`; }
+openModes = function () {
+  return pgRoute('modes', () => {
+    modSeen = true; try { localStorage.setItem(MOD_LS, '1'); } catch (e) {} document.querySelectorAll('.hx-nav .nw').forEach(n => n.remove());
+    openPanel('Modes', `<div class="mxp"><button type="button" class="mxs" data-mxr>${pxIconImg('dice')}<span><b>Surprise me</b><small>Drops you into a random mode</small></span></button>${MX_CATS.map(([c, n]) => `<section><h3 class="mxh">${n}</h3><div class="mxg">${Object.keys(MX).filter(k => MX[k].cat === c).map(mxCard).join('')}</div></section>`).join('')}</div>`, [['Back', closePanel]]);
+  });
+};
+function openMode(k) {   // how it works, then who you play
+  const M = MX[k]; if (!M) return; if (M.go && k !== 'rush') { M.go(); return; }
+  const b = mxBest(k), row = M.go ? [['Play', () => M.go(), 'red']] : [['Play the CPU', () => startSpecial(k, 1), 'red']]; if (!M.solo) row.push(['Two players', () => startSpecial(k, 2)]); row.push(['Back', () => closePanel()]);
+  openPanel(M.n, `<div class="mxd">${pxIconImg(M.spr)}<ol>${M.how.map(x => `<li>${x}</li>`).join('')}</ol></div>${b ? `<p class="mxb">${b}</p>` : ''}`, row);
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('#panel [data-mx], #panel [data-mxr]'); if (!b) return; tone(700, 0.04, 'triangle', 0.025);
+  if (b.dataset.mx) { openMode(b.dataset.mx); return; }
+  startSpecial(pick([...xDays.filter(k => XM[k]), 'party', 'chaos', 'mayhem'], modeX));
+});
+
+{ const _s = startSpecial; startSpecial = function (k, who) {   // who: 1 = against the CPU, 2 = two players; a rematch keeps what you had
+    if (onMenu()) { pgReset(); $('panel').hidden = true; } if (!XM[k]) return _s.call(this, k);
+    if (who) xPlayers = who; else if (attract || modeX !== k) xPlayers = 1;
+    _cp246(true); modeXNext = k; startGame(xPlayers, XM[k].to); }; }
+{ const _s = startGame; startGame = function () {
+    if (onMenu()) { pgReset(); const w = $('pgWipe'); if (w) w.hidden = true; }
+    const X = modeXNext ? XM[modeXNext] : null; xs = X ? X.init() : null;
+    const r = _s.apply(this, arguments);
+    if (X) { halfDone = true; hhPlay = MX[modeX].n; if (X.start) X.start(); } else xs = null;
+    return r; }; }
+{ const _s = startRound; startRound = function () { const r = _s.apply(this, arguments); const X = xm(); if (X) { if (X.round) X.round(); xTw = []; } return r; }; }
+{ const _r = rules; rules = function () { const r = _r(), X = xm(); return X ? { ...r, by2: false, mercy: false, quick: false, ...(X.rules || {}) } : r; }; }
+{ const _h = hasWon; hasWon = function (i) { const X = xm(); return X && X.won ? X.won(i) : _h(i); }; }
+{ const _m = isMatchPoint; isMatchPoint = function (i) { const X = xm(); return X && X.mp ? X.mp(i) : _m(i); }; }
+{ const _c = cpuD; cpuD = function (ti) { const D = _c(ti), X = xm(); return X && X.cpu ? X.cpu(D) : D; }; }
+function xPts(ti, pts, own) { const X = xm(); return X && X.pts ? X.pts(ti, pts, own) : pts; }   // called by scored() just before the points go on the board
+function xGoalHud() {   // the middle of the scoreboard: a clock, or what you're playing to
+  const X = xm(); if (contest && contest.kind === 'rush') return null; if (!X) return null;
+  if (xs.t != null) return xs.t > 0 ? [xClock(xs.t), xs.t <= 10.5 && (Math.ceil(xs.t * 2) & 1) ? '#ff6a5e' : '#fff4dc', 20] : ['Next one wins', MUSTARD, 11];
+  return [modeX === 'tug' ? 'Pull 12' : modeX === 'dunkwar' ? 'Dunks to 7' : `To ${WIN}`, MUTED, 13];
+}
+const xFirst = () => { const X = xm(); return X ? X.first() : `first to ${WIN}`; }, xName = () => xm() ? MX[modeX].n : null;
+{ const _f = frameExtras; frameExtras = function (el) { const r = _f.apply(this, arguments); try { xTick(el); } catch (e) { console.warn(e); } return r; }; }
+function xTick(el) {
+  const X = xm(); if (!X || paused || state !== 'play') return;
+  if (xs.t != null && !xs.ot) {
+    if (xs.t > 0) { const p = Math.ceil(xs.t); xs.t = Math.max(0, xs.t - el); const q = Math.ceil(xs.t); if (q !== p && q > 0 && q <= 5) tone(660, 0.07, 'square', 0.04); if (p === 11 && q === 10) roar(1.2, 0.1); }
+    if (xs.t <= 0) {
+      const h = ball.holder, up = h ? !!(h.dunkAnim || h.hang > 0) : ball.shot || ball.dunk || ball.oop;
+      if (up && xs.late < 2.6) { xs.late += el; return; }   // it left the hand in time, so let it land
+      tone(98, 0.9, 'sawtooth', 0.05); tone(104, 0.9, 'square', 0.03);
+      if (hasWon(0) || hasWon(1)) xEnd(1.2); else { xs.ot = true; roar(1.6, 0.12); }
+    }
+  }
+  if (X.tick) X.tick(el);
+}
+function xEnd(t) { banner = null; pendingReplay = null; timeScale = 1; if (ball.holder) knockLoose(null); state = 'scored'; stateT = t; }
+function xPotato(el) {
+  xs.f = Math.max(0, xs.f - el); xs.b -= el; const k = xs.f / xs.max;
+  if (xs.b <= 0) { xs.b = 0.09 + 0.6 * k; tone(k < 0.3 ? 1180 : 820, 0.03, 'square', 0.022); spark(ball.x, ball.y - ball.r - 8, pick(['#ffd34d', '#ff6a3d', '#ffffff']), rand(-60, 60), rand(-160, -40), true); }
+  const h = ball.holder; if (!h) return;
+  if (xs.f < 1.7 && !xs.pan && teams[h.team].cpu && h.grounded) { xs.pan = true; const a = teams[h.team].ai; if (a && !a.press) { a.press = true; a.held = 0; a.holdFor = 99; a.own = true; a.err = rand(-0.14, 0.14); } }   // the CPU panics too
+  if (xs.f > 0 || h.dunkAnim || h.hang > 0) return;
+  const ti = 1 - h.team, x = h.x, foe = players.find(p => p.team === ti) || h;
+  knockLoose(null); ball.vy = -620; ball.vx = rand(-160, 160);
+  for (let i = 0; i < (lite ? 20 : 54); i++) spark(x, GROUND - 60, pick(['#ffd34d', '#ff6a3d', '#ffffff', teams[h.team].color]), rand(-520, 520), rand(-620, 80), true);
+  for (const p of players) if (p !== h && Math.abs(p.x - x) < 150 && !p.dunkAnim) { p.vx += Math.sign(p.x - x || 1) * 300; if (p.grounded) { p.vy = -380; p.grounded = false; } }
+  try { startWallSplat(h, foe); h.outCold = true; } catch (e) {} boom(0.3);
+  const T = teams[ti]; T.score += 2; T.pop = 1; goalCount++; teams[h.team].streak = 0; pops.push({ txt: '+2', x, y: GROUND - 170, c: T.color, t: 0, w: 40, plus: 1 });
+  for (const p of players) p.mood = p.team === ti ? 'happy' : 'sad'; xEnd(2.3);
+}
+// painted zones and the rope lie on the floor, under everybody's feet
+{ const _f = drawFloorFx; drawFloorFx = function () { try { const X = xm(); if (X && state !== 'replay') { if (modeX === 'turf') xDrawTurf(); else if (modeX === 'tug') xDrawRope(); } } catch (e) {} return _f.apply(this, arguments); }; }
+function xDrawTurf() {
+  const w = W / 5, y0 = GROUND - 2, h = H - GROUND + 40; ctx.save();
+  for (let k = 0; k < 5; k++) { const o = xs.z[k], x = k * w, x0 = k === 0 ? -300 : x, x1 = k === 4 ? W + 300 : x + w, c = o < 0 ? '#ffffff' : teams[o].color, hot = xs.fl === k ? clamp(1 - (time - xs.ft) / 0.7, 0, 1) : 0;
+    ctx.globalAlpha = o < 0 ? 0.07 : 0.55; ctx.fillStyle = c; ctx.fillRect(x0, y0, x1 - x0, h);
+    if (hot) { ctx.globalAlpha = hot * 0.7; ctx.fillStyle = '#ffffff'; ctx.fillRect(x0, y0, x1 - x0, h); }
+    ctx.globalAlpha = o < 0 ? 0.5 : 1; ctx.fillStyle = o < 0 ? '#d8d4ee' : c; ctx.fillRect(x0 + 3, y0, x1 - x0 - 6, 5);
+    if (k) { ctx.globalAlpha = 0.55; ctx.fillStyle = '#0a0714'; for (let y = y0; y < H + 40; y += 12) ctx.fillRect(x - 2, y, 4, 6); } }
+  ctx.restore();
+}
+function xDrawRope() {
+  xs.show += (xs.rope - xs.show) * (RM ? 1 : 0.09); const L = 330, y = GROUND + 34, cx = W / 2, kx = cx - xs.show / 12 * L * (hoops[0] && hoops[0].cx > cx ? -1 : 1);
+  ctx.save(); const R = (x, y2, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y2), w, h); };
+  for (const s of [-1, 1]) { const ti = (hoops[0] && hoops[0].cx > cx) === (s > 0) ? 0 : 1; R(cx + s * L - 5, y - 16, 10, 32, '#0a0714'); R(cx + s * L - 3, y - 14, 6, 28, teams[ti].color); }
+  R(cx - L - 60, y - 5, L * 2 + 120, 10, '#0a0714'); const off = ((xs.show * 27) % 12 + 12) % 12; for (let x = cx - L - 58; x < cx + L + 56; x += 12) { R(x - off + 6, y - 3, 6, 6, '#d9a45a'); R(x - off + 12, y - 3, 6, 6, '#a86f34'); }
+  R(cx - 2, y - 11, 4, 22, 'rgba(255,255,255,.55)');
+  const c = xs.rope === 0 ? '#ffcf4a' : teams[xs.rope > 0 ? 0 : 1].color; R(kx - 8, y - 14, 16, 28, '#0a0714'); R(kx - 5, y - 11, 10, 22, c); R(kx - 5, y - 11, 4, 8, '#ffffff'); ctx.restore();
+}
+{ const _g = drawGolden; drawGolden = function () { const r = _g.apply(this, arguments); try { if (xm() && modeX === 'potato' && (state === 'play' || state === 'intro')) xDrawFuse(); } catch (e) {} return r; }; }
+function xDrawFuse() {   // twelve blocks around the ball, burning down
+  const k = xs.f / xs.max, n = 12, on = Math.ceil(k * n), Rr = ball.r + 13, hot = k < 0.3, bl = hot && Math.sin(time * 26) > 0; ctx.save();
+  for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + i / n * Math.PI * 2, x = ball.x + Math.cos(a) * Rr, y = ball.y + Math.sin(a) * Rr; ctx.fillStyle = '#0a0714'; ctx.fillRect(x - 5, y - 5, 10, 10); ctx.fillStyle = i < on ? (hot ? (bl ? '#ffffff' : '#ff4a3d') : k < 0.6 ? '#ff9a2e' : '#ffd34d') : '#3b3460'; ctx.fillRect(x - 3, y - 3, 6, 6); }
+  ctx.restore();
+}
+// Green Rush: greens in a row pay more and buy time, a little less each time
+function rushScore(hp) {
+  const c = contest; c.makes++;
+  if (ball.green) { c.row = (c.row || 0) + 1; c.greens = (c.greens || 0) + 1; const v = Math.min(5, c.row); c.total += v; c.t += Math.max(2, 5 - Math.floor(c.greens / 5)); c.bestRow = Math.max(c.bestRow || 0, c.row); pops.push({ txt: '+' + v, x: hp.cx, y: hp.rimY - 46, c: '#5dff7a', t: 0, w: 40, plus: 1 }); }
+  else { c.row = 0; c.total += 1; pops.push({ txt: '+1', x: hp.cx, y: hp.rimY - 46, c: '#fff4dc', t: 0, w: 40, plus: 1 }); }
+}
+// winning a new mode counts toward its record, its trophy and the daily quest
+ACH.push(['m_buzzer', 'Buzzer Beater', 'Win a game of Beat the Buzzer'], ['m_turf', 'Land Grab', 'Win a game of Turf War'], ['m_potato', 'Cool Hands', 'Win a game of Hot Potato'], ['m_tug', 'Heave Ho', 'Win a game of Tug of War'], ['m_dunkwar', 'Above The Rim', 'Win a game of Dunk War'], ['m_comeback', 'Never Out Of It', 'Win a Comeback game'], ['m_rush', 'Green Thumb', 'Score 40 in Green Rush']);
+Q_DAY.push(['d_mode', 'Play a game in any party or new mode', 'modes', 1, 80, 50]);
+{ const _a = afterGame; afterGame = function (w) {
+    const X = xm(), k = modeX, r = _a.apply(this, arguments);
+    try { if (X && !autoPlay) {
+      if (w === 0 && mode === 1) { SV.best = SV.best || {}; SV.best['w_' + k] = xWins(k) + 1; persist(); unlock('m_' + k); }
+      const t = $('overSub'), nm = niceName(teams[w].name), a = teams[w].score, b = teams[1 - w].score;
+      if (t && mode === 1) t.textContent = k === 'turf' ? `${nm} hold ${a} zones to ${b}.` : k === 'tug' ? `${nm} pulled it all the way.` : k === 'comeback' && w === 0 ? `Down 12, and you still won it ${a} to ${b}.` : t.textContent;
+    } } catch (e) {}
+    return r; }; }
+TOUR.splice(0, TOUR.length,
+  { el: '.hx-logo', t: 'Welcome to Hoop Havoc', d: 'Quick tour, about a minute. Use the arrow keys, or tap Next.' },
+  { el: '.hx-hero', t: 'Play now', d: 'One tap starts a quick match against the CPU, using your match setup.' },
+  { el: '.hx-set', t: 'Match setup', d: 'Pick 1v1 or 2v2 and how good the CPU is, the courts you play on, house rules, and the other team\'s colour.' },
+  { el: '.hx-tiles', t: 'More ways to play', d: 'A different mode is picked for you every day. Next to it: the eight-team Tournament, Multiplayer on this device or online, and Practice.' },
+  { el: '.hx-nav [data-x="modes"]', t: 'Modes', d: 'Every way to play, from Turf War to the Dunk Contest. Tap one to see how it works.' },
+  { el: '.hx-nav [data-x="locker"]', t: 'Locker', d: 'Everything you own: shot meters, colours, jerseys, sneakers, headbands, trails, score effects and emotes.' },
+  { el: '.gtabs', open: 'locker', t: 'Wear your gear', d: 'Pick a category, then tap anything to wear it. Want more? Tap Get more in the Shop.' },
+  { el: '.hx-nav [data-x="shop"]', t: 'Shop', d: 'Spend your coins on new gear, sorted by rarity and price.' },
+  { el: '.shopv', open: 'shop', t: 'Preview before you buy', d: 'Tap any item to see it up close, then buy it or wear it from here.' },
+  { el: '.hx-nav [data-x="career"]', t: 'Career', d: 'Your team and player names, your Ultimate, your skill tree and star player, plus your stats and trophies.' },
+  { el: '.hx-nav [data-x="quests"]', t: 'Quests', d: 'Daily, weekly and monthly quests. Finish them for XP and coins, and clear a set for a bonus chest.' },
+  { el: '#hx .hx-lbc', t: 'Leaderboard', d: 'See how you stack up by level, wins, cups, greens and dunks.' },
+  { el: '#hx .hx-gear', t: 'Settings', d: 'Sound, controls, help, and your account. Sign in to save your progress and play on any device.' },
+  { el: '.hx-ver', t: 'Updates', d: 'See everything that\'s new in each update.' },
+  { el: null, t: 'You\'re ready', d: null });
+if (!modSeen) { const b = document.querySelector('.hx-nav [data-x="modes"]'); if (b) b.insertAdjacentHTML('beforeend', '<em class="nw">New</em>'); }   // gone once you've had a look
+
+
 })();
 </script>
 <style id="hhFix236">
@@ -16510,4 +16809,101 @@ html:not(#_):not(#_):not(#_) body #panel .gks:focus-visible{outline:3px solid #f
 
 /* 6. dock press feedback (no hover-only effects on touch) */
 html body #hx .hx-nav button:active{transform:translateY(1px)}
+</style>
+<style id="hhV246">
+/* v247: menu layout, pages, popups, Shop, Locker, Modes */
+#pgWipe{position:absolute;z-index:36;left:-3%;width:106%;top:calc(var(--u)*50);bottom:calc(var(--u)*70);background:#0c0916;pointer-events:none;will-change:transform}
+#wrap.small #pgWipe{top:44px;bottom:58px}
+#pgWipe[hidden]{display:none}
+#pgWipe::after{content:"";position:absolute;top:0;bottom:0;width:28px;background:linear-gradient(#0c0916,#0c0916) left/14px 100% no-repeat,repeating-linear-gradient(180deg,#0c0916 0 14px,transparent 14px 28px)}
+#pgWipe.r::after{right:-28px}#pgWipe.l::after{left:-28px;transform:scaleX(-1)}
+#pgWipe::before{content:"";position:absolute;top:0;bottom:0;width:4px;background:#ffb52e}#pgWipe.r::before{right:0}#pgWipe.l::before{left:0}
+html:not(#_):not(#_):not(#_):not(#_):not(#_) body.hxpage #panel.hhin,html:not(#_):not(#_):not(#_):not(#_):not(#_) body.hxpage #panel.hhin>.sheet,html:not(#_):not(#_):not(#_):not(#_):not(#_) body.hxpage #panel.hhin h2,html:not(#_):not(#_):not(#_):not(#_):not(#_) body.hxpage #panelBody.hhstag>*{animation:none!important}
+html:not(#_):not(#_):not(#_):not(#_):not(#_) body .ov.hhin>.sheet::after{display:none!important}
+html:not(#_):not(#_):not(#_):not(#_):not(#_) body:not(.hxpage) :is(#panel,#pause).hhin>.sheet{animation-duration:.24s!important}
+html:not(#_):not(#_):not(#_):not(#_):not(#_) body :is(#panel,#pause).hhin h2{animation:none!important}
+html:not(#_):not(#_):not(#_):not(#_):not(#_) body #panelBody.hhstag>*{animation-duration:.2s!important;animation-delay:calc(var(--i,0)*.018s)!important}
+html:not(#_):not(#_):not(#_):not(#_):not(#_) body .gpane.gin2 .gt{animation-duration:.16s!important;animation-delay:calc(var(--i,0)*8ms)!important}
+body.pgpop #hx .hx-main{visibility:hidden}body.pgpop #panel{background:#0c0916!important}
+html:not(#_):not(#_):not(#_):not(#_):not(#_) body.pgpop #hx .hx-main *{visibility:hidden!important}
+/* top bar and dock */
+html body #hx .hx-gear{display:grid;place-items:center;flex:none;width:calc(var(--u)*38);height:calc(var(--u)*38);border:0;background:var(--bn-k);clip-path:var(--cut);cursor:pointer;padding:0}
+html body #hx .hx-gear .pxi{width:calc(var(--u)*22);height:calc(var(--u)*22)}html body #hx .hx-gear.on{background:#ffb52e}
+html body #wrap.small #hx .hx-gear{width:40px;height:40px}html body #wrap.small #hx .hx-gear .pxi{width:24px;height:24px}
+html:not(#_):not(#_) body #hx .hx-nav{overflow:visible}
+html:not(#_):not(#_) body #hx .hx-nav button,html:not(#_):not(#_) body #wrap.small #hx .hx-nav button{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:calc(var(--u)*7);transition:color .12s}
+html:not(#_):not(#_) body #hx .hx-nav button.on,html:not(#_):not(#_) body #wrap.small #hx .hx-nav button.on{background:none;color:#1a0f08}
+html:not(#_):not(#_) body #hx .hx-nav .pxi{width:calc(var(--u)*22);height:calc(var(--u)*22);flex:none}
+html:not(#_):not(#_) body #wrap.small #hx .hx-nav .pxi{width:20px;height:20px}
+html body #hx .hx-ind{position:absolute;z-index:0;left:calc(var(--u)*4);top:calc(var(--u)*4);bottom:calc(var(--u)*4);width:calc((100% - var(--u)*8 - var(--u)*2*(var(--n,6) - 1))/var(--n,6));background:linear-gradient(180deg,#ffd56a 0 18%,#ffb52e 18% 84%,#d9861c 84%);clip-path:var(--cut);transform:translateX(calc(var(--i,0)*(100% + var(--u)*2)));transition:transform .24s cubic-bezier(.3,1.25,.45,1),opacity .15s;pointer-events:none}
+html body #wrap.small #hx .hx-ind{left:2px;top:2px;bottom:2px;width:calc((100% - 4px - var(--u)*2*(var(--n,6) - 1))/var(--n,6))}
+html body #hx .hx-nav.none .hx-ind{opacity:0}
+html body #hx .hx-nav .nw{font:700 11px/1 var(--pixel);font-style:normal;background:#5dff7a;color:#0a0714;padding:3px 5px;clip-path:var(--cut2)}
+@media (prefers-reduced-motion:reduce){html body #hx .hx-ind{transition:none}}
+/* home */
+.hx-play{display:flex;align-items:flex-end;gap:calc(var(--u)*12);flex:1;min-height:0}
+html:not(#_) body .hx-play .hx-hero{flex:none;min-height:0}
+.hx-set{display:grid;grid-template-columns:repeat(2,minmax(calc(var(--u)*100),auto));gap:calc(var(--u)*7);padding-bottom:calc(var(--u)*2)}
+html:not(#_):not(#_) body #hx .hx-set button,html:not(#_):not(#_) body #hx .hx-set #bSetup{position:static;visibility:visible;display:flex;align-items:center;justify-content:center;gap:calc(var(--u)*6);height:calc(var(--u)*40);margin:0;padding:0 calc(var(--u)*12)!important;border:0;background:var(--bn-k);color:#fffaf0;font:700 calc(var(--u)*14)/1 var(--pixel)!important;clip-path:var(--cut);cursor:pointer;white-space:nowrap}
+html:not(#_):not(#_) body #hx .hx-set button:hover{background:#2a2145}
+html:not(#_):not(#_) body #hx .hx-set button.set{color:#ffcf4a}
+html:not(#_):not(#_) body #hx .hx-set svg{width:calc(var(--u)*18);height:calc(var(--u)*18);flex:none}
+html body #wrap.small .hx-set{grid-template-columns:repeat(2,minmax(84px,auto));gap:5px}
+html:not(#_):not(#_) body #wrap.small #hx .hx-set button,html:not(#_):not(#_) body #wrap.small #hx .hx-set #bSetup{width:auto;height:36px;font-size:13px!important;padding:0 9px!important}
+html:not(#_):not(#_) body #wrap.small #hx .hx-set svg{width:15px;height:15px}
+html:not(#_):not(#_) body #hx .hx-tile[data-x="today"]{background-color:#1a1030!important;background-image:linear-gradient(180deg,rgba(14,8,38,.88) 0 34%,rgba(14,8,38,.45) 58%,rgba(14,8,38,0) 76%),var(--px-t5,none)}
+html:not(#_):not(#_) body #hx .hx-tile[data-x="tour"]{background-color:#1a1030!important;background-image:linear-gradient(180deg,rgba(20,6,26,.86) 0 34%,rgba(20,6,26,.45) 58%,rgba(20,6,26,0) 76%),var(--px-t1,none)}
+html:not(#_):not(#_) body #hx .hx-tile[data-x="multi"]{background-color:#1a1030!important;background-image:linear-gradient(180deg,rgba(14,8,38,.86) 0 34%,rgba(14,8,38,.45) 58%,rgba(14,8,38,0) 76%),var(--px-t2,none)}
+html:not(#_):not(#_) body #hx .hx-tile[data-x="prac"]{background-color:#1a1030!important;background-image:linear-gradient(180deg,rgba(44,12,52,.86) 0 34%,rgba(44,12,52,.42) 58%,rgba(44,12,52,0) 76%),var(--px-t3,none)}
+html:not(#_):not(#_) body #hx .hx-tile[data-x="today"] small{color:#ffcf4a!important}
+#hxQ{list-style:none;margin:calc(var(--u)*7) 0 0;padding:0;display:grid;gap:calc(var(--u)*7)}
+#hxQ li{display:grid;grid-template-columns:1fr auto;gap:3px 8px;font:600 calc(var(--u)*13.5)/1.1 var(--pixel);color:#e8e4f6}
+#hxQ span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#hxQ em{font-style:normal;color:#b8bce0}#hxQ i{grid-column:1/-1;height:calc(var(--u)*5);background:linear-gradient(#5dff7a,#5dff7a) left/var(--v) 100% no-repeat,#272039}
+#hxQ .dn em{color:#0a0714;background:#5dff7a;padding:2px 6px;margin:-2px 0}#hxQ .got{opacity:.55}
+html body #wrap.small #hxQ{gap:5px;margin-top:5px}html body #wrap.small #hxQ li{font-size:12.5px;gap:2px 6px}html body #wrap.small #hxQ i{height:4px}
+html body #hx .hx-qc{cursor:pointer;text-align:left;border:0;display:block;width:100%;color:inherit}
+html:not(#_):not(#_) body #hx .hx-link{min-height:28px;padding:4px 6px;margin:-4px -6px}
+/* Shop: the preview and its Buy button never leave the screen; only the list scrolls */
+html:not(#_):not(#_):not(#_):not(#_):not(#_) body #panel .shopgrid{grid-auto-rows:max-content;align-content:start}
+html:not(#_):not(#_):not(#_):not(#_):not(#_) body #panel .shopgrid .shopt{min-height:104px}
+html:not(#_):not(#_):not(#_):not(#_):not(#_) body.hxpage #panel[data-page="shop"] #panelBody{overflow:hidden!important;display:flex;flex-direction:column;padding-bottom:0}
+html:not(#_):not(#_):not(#_):not(#_):not(#_) body.hxpage #panel[data-page="shop"] .shophead{flex:none;margin-bottom:8px}
+html:not(#_):not(#_):not(#_):not(#_):not(#_) body.hxpage #panel[data-page="shop"] .shopbody{flex:1;min-height:0;align-items:stretch;grid-template-rows:minmax(0,1fr)}
+html:not(#_):not(#_):not(#_):not(#_):not(#_) body.hxpage #panel[data-page="shop"] .shopgrid{overflow-y:auto;min-height:0;padding:2px 6px 14px 2px}
+html:not(#_):not(#_):not(#_):not(#_):not(#_) body.hxpage #panel[data-page="shop"] .shopv{position:static;align-self:stretch;min-height:0;overflow:auto;justify-content:flex-start;padding:10px;gap:8px}
+html:not(#_):not(#_):not(#_):not(#_):not(#_) body.hxpage #panel[data-page="shop"] .shopv>.btn{position:sticky;bottom:0;margin-top:auto;flex:none;padding:10px 12px!important}
+html:not(#_):not(#_):not(#_):not(#_):not(#_) body #panel .shopv .btn b{font-size:max(calc(var(--u)*20),17px)!important}
+html:not(#_):not(#_):not(#_):not(#_):not(#_) body #wrap.small #panel[data-page="shop"] .shopbody{grid-template-columns:minmax(170px,.62fr) minmax(0,2fr);gap:10px}
+html:not(#_):not(#_):not(#_):not(#_):not(#_) body #wrap.small #panel[data-page="shop"] .shopgrid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+@media (max-height:470px){html:not(#_):not(#_):not(#_):not(#_):not(#_) body.hxpage #panel[data-page="shop"] .shopv{padding:6px 8px;gap:4px}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.hxpage #panel[data-page="shop"] .shopv-stage{width:auto;max-width:100%;height:92px}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.hxpage #panel[data-page="shop"] :is(.lookpv){height:92px}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.hxpage #panel[data-page="shop"] .shopv-info b{font-size:17px}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.hxpage #panel[data-page="shop"] .shopv-info small:not(.shopv-price):not([data-keep]){display:none}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.hxpage #panel[data-page="shop"] .emoi.big{font-size:38px;margin:4px 0}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.hxpage #panel[data-page="shop"] .shopv-icon{min-height:52px;transform:none}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.hxpage #panel[data-page="shop"] .shopv>.btn{padding:7px 10px!important}}
+@media (max-width:700px) and (orientation:portrait){html:not(#_):not(#_):not(#_):not(#_):not(#_) body.hxpage #wrap.small #panel[data-page="shop"] .shopbody{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}}
+/* emotes */
+#panel .esl{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;margin:0 0 12px}
+html:not(#_):not(#_):not(#_):not(#_):not(#_) body #panel .esl button{position:relative;height:52px;border:0;background:#272039;font-size:24px;cursor:pointer;padding:0;clip-path:var(--cut)}
+html:not(#_):not(#_):not(#_):not(#_):not(#_) body #panel .esl button[aria-pressed="true"]{background:#ffb52e}
+#panel .esl small{position:absolute;right:6px;bottom:4px;font:700 11px/1 var(--pixel);color:#b8bce0}#panel .esl [aria-pressed="true"] small{color:#1a0f08}
+#panel :is([data-eput],[data-ssel]) .emoi{font-size:34px}
+/* Modes */
+.mxp{display:grid;gap:max(calc(var(--u)*14),10px);text-align:left}
+.mxh{margin:0 0 max(calc(var(--u)*8),6px);font:700 max(calc(var(--u)*18),15px)/1 var(--pixel);color:#ffcf4a}
+.mxg{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(calc(var(--u)*220),178px),1fr));gap:max(calc(var(--u)*9),7px)}
+html:not(#_):not(#_):not(#_):not(#_):not(#_) body #panel :is(.mxc,.mxs){display:flex;align-items:center;gap:max(calc(var(--u)*12),10px);min-height:max(calc(var(--u)*78),62px);padding:max(calc(var(--u)*10),8px) max(calc(var(--u)*13),10px);border:0;background:#1d1732;color:#fffaf0;text-align:left;cursor:pointer;transition:background-color .12s,transform .12s;clip-path:var(--cut)}
+html:not(#_):not(#_):not(#_):not(#_):not(#_) body #panel :is(.mxc,.mxs):hover{background:#2c2450}html:not(#_):not(#_):not(#_):not(#_):not(#_) body #panel :is(.mxc,.mxs):active{transform:translateY(2px)}
+html:not(#_):not(#_):not(#_):not(#_):not(#_) body #panel .mxc.c-new{background:#2a1f4d}html:not(#_):not(#_):not(#_):not(#_):not(#_) body #panel .mxc.c-new:hover{background:#3a2c68}
+html:not(#_):not(#_):not(#_):not(#_):not(#_) body #panel .mxs{width:100%;min-height:52px;background:linear-gradient(180deg,#ffd56a 0 10%,#ffb52e 10% 88%,#d9861c 88%);color:#1a0f08}
+html:not(#_):not(#_):not(#_):not(#_):not(#_) body #panel .mxs small{color:#4a2a08}
+:is(.mxc,.mxs) .pxi{width:max(calc(var(--u)*44),38px);height:max(calc(var(--u)*44),38px)}.mxs .pxi{width:32px;height:32px}
+:is(.mxc,.mxs) span{display:grid;gap:3px;min-width:0}:is(.mxc,.mxs) b{font:700 max(calc(var(--u)*18),16px)/1.05 var(--pixel)}
+:is(.mxc,.mxs) small{font:500 max(calc(var(--u)*13.5),13px)/1.15 var(--pixel);color:#c3bfe0}.mxc em{font:600 max(calc(var(--u)*12.5),12px)/1 var(--pixel);font-style:normal;color:#5dff7a}
+.mxd{display:flex;align-items:center;gap:22px;text-align:left}.mxd .pxi{width:max(calc(var(--u)*96),76px);height:max(calc(var(--u)*96),76px);flex:none}
+.mxd ol{list-style:none;margin:0;padding:0;display:grid;gap:9px}.mxd li{font:500 max(calc(var(--u)*17),15.5px)/1.25 var(--pixel);color:#f1edff}
+.mxb{margin:12px 0 0;color:#5dff7a;font:600 15px/1 var(--pixel)}
+/* a little more room for thumbs */
+@media (pointer:coarse){html:not(#_):not(#_):not(#_):not(#_):not(#_) body #panel .qrr{min-width:40px;min-height:40px}html:not(#_):not(#_):not(#_):not(#_):not(#_) body #panel .room .acct button{min-height:38px}}
+html:not(#_):not(#_):not(#_):not(#_):not(#_) body.hxpage #panel[data-page="shop"] .shopv{overflow:hidden;box-sizing:border-box}
+html:not(#_):not(#_):not(#_):not(#_):not(#_) body.hxpage #panel[data-page="shop"] .shopv>*{max-width:100%;box-sizing:border-box;margin-left:auto;margin-right:auto}
+html:not(#_):not(#_):not(#_):not(#_):not(#_) body.hxpage #panel[data-page="shop"] .shopv>:not(.btn){margin-top:0;margin-bottom:0;flex-shrink:1;min-height:0}
+@media (max-height:470px){html:not(#_):not(#_):not(#_):not(#_):not(#_) body #panel .shopgrid .shopt{padding:7px 6px 7px;gap:3px}html:not(#_):not(#_):not(#_):not(#_):not(#_) body #panel .shopgrid .shopi{min-height:56px}}
+@media (max-width:700px) and (orientation:portrait){html body #hx .hx-nav .nw{position:absolute;top:-4px;right:2px}}
 </style>
