@@ -16347,7 +16347,7 @@ closePanel = function (now) {
   document.body.classList.remove('pgpop');
   return _cp246.apply(this, arguments);
 };
-{ const _o = openShop; openShop = function (tab) {   // keep your place in the list after buying or trying something on
+{ const _o = openShop; openShop = function (tab) { if (tab && !SHOP_TABS.some(t => t[0] === tab)) tab = undefined;   // keep your place in the list after buying or trying something on
     const g0 = document.querySelector('#panel .shopgrid'), was = shopTab, y = g0 && !$('panel').hidden && /^Shop$/.test($('panel').dataset.pt || '') && (!tab || tab === was) ? g0.scrollTop : 0;
     const r = pgRoute('shop', () => _o.apply(this, arguments)); const g = document.querySelector('#panel .shopgrid'); if (g) g.scrollTop = y; return r; }; }
 { const _o = openLocker; openLocker = function (tab) {
@@ -16911,4 +16911,8 @@ html:not(#_):not(#_):not(#_):not(#_):not(#_) body.pgpop #wrap.small #panel.ov{to
 html:not(#_):not(#_):not(#_):not(#_):not(#_) body.pgpop #panel .sheet{max-height:100%!important}
 html:not(#_):not(#_):not(#_):not(#_):not(#_) body:not(.hxpage):not(.pgpop) #hx .hx-set #bSetup{visibility:inherit!important}
 @media (max-height:470px){html:not(#_):not(#_):not(#_):not(#_):not(#_) body.hxpage #panel[data-page="shop"] .shopv:has(.emoslots) .shopv-info small{display:none!important}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.hxpage #panel[data-page="shop"] .shopv:has(.emoslots) .emoi.big{font-size:30px;margin:0}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.hxpage #panel[data-page="shop"] .shopv:has(.emoslots) .shopv-icon{min-height:38px}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.hxpage #panel[data-page="shop"] .emoslots{gap:3px;margin-top:auto}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.hxpage #panel[data-page="shop"] .emoslots>small{display:none}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.hxpage #panel[data-page="shop"] .emoslots button{height:36px}}
+html body.pgpop #hx{background:var(--bt-0)}
+html:not(#_):not(#_):not(#_):not(#_):not(#_) body #panel .stat:nth-child(n){background-color:#1d1732!important}html:not(#_):not(#_):not(#_):not(#_):not(#_) body #panel .stat:nth-child(n) *{background-color:transparent!important;color:#ffcf4a!important}html:not(#_):not(#_):not(#_):not(#_):not(#_) body #panel .stat:nth-child(n){color:#c3bfe0!important}
+@media (max-height:470px){html:not(#_):not(#_):not(#_):not(#_):not(#_) body.hxpage #panel[data-page="locker"] .glvl{display:none}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.hxpage #panel[data-page="locker"] .gtabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:4px;padding:3px 0 7px;margin-bottom:8px}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.hxpage #panel[data-page="locker"] .gtab{padding:0 8px;height:34px;font-size:13px}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.hxpage #panel[data-page="locker"] .gtab svg{display:none}}
+html:not(#_):not(#_):not(#_):not(#_):not(#_) body #panel .ttdot{position:static;display:inline-block;transform:none;margin:0 0 0 6px;padding:2px 5px;min-width:0;height:auto;border:0;border-radius:0;background:#5dff7a;color:#0a0714;font:700 11px/1 var(--pixel);font-style:normal;vertical-align:middle}
 </style>
