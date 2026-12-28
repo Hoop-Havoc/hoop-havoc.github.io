@@ -8283,37 +8283,61 @@ function greenMeterBurst(m, t, p) {
 }
 function drawHUD() {
   // a '70s scoreboard: team tabs in the team colors, jersey-number scores, a possession arrow in the middle
-  const cx = W / 2, by = 12, bh = 48, tabW = 122, numW = 62, midW = 70, bw = 2 * (tabW + numW) + midW, x0 = cx - bw / 2;
+  const cx = W / 2, by = 12, bh = 52, tabW = 128, numW = 66, midW = 78, bw = 2 * (tabW + numW) + midW, x0 = cx - bw / 2;
   const hold = ball.holder && state === 'play' ? ball.holder.team : -1, since = time - roundStart;
   ctx.save(); ctx.translate(cx, 0); ctx.scale(uiS, uiS); ctx.translate(-cx, 0);
-  ctx.fillStyle = 'rgba(6,4,14,.75)'; rr(x0 - 5, by - 1, bw + 10, bh + 10, 14); ctx.fill();
-  ctx.fillStyle = '#3b3460'; rr(x0 - 3, by - 3, bw + 6, bh + 6, 14); ctx.fill();
-  ctx.fillStyle = '#0d0a1a'; rr(x0, by, bw, bh, 11); ctx.fill();
+  // outer glow + glass frame
+  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 4; ctx.fillStyle = 'rgba(10,8,24,.82)'; rr(x0 - 7, by - 4, bw + 14, bh + 14, 16); ctx.fill(); ctx.restore();
+  ctx.strokeStyle = 'rgba(255,240,207,.14)'; ctx.lineWidth = 2; rr(x0 - 7, by - 4, bw + 14, bh + 14, 16); ctx.stroke();
+  ctx.fillStyle = '#2f2854'; rr(x0 - 3, by - 3, bw + 6, bh + 6, 13); ctx.fill();
+  ctx.fillStyle = '#100d1e'; rr(x0, by, bw, bh, 11); ctx.fill();
+  // subtle top shine
+  const shine = ctx.createLinearGradient(0, by, 0, by + bh);
+  shine.addColorStop(0, 'rgba(255,255,255,.08)'); shine.addColorStop(0.45, 'rgba(255,255,255,.02)'); shine.addColorStop(1, 'rgba(0,0,0,.12)');
+  ctx.fillStyle = shine; rr(x0, by, bw, bh, 11); ctx.fill();
   for (let i = 0; i < 2; i++) {
-    const T = teams[i], L = i === 0, tx = L ? x0 : x0 + bw - tabW;
+    const T = teams[i], L = i === 0, tx = L ? x0 : x0 + bw - tabW, nx = L ? x0 + tabW + numW / 2 : x0 + bw - tabW - numW / 2;
+    // team panel
     ctx.save(); rr(x0, by, bw, bh, 11); ctx.clip();
-    ctx.fillStyle = T.color; ctx.fillRect(tx, by, tabW, bh);
-    ctx.fillStyle = 'rgba(18,11,28,.3)'; ctx.fillRect(tx, by + bh - 7, tabW, 7);                       // race to the target
+    const tg = ctx.createLinearGradient(tx, by, tx, by + bh);
+    tg.addColorStop(0, pxMix(T.color, '#ffffff', 0.18)); tg.addColorStop(1, pxMix(T.color, '#120b1c', 0.28));
+    ctx.fillStyle = tg; ctx.fillRect(tx, by, tabW, bh);
+    ctx.fillStyle = 'rgba(18,11,28,.28)'; ctx.fillRect(tx, by + bh - 8, tabW, 8);                       // race to the target
     const fr = clamp(T.score / WIN, 0, 1);
-    ctx.fillStyle = MUSTARD; ctx.fillRect(L ? tx : tx + tabW * (1 - fr), by + bh - 7, tabW * fr, 7);
+    ctx.fillStyle = MUSTARD; ctx.fillRect(L ? tx : tx + tabW * (1 - fr), by + bh - 8, tabW * fr, 8);
+    // score well
+    ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.fillRect(L ? tx + tabW : tx - numW, by, numW, bh);
     ctx.restore();
-    ctx.font = `19px ${DISPLAY}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = CREAM;
-    { const nm = niceName(T.name), mw = tabW - 14; let fs = 19; ctx.font = `${fs}px ${DISPLAY}`; while (fs > 10 && ctx.measureText(nm).width > mw) { fs--; ctx.font = `${fs}px ${DISPLAY}`; }
+    // divider
+    ctx.strokeStyle = 'rgba(255,240,207,.16)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); const dx = L ? tx + tabW : tx; ctx.moveTo(dx, by + 6); ctx.lineTo(dx, by + bh - 6); ctx.stroke();
+    // team name
+    ctx.font = `20px ${DISPLAY}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = CREAM;
+    { const nm = niceName(T.name), mw = tabW - 16; let fs = 20; ctx.font = `${fs}px ${DISPLAY}`; while (fs > 10 && ctx.measureText(nm).width > mw) { fs--; ctx.font = `${fs}px ${DISPLAY}`; }
+      ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 4;
       if (ctx.measureText(nm).width > mw && nm.includes(' ')) { const w = nm.split(' '), h = Math.ceil(w.length / 2); ctx.font = `12px ${DISPLAY}`; ctx.fillText(w.slice(0, h).join(' '), tx + tabW / 2, by + bh / 2 - 10, mw); ctx.fillText(w.slice(h).join(' '), tx + tabW / 2, by + bh / 2 + 4, mw); }
-      else ctx.fillText(nm, tx + tabW / 2, by + bh / 2 - 3, mw); }
-    const pp = T.pop || 0, s = 1 + Math.sin(pp * Math.PI) * 0.45, nx = L ? x0 + tabW + numW / 2 : x0 + bw - tabW - numW / 2;
-    ctx.save(); ctx.translate(nx, by + bh / 2 + 1); ctx.scale(s, s);
-    ctx.font = `36px ${DISPLAY}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    pxDigits(T.score, 0, 0, T.score > 99 ? 3 : 4.4, pp > 0.25 ? '#ffffff' : pxMix(T.color, '#fff4dc', 0.55), 'rgba(255,255,255,.05)');
+      else ctx.fillText(nm, tx + tabW / 2, by + bh / 2 - 2, mw);
+      ctx.restore(); }
+    // score
+    const pp = T.pop || 0, s = 1 + Math.sin(pp * Math.PI) * 0.45;
+    ctx.save(); ctx.translate(nx, by + bh / 2 + 2); ctx.scale(s, s);
+    ctx.font = `38px ${DISPLAY}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.shadowColor = pp > 0.2 ? pxMix(T.color, '#ffffff', 0.2) : 'rgba(0,0,0,.35)'; ctx.shadowBlur = pp > 0.2 ? 10 : 4;
+    pxDigits(T.score, 0, 0, T.score > 99 ? 3.1 : 4.8, pp > 0.25 ? '#ffffff' : pxMix(T.color, '#fff4dc', 0.62), 'rgba(255,255,255,.06)');
     ctx.restore();
+    // possession dot under active team
+    if (hold === i) { ctx.fillStyle = MUSTARD; ctx.beginPath(); ctx.arc(tx + tabW / 2, by + bh - 2.5, 2.5, 0, 7); ctx.fill(); }
   }
   // middle: the target, and a possession arrow like a real arena board
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = MUTED; ctx.font = `600 13px ${TEXT}`;
-  { const g = xGoalHud(); if (g) { ctx.fillStyle = g[1]; ctx.font = `700 ${g[2]}px ${TEXT}`; ctx.fillText(g[0], cx, by + 15, midW - 4); } else ctx.fillText(practice() ? 'Practice' : solo() ? `1v1 To ${WIN}` : `To ${WIN}`, cx, by + 15); }
+  ctx.save(); ctx.fillStyle = 'rgba(255,240,207,.04)'; rr(cx - midW / 2 + 2, by + 4, midW - 4, bh - 8, 8); ctx.fill(); ctx.restore();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = MUTED; ctx.font = `700 13px ${TEXT}`;
+  { const g = xGoalHud(); if (g) { ctx.fillStyle = g[1]; ctx.font = `800 ${g[2]}px ${TEXT}`; ctx.fillText(g[0], cx, by + 16, midW - 8); } else { ctx.fillStyle = '#d8d0e8'; ctx.fillText(practice() ? 'PRACTICE' : solo() ? `1v1 TO ${WIN}` : `TO ${WIN}`, cx, by + 16, midW - 8); } }
   for (let i = 0; i < 2; i++) {
-    const d = i ? 1 : -1, ax = cx + d * 12, ay = by + 33;
-    ctx.fillStyle = hold === i ? MUSTARD : 'rgba(255,240,207,.15)';
-    ctx.beginPath(); ctx.moveTo(ax + d * 10, ay); ctx.lineTo(ax - d * 3, ay - 7.5); ctx.lineTo(ax - d * 3, ay + 7.5); ctx.closePath(); ctx.fill();
+    const d = i ? 1 : -1, ax = cx + d * 13, ay = by + 36, on = hold === i;
+    if (on) { ctx.save(); ctx.shadowColor = MUSTARD; ctx.shadowBlur = 8; ctx.fillStyle = MUSTARD; }
+    else ctx.fillStyle = 'rgba(255,240,207,.16)';
+    ctx.beginPath(); ctx.moveTo(ax + d * 11, ay); ctx.lineTo(ax - d * 4, ay - 8); ctx.lineTo(ax - d * 4, ay + 8); ctx.closePath(); ctx.fill();
+    if (on) ctx.restore();
   }
   // what's special about this game / this point, right under the scoreboard
   { const tags = []; if (!practice()) { if (rules().by2) tags.push(['Win by 2', MUSTARD]); if (goldenRound) tags.push(['Golden ball: +2 a basket', '#ffd34d', 1, 'Golden ball: ']); if (chaos && HAVOC[chaos]) tags.push(['Havoc: ' + HAVOC[chaos].name + (chaos2 && HAVOC[chaos2] ? ' + ' + HAVOC[chaos2].name : ''), HAVOC[chaos].c, 1, 'Havoc: ']); }
