@@ -1716,6 +1716,30 @@ function roar(d = 1.4, v = 0.12) {
   } catch (e) {}
 }
 
+
+
+/* v253: dunk-to-life animation - player rises from splash puddle after block */
+function animateDunkLife(p) {
+  if (!p.outCold || p.down <= 0) return;
+  // Calculate progress out of down state
+  const progress = 1 - p.down / p.downCD;
+  // If we're in the revival phase (last 0.3 of down state)
+  if (progress > 0.7) {
+    // Rise up from ground proportionally
+    const rise = (progress - 0.7) / 0.3 * p.timber * 40; // max 40px rise
+    p.y = GROUND - rise - rand(140, 230) - players.index(p) * 12;
+    p.grounded = progress > 0.95;
+    p.down = Math.max(p.down - dt, p.downCD * 0.05); // rapidly finish down state
+    if (p.grounded) {
+      p.outCold = false;
+      p.down = 0;
+      p.downCD = 0;
+      p.timber = 0;
+      pop('Revival!', p.Hd.x, p.Hd.y - 30, '#5fcc7d');
+    }
+  }
+}
+
 /* ---------- Music: an original procedural funk / hip-hop groove ---------- */
 // 102 BPM, 8-bar loop in A minor. Drums, slap bass, chord stabs and a pentatonic hook,
 // all synthesized live. It reacts to the game: chill on the menu, full in play,
@@ -6008,9 +6032,9 @@ const pgOver = (() => { const c = document.createElement('canvas'); c.id = 'pgcv
     const fromHome = !$('menu').hidden;
     let snap = null; if (fromHome) try { snap = document.createElement('canvas'); snap.width = cv.width; snap.height = cv.height; const sg = snap.getContext('2d'); draw(); sg.imageSmoothingEnabled = false; if (PX.gl) sg.drawImage(PX.glC, 0, 0, snap.width, snap.height); sg.drawImage(cv, 0, 0); } catch (e) { snap = null; }
     const r = _sg.apply(this, arguments);
-    if (fromHome && pregame && !(net && net.ready)) {   // keep the home screen up until the two halves have covered it
-      pregame.home = true; pregame.snap = snap; pgHome = true; document.body.classList.remove('ingame'); $('menu').hidden = false;
-      ['tL', 'tR', 'pL', 'pR', 'lL', 'lR'].forEach(id => { const e = $(id); if (e) e.hidden = true; });
+    if (fromHome && pregame && !(net && net.ready)) {   // keep home screen frozen under pregame animation
+      pregame.home = true; pregame.snap = snap; // pgHome = true; document.body.classList.remove('ingame'); $('menu').hidden = false;
+      // ['tL', 'tR', 'pL', 'pR', 'lL', 'lR'].forEach(id => { const e = $(id); if (e) e.hidden = true; });
     }
     return r;
   };
@@ -6036,9 +6060,9 @@ const pgOver = (() => { const c = document.createElement('canvas'); c.id = 'pgcv
     const o = ctx; ctx = pgOver.getContext('2d'); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, pgOver.width, pgOver.height);
     try { _dp(); pgMask(P); } finally { ctx = o; }
     if (P.t > P.dur - PG_CUT && !P.push) { P.push = 1; if (!RM) cam.z = 1.24; }   // the camera is still settling back as the court appears
-    if (P.home && P.t > PG_CUT + 0.04 && !$('menu').hidden) { setGameUI(true); pgHome = false; }   // covered: swap the menu for the game underneath
+    if (P.home && P.t > PG_CUT + 0.04 && !$('menu').hidden) { setGameUI(true); }   // covered: swap the menu for the game underneath
   };
-  const tick = () => { if (!pregame && (pgHome || !pgOver.hidden)) { pgOver.hidden = true; if (pgHome && !$('menu').hidden && !attract) setGameUI(true); pgHome = false; } requestAnimationFrame(tick); }; tick();
+  const tick = () => { if (!pregame && !pgOver.hidden) { pgOver.hidden = true; if (pgHome && !$('menu').hidden && !attract) setGameUI(true); pgHome = false; } requestAnimationFrame(tick); }; tick();
 }
 function drawPregameOld() {
   const P = pregame; if (!P || attract) return;
