@@ -11708,7 +11708,7 @@ function onlineTeamCard() { const c = TEAM_COLORS[myColorIdx()], T = SV.team || 
   return `<div class="oteam" style="--tc:${c[0]}"><div><small>Your team</small><b>${niceName(T.name || 'HOT DOGS')}</b><span>${SV.pname ? 'Players: ' + niceName(SV.pname) : realName(SV.username) ? 'Username: ' + niceName(SV.username) : 'No username yet'}</span></div><button class="btn alt" type="button" id="oEdit"><b>Edit team</b></button></div>
     <p class="onudge${ok ? ' ok' : ''}">${ok ? 'Your own team is set: online wins earn 50% more XP.' : 'Set a username and your own team name or colour in the Locker: online games become your team vs theirs, and you earn 50% more XP.'}</p>`; }
 function openOnline() {
-  openPanel('Play Online', `${onlineTeamCard()}<p style="margin:0 0 12px">Play friends on other devices, up to 4 in a room. One of you hosts and gets a code. The others join with it. The host picks 1v1, 2v2 or a tournament.</p>
+  openPanel('Play Online', `${onlineTeamCard()}<p style="margin:0 0 12px">Play friends on other devices, up to 4 in a room. One of you hosts and gets a code. The others join with it. The host picks the game and the teams.</p>
     <div class="nrow"><button class="btn" id="nHost" type="button"><b>Host a room</b></button></div>
     <div class="nrow"><label class="nlbl" for="nCode">Friend's code</label><input id="nCode" maxlength="4" autocomplete="off" spellcheck="false" placeholder="ABCD"><button class="btn alt" id="nJoin" type="button"><b>Join</b></button></div>
     <p id="nMsg" class="nmsg" aria-live="polite"></p>${SV.onl ? `<p style="text-align:center;margin:6px 0 0;opacity:.85">Your online record: ${SV.onl.w} wins, ${SV.onl.l} losses. Best streak ${SV.onl.best}.</p>` : ''}`, [['Back', () => { netClose(true); openMulti(); }]]);
@@ -11726,7 +11726,7 @@ let netGid = 0;
 function netCleanMe(me) { me = me || {}; const st = me.st || {}, w = v => String(v || '').replace(/[^a-z0-9_-]/gi, '').slice(0, 20); return { st: { pattern: w(st.pattern) || 'solid', shoes: w(st.shoes) || 'classic', band: clamp(Math.floor(+st.band || 0), 0, 99), trail: w(st.trail) || 'none', scorefx: w(st.scorefx) || 'none' }, tnSet: !!me.tnSet, ult: ULTS.some(u => u[0] === me.ult) ? me.ult : 'green', name: String(me.name || 'HOT DOGS').replace(/[^A-Z .'-]/gi, '').toUpperCase().slice(0, 14) || 'HOT DOGS', color: okCol(me.color), dark: okCol(me.dark), pn: String(me.pn || '').replace(/[^A-Z .'-]/gi, '').slice(0, 12), un: String(me.un || '').replace(/[^A-Za-z0-9_]/g, '').slice(0, 16) }; }
 function memName(m) { if (!m) return 'Someone'; return m.me.un || (m.me.pn ? niceName(m.me.pn) : m.id === 'h' ? 'Host' : 'Player ' + m.id.slice(1)); }
 function netBroadcast(gs) { return { send: o => { for (const g of gs.values()) g.conn.send(o); }, close: () => { for (const g of gs.values()) g.conn.close(); }, busy: () => { for (const g of gs.values()) if (g.conn.busy && g.conn.busy()) return true; return false; } }; }
-function netRoomNew() { return { mode: '2v2', pts: 21, mem: [{ id: 'h', me: netCleanMe(netMe()), team: 0, ci: -1 }], tc: [{ ci: -1, nm: null, tn: null }, { ci: -1, nm: null, tn: null }], rn: (() => { const a = pick(TEAM_NAMES); let b = pick(TEAM_NAMES); for (let k = 0; k < 20 && b === a; k++) b = pick(TEAM_NAMES); return [String(a).toUpperCase(), String(b).toUpperCase()]; })(), phase: 'lobby', tour: null, match: null }; }
+function netRoomNew() { return { mode: '2v2', pts: 21, xm: xWant, dn: 0, mem: [{ id: 'h', me: netCleanMe(netMe()), team: 0, ci: -1 }], tc: [{ ci: -1, nm: null, tn: null }, { ci: -1, nm: null, tn: null }], rn: (() => { const a = pick(TEAM_NAMES); let b = pick(TEAM_NAMES); for (let k = 0; k < 20 && b === a; k++) b = pick(TEAM_NAMES); return [String(a).toUpperCase(), String(b).toUpperCase()]; })(), phase: 'lobby', tour: null, match: null }; }
 const roomCap = R => R.mode === '1v1' ? 1 : 2;
 function netTeamLook(i) {   // a team's kit: a colour someone on it picked (or the captain's own), and whose team name it wears
   const R = net.room, ms = R.mem.filter(x => x.team === i), cap = ms[0], tc = R.tc[i];
@@ -11855,14 +11855,14 @@ function netRoomPlay(tm, size) {
   if (net.prevSize === undefined) net.prevSize = teamSize; teamSize = size;
   for (const g of net.guests.values()) { g.inp = { press: false, steer: 0, latch: false }; g.rx = performance.now(); }
   net.ready = true; closePanel(true);
-  startGame(2, R.pts, 'online');
+  xNetStart(R);
   document.body.classList.add('net', 'netH');
   teams[0].cpu = teams[1].cpu = false; teams[0].botD = teams[1].botD = null; netIn.press = false; netHpT = 0; netHoopKey = ''; netLast = null;
   netApplyRoomTeams();
   for (const [id, g] of net.guests) g.conn.send(netGoMsg(id));
   const me = netMyTeam(); toast('Online', me < 0 ? "You're watching this one." : me === 0 ? "You're on the left." : "You're on the right.");
 }
-function netGoMsg(id) { return { t: 'go', side: netSeatTeam(id), mode: net.room.mode }; }
+function netGoMsg(id) { return { t: 'go', side: netSeatTeam(id), mode: net.room.mode, x: net.room.xm || '' }; }
 function netSeatTeam(id) { const M = net && net.room && net.room.match; if (!M) return -1; return M.t[0].includes(id) ? 0 : M.t[1].includes(id) ? 1 : -1; }
 function netMyTeam() { if (!net || !net.ready) return 0; if (net.host) return net.room ? netSeatTeam('h') : 0; return net.side !== undefined ? net.side : 1; }
 function netApplyRoomTeams() {
@@ -11944,7 +11944,7 @@ function renderRoom(r, you) {
   }
   const why = host ? netRoomWhy() : '', T = r.tour, startL = tour && T && !T.champ ? (T.cur === 0 && !T.ms[0].w ? 'Start tournament' : 'Play next match') : tour ? 'Start tournament' : 'Start game';
   const html = `<div id="roomBody" class="room"><div class="rmhead"><div><small>Room code</small><b class="ncode" data-keep>${escH(r.code)}</b><p>${r.mem.length} of 4 players</p></div>
-    <div class="rmopts"><div><small>Mode</small>${seg('mode', RM_MODES, r.mode)}</div><div><small>Points</small>${seg('pts', [[11, '11'], [21, '21']], r.pts)}</div></div></div>
+    <div class="rmopts"><div><small>Teams</small>${seg('mode', RM_MODES, r.mode)}</div>${XM[r.xm] ? '' : `<div><small>Points</small>${seg('pts', [[11, '11'], [21, '21']], r.pts)}</div>`}</div></div>${xRoomGame(r, host)}
     ${mid}
     ${host ? `<button type="button" class="btn rmstart" data-rm="start"${why ? ' disabled' : ''}><b>${startL}</b></button><p class="rmmsg">${escH(why || 'Start when everyone is in.')}</p>` : '<p class="rmmsg">Waiting for the host to start...</p>'}</div>`;
   const cur = $('roomBody');
@@ -12163,7 +12163,7 @@ function netTick(now) {
   const hk = [ci, court.g, BALLS.indexOf(ballT), BODIES.indexOf(body), HOOP_TYPES.indexOf(hoopT), round].join(','); netHoopKey = hk;
   const S = { ...netTop({ time: sn.time, hoops: sn.hoops, nets: sn.nets, parts: sn.parts }, refs, seen), players: sn.players.map(p => netTop(p, refs, seen)), ball: netTop(sn.ball, refs, seen) };
   if (S.ball) delete S.ball.trail;
-  const G = netTop(netGet(), refs, seen), TM = teams.map(t => { const o = netTop(t, refs, seen); delete o.ai; delete o.roster; return o; });
+  const G = netTop({ ...netGet(), modeX, xs, xTw }, refs, seen), TM = teams.map(t => { const o = netTop(t, refs, seen); delete o.ai; delete o.roster; return o; });
   const base = { t: 's', n: now, c: [cam.x, cam.y, cam.z].map(v => Math.round(v * 100) / 100), hk, fx: netSfx.splice(0), ov: !$('over').hidden, pz: paused };
   let HP = null; const hp = () => HP || (HP = { hp: hoops.map(h => { const o = netTop(h, refs, seen); delete o.net; return o; }), ro: teams.map(t => netEnc(t.roster, refs, 1, seen)) });
   const js = o => { const r = {}; for (const k in o) r[k] = JSON.stringify(o[k]); return r; };   // each value written out once, then compared for every guest
@@ -12222,7 +12222,7 @@ function netRecv(m) {
     if (m.t === 'room') { try { netGuestRoom(m); } catch (e) {} return; }
     if (m.t === 'emo') { const T = +m.T; if (T === 0 || T === 1) { emoteCD[T] = 0; emoteFor(T, String(m.k || ''), true); } return; }
     if (m.t === 'note') { toast(String(m.h || '').slice(0, 40), String(m.b || '').slice(0, 160)); return; }
-    if (m.t === 'go') { const sd = m.side === 0 || m.side === 1 ? m.side : -1; if (m.re && net.ready && net.side === sd) return; net.side = sd; netGuestGo(); return; }   // back after a drop: keep playing, no restart
+    if (m.t === 'go') { const sd = m.side === 0 || m.side === 1 ? m.side : -1; if (m.re && net.ready && net.side === sd) return; net.side = sd; net.gx = m.x; netGuestGo(); return; }   // back after a drop: keep playing, no restart
     if (m.t === 'full' && m.upd) { netOutdated(String(m.why || '').slice(0, 120), true); return; }
     if (m.t === 'full') { const why = String(m.why || 'That room is full.').slice(0, 90); netClose(true); if ($('nMsg')) netMsg(escH(why)); else openPanel('Online', `<p style="margin:0">${escH(why)}</p>`, [['OK', closePanel, 'red']]); return; }
   }
@@ -12280,7 +12280,7 @@ function netGuestFrame(now) {
   sn.hoops.forEach((v, i) => hoops[i] && setHoopVals(hoops[i], v));
   if (sn.nets) sn.nets.forEach((n, i) => { const h = hoops[i]; if (n && h && h.net && n.length === h.net.p.length) h.net.p = n; });
   const keepPause = paused;
-  netSet(pd.g);
+  netSet(pd.g); xNetIn(pd.g);
   paused = keepPause;
   try { if (b && a.g.orb && b.g.orb && a.g.orb.id === b.g.orb.id && orb) orb = { ...orb, x: lerp(a.g.orb.x, b.g.orb.x, f), y: lerp(a.g.orb.y, b.g.orb.y, f) }; } catch (e) {}
   if (sub && sub.at !== undefined && !sub._g) { sub._g = 1; sub.at += netOff + 90; }   // subtitle timing is on the host's clock
@@ -14332,8 +14332,9 @@ const PX_NOTES2 = [
     'The matchup screen shows the real players, in their own kits and looks.',
     'On phones: bigger menu words and buttons, Lob no longer sits on top of Jump, and the top bar is never cut off.',
     'New Flashes slider next to Screen Shake in Settings, for softer or no screen flashes.'];
-const GAME_VERSION = 254;
+const GAME_VERSION = 255;
 const UPDATES = [
+  [255, 'Every mode, online', ['Play the new modes with friends online: Beat the Buzzer, Turf War, Hot Potato, Tug of War, Dunk War, Comeback and Green Rush. Power Party, Havoc Mode and Mayhem work online too.', 'The host picks the game in the room, and everyone sees what it is and how it works before it starts.', 'Comeback online: one team starts 12 down, and a rematch swaps sides. Green Rush online: both teams share the court, and greens in a row are worth more.', 'If someone loses connection, the clock and the fuse wait for them.', 'Every new mode has a Play online button on the Modes page.', 'Fixed: Comeback was lost before it started when the Quick game house rule was on.']],
   [254, 'Online fix', ['Fixed: if you joined a friend\'s online game from the Modes page, that page stayed on top and you couldn\'t see the game.']],
   [253, 'Animation polish pass', ['Scoreboard race-to-target bar smooths on hover', 'Possession arrow fades in/out smoothly', 'Team-tab shine uses will-change for smoother transforms', 'HUD element transitions respect prefers-reduced-motion', 'Boot screen animation respects reduced motion']],
 
@@ -14614,7 +14615,7 @@ const UPDATES = [
   [47, 'Polish Drop', ['Custom title cards for every court, better blocks, behind-the-back passes, real power-up icons and ice blocks.']],
   [46, 'New Look', ['A full UI revamp, court celebrations, and baskets that always count.']],
 ];
-const UPD_DATES = {254: '2026-12-30', 253: '2026-12-28', 252: '2026-12-28', 251: '2026-12-28', 250: '2026-12-27', 249: '2026-12-27', 248: '2026-12-27', 247: '2026-12-26', 246: '2026-12-26', 245: '2026-12-26', 244: '2026-12-26', 243: '2026-12-26', 242: '2026-12-25', 241: '2026-12-26', 240: '2026-12-26', 239: '2026-12-26', 238: '2026-12-25', 237: '2026-12-25', 236: '2026-12-25', 235: '2026-12-24', 234: '2026-12-24', 233: '2026-12-24', 232: '2026-12-24', 231: '2026-12-23', 230: '2026-12-23', 229: '2026-12-17', 228: '2026-12-16', 227: '2026-12-16', 226: '2026-12-16', 225: '2026-12-16', 224: '2026-12-15', 223: '2026-12-15', 222: '2026-12-15', 221: '2026-12-14', 220: '2026-12-14', 219: '2026-12-14', 218: '2026-12-14', 217: '2026-12-14', 216: '2026-12-14', 215: '2026-12-14', 214: '2026-12-14', 213: '2026-12-13', 212: '2026-12-13', 211: '2026-12-12', 210: '2026-12-12', 209: '2026-12-12', 208: '2026-12-12', 207: '2026-12-12', 206: '2026-12-12', 204: '2026-12-12', 203: '2026-12-07', 202: '2026-12-07', 201: '2026-12-07', 200: '2026-12-07', 199: '2026-12-07', 198: '2026-12-07', 197: '2026-12-07', 195: '2026-12-07', 194: '2026-12-07', 192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
+const UPD_DATES = {255: '2026-12-30', 254: '2026-12-30', 253: '2026-12-28', 252: '2026-12-28', 251: '2026-12-28', 250: '2026-12-27', 249: '2026-12-27', 248: '2026-12-27', 247: '2026-12-26', 246: '2026-12-26', 245: '2026-12-26', 244: '2026-12-26', 243: '2026-12-26', 242: '2026-12-25', 241: '2026-12-26', 240: '2026-12-26', 239: '2026-12-26', 238: '2026-12-25', 237: '2026-12-25', 236: '2026-12-25', 235: '2026-12-24', 234: '2026-12-24', 233: '2026-12-24', 232: '2026-12-24', 231: '2026-12-23', 230: '2026-12-23', 229: '2026-12-17', 228: '2026-12-16', 227: '2026-12-16', 226: '2026-12-16', 225: '2026-12-16', 224: '2026-12-15', 223: '2026-12-15', 222: '2026-12-15', 221: '2026-12-14', 220: '2026-12-14', 219: '2026-12-14', 218: '2026-12-14', 217: '2026-12-14', 216: '2026-12-14', 215: '2026-12-14', 214: '2026-12-14', 213: '2026-12-13', 212: '2026-12-13', 211: '2026-12-12', 210: '2026-12-12', 209: '2026-12-12', 208: '2026-12-12', 207: '2026-12-12', 206: '2026-12-12', 204: '2026-12-12', 203: '2026-12-07', 202: '2026-12-07', 201: '2026-12-07', 200: '2026-12-07', 199: '2026-12-07', 198: '2026-12-07', 197: '2026-12-07', 195: '2026-12-07', 194: '2026-12-07', 192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
 const updDate = v => { if (UPD_DATES[v]) return UPD_DATES[v]; if (v < 63) return ''; for (let x = v + 1; x <= GAME_VERSION; x++) if (UPD_DATES[x]) return UPD_DATES[x]; return ''; };
 const updFmt = iso => { if (!iso) return 'Before Nov 18, 2026'; const dt = new Date(iso + 'T12:00:00'), same = dt.toDateString() === new Date().toDateString(); return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + (same ? ' · Today' : ''); };
 function updCard([v, t, items], latest) {
@@ -16522,13 +16523,13 @@ openModes = function () {
 };
 function openMode(k) {   // how it works, then who you play
   const M = MX[k]; if (!M) return; if (M.go && k !== 'rush') { M.go(); return; }
-  const b = mxBest(k), row = M.go ? [['Play', () => M.go(), 'red']] : [['Play the CPU', () => startSpecial(k, 1), 'red']]; if (!M.solo) row.push(['Two players', () => startSpecial(k, 2)]); row.push(['Back', () => closePanel()]);
+  const b = mxBest(k), row = M.go ? [['Play', () => M.go(), 'red']] : [['Play the CPU', () => startSpecial(k, 1), 'red']]; if (!M.solo) row.push(['Two players', () => startSpecial(k, 2)]); row.push(['Play online', () => openOnline(k)]); row.push(['Back', () => closePanel()]);
   openPanel(M.n, `<div class="mxd">${pxIconImg(M.spr)}<ol>${M.how.map(x => `<li>${x}</li>`).join('')}</ol></div>${b ? `<p class="mxb">${b}</p>` : ''}`, row);
 }
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('#panel [data-mx], #panel [data-mxr]'); if (!b) return; tone(700, 0.04, 'triangle', 0.025);
   if (b.dataset.mx) { openMode(b.dataset.mx); return; }
-  startSpecial(pick([...xDays.filter(k => XM[k]), 'party', 'chaos', 'mayhem'], modeX));
+  startSpecial(pick([...xDays.filter(k => XM[k] && k !== 'rush'), 'party', 'chaos', 'mayhem'], modeX));
 });
 
 { const _s = startSpecial; startSpecial = function (k, who) {   // who: 1 = against the CPU, 2 = two players; a rematch keeps what you had
@@ -16539,7 +16540,7 @@ document.addEventListener('click', e => {
     if (onMenu()) { pgReset(); const w = $('pgWipe'); if (w) w.hidden = true; }
     const X = modeXNext ? XM[modeXNext] : null; xs = X ? X.init() : null;
     const r = _s.apply(this, arguments);
-    if (X) { halfDone = true; hhPlay = MX[modeX].n; if (X.start) X.start(); } else xs = null;
+    if (X) { WIN = X.to; halfDone = true; hhPlay = MX[modeX].n; if (X.start) X.start(); } else xs = null;
     return r; }; }
 { const _s = startRound; startRound = function () { const r = _s.apply(this, arguments); const X = xm(); if (X) { if (X.round) X.round(); xTw = []; } return r; }; }
 { const _r = rules; rules = function () { const r = _r(), X = xm(); return X ? { ...r, by2: false, mercy: false, quick: false, ...(X.rules || {}) } : r; }; }
@@ -16552,10 +16553,10 @@ function xGoalHud() {   // the middle of the scoreboard: a clock, or what you're
   if (xs.t != null) { if (xs.t > 0) return [xClock(xs.t), xs.t <= 10.5 && (Math.ceil(xs.t * 2) & 1) ? '#ff6a5e' : '#fff4dc', 20]; return xs.ot ? ['Next one wins', MUSTARD, 11] : ['0:00', '#ff6a5e', 20]; }   // v248: the clock reads 0:00 while a buzzer-beater is in the air, instead of claiming sudden death early
   return [modeX === 'tug' ? 'Pull 12' : modeX === 'dunkwar' ? 'Dunks to 7' : `To ${WIN}`, MUTED, 13];
 }
-const xFirst = () => { const X = xm(); return X ? X.first() : `first to ${WIN}`; }, xName = () => xm() ? MX[modeX].n : null;
+const xFirst = () => { const X = xm(); return X ? X.first() : `first to ${WIN}`; }, xName = () => xm() || (net && net.ready && modeX && MX[modeX]) ? MX[modeX].n : null;
 { const _f = frameExtras; frameExtras = function (el) { const r = _f.apply(this, arguments); try { xTick(el); } catch (e) { console.warn(e); } return r; }; }
 function xTick(el) {
-  const X = xm(); if (!X || paused || state !== 'play') return;
+  const X = xm(); if (!X || paused || state !== 'play' || xGoneNow()) return;
   if (xs.t != null && !xs.ot) {
     if (xs.t > 0) { const p = Math.ceil(xs.t); xs.t = Math.max(0, xs.t - el); const q = Math.ceil(xs.t); if (q !== p && q > 0 && q <= 5) tone(660, 0.07, 'square', 0.04); if (p === 11 && q === 10) roar(1.2, 0.1); }
     if (xs.t <= 0) {
@@ -16658,6 +16659,65 @@ if (!modSeen) { const b = document.querySelector('.hx-nav [data-x="modes"]'); if
       }
     }
     return _sc.apply(this, arguments); }; }
+
+
+// ================= v255: the new modes and the party modes work online =================
+// The host picks the game in the room. The host's copy still runs the real game; the friend's copy gets the mode's own state
+// (clock, painted zones, rope, fuse) with every frame and draws it with the same code.
+XM.rush = { to: 99, first: () => 'greens are worth more', goal: 'Greens in a row are worth 1, 2, 3, up to 5, and each one adds time. Any other make is worth 1 and starts your row over. Most points when time runs out wins.', rules: { nohavoc: true, allhavoc: false, nogold: true, golden: false },
+  init: () => ({ t: 60, late: 0, row: [0, 0], gr: 0 }), won: i => xs.t <= 0 && teams[i].score > teams[1 - i].score, mp: () => false,
+  pts: (ti, p, own) => { if (own) return 1; if (!ball.green) { xs.row[ti] = 0; return 1; } if (xs.t > 0) xs.t += Math.max(1, 4 - Math.floor(xs.gr / 4)); xs.gr++; return Math.min(5, ++xs.row[ti]); } };
+const xRoomDn = () => net && net.room ? (net.room.dn ? 1 : 0) : 0;
+{ const C = XM.comeback, s0 = C.start, f0 = C.first, g0 = C.goal, on = () => !!(net && net.ready);
+  C.start = () => { if (on()) teams[1 - xRoomDn()].score = 12; else s0(); };
+  C.first = () => on() ? 'one team starts 12 up, first to 21' : f0();
+  Object.defineProperty(C, 'goal', { get: () => on() ? 'One team starts 12 points down. First to 21 wins, and a rematch swaps who starts behind.' : g0 }); }
+const XON = { '': { n: 'Classic', d: 'First to 11 or 21', spr: 'ball', how: ['The normal game. Pick 11 or 21 points.'] },
+  party: { how: ['Power-ups pour from the sky all game.', 'Every point adds a random twist.'] },
+  chaos: { how: ['Every point is a Havoc round.', 'Two random twists on top, like low gravity or turbo speed.'] },
+  mayhem: { how: ['Turbo speed, golden balls, Havoc rounds and power-ups, all at once.'] },
+  comeback: { d: 'One team starts 12 points down', how: ['One team starts 12 points down.', 'First to 21 wins.', 'A rematch swaps who starts behind.'] },
+  rush: { d: 'Greens are worth more', how: ['One minute, and both teams share the court. Most points wins.', 'Greens in a row are worth 1, 2, 3, up to 5, and each one adds time.', 'Any other make is worth 1 and starts your row over.'] } };
+const XON_KEYS = ['', 'buzzer', 'turf', 'potato', 'tug', 'dunkwar', 'comeback', 'rush', 'party', 'chaos', 'mayhem'];
+const xOnOk = k => typeof k === 'string' && XON_KEYS.includes(k), xOn = k => ({ ...(MX[k] || {}), ...(XON[k] || {}) });
+let xWant = '', xPick = false;
+{ const _o = openOnline; openOnline = function (k) { xWant = xOnOk(k) ? k : ''; xPick = false; const r = _o.apply(this, arguments);
+    if (xWant) { const h = $('nHost'), row = h && h.closest('.nrow'); if (row) row.insertAdjacentHTML('beforebegin', `<p class="xonp">${pxIconImg(xOn(xWant).spr)}<span>Host a room to play <b>${xOn(xWant).n}</b>. You can change the game in the room.</span></p>`); }
+    return r; }; }
+// host: start the picked game. Comeback swaps sides on a rematch
+function xNetStart(R) { const X = XM[R.xm]; modeXNext = R.xm || null; startGame(2, X ? X.to : R.pts, 'online'); }
+{ const _a = netRoomAgain; netRoomAgain = function () { const R = net.room; if (R.mode !== 'tour' && R.xm === 'comeback') R.dn = R.dn ? 0 : 1; return _a.apply(this, arguments); }; }
+{ const _q = netRoomReq; netRoomReq = function (id, m) {
+    const R = net && net.room, a = String((m && m.a) || '');
+    if (R && id === 'h' && R.phase === 'lobby' && (a === 'xm' || a === 'dn')) {
+      if (a === 'xm') { if (!xOnOk(m.v) || (m.v === 'comeback' && R.mode === 'tour')) return; R.xm = m.v; R.dn = 0; xPick = false; } else R.dn = m.v === '1' || m.v === 1 ? 1 : 0;
+      netRoomSync(); return; }
+    if (R && id === 'h' && a === 'mode' && m.v === 'tour' && R.xm === 'comeback') R.xm = '';   // a 12-point start isn't fair in a one-game knockout
+    return _q.apply(this, arguments); }; }
+{ const _p = netRoomPub; netRoomPub = function () { const p = _p.apply(this, arguments), R = net.room; p.xm = R.xm || ''; p.dn = R.dn ? 1 : 0; return p; }; }
+// guest: the mode and its state come in with the frames
+function xNetIn(g) {
+  if ('modeX' in g) modeX = g.modeX && xOnOk(g.modeX) ? g.modeX : null;
+  if ('xs' in g) xs = g.xs && typeof g.xs === 'object' ? g.xs : null;
+  if ('xTw' in g) xTw = Array.isArray(g.xTw) ? g.xTw : [];
+}
+{ const _g = netGuestStart; netGuestStart = function () { const k = net && net.gx; modeX = k && xOnOk(k) ? k : null; xs = null; xTw = []; return _g.apply(this, arguments); }; }
+const xGoneNow = () => !!(net && net.host && net.ready && net.room && net.room.mem.some(m => m.gone && netSeatTeam(m.id) >= 0));   // someone on court lost connection: clocks and fuses wait for them
+// the room: which game, what it is, and the host's picker
+function xRoomGame(r, host) {
+  const k = xOnOk(r.xm) ? r.xm : '', G = xOn(k), tour = r.mode === 'tour';
+  const card = j => { const M = xOn(j), off = tour && j === 'comeback'; return `<button type="button" class="xgc" data-rm="xm" data-v="${j}" aria-pressed="${j === k}"${off ? ' disabled' : ''}>${pxIconImg(M.spr)}<span><b>${M.n}</b><small>${off ? 'Not in tournaments' : M.d}</small></span></button>`; };
+  const dn = k === 'comeback' ? `<div class="xgd"><small>Starts 12 down</small><div class="rmseg" role="group" aria-label="Who starts 12 down">${[0, 1].map(i => `<button type="button" data-rm="dn" data-v="${i}" aria-pressed="${(r.dn ? 1 : 0) === i}"${host ? '' : ' disabled'} data-keep>${escH(r.tc[i].n)}</button>`).join('')}</div></div>` : '';
+  return `<div class="xgame"><div class="xgh">${pxIconImg(G.spr)}<div><small>Game</small><b>${G.n}</b></div>${host ? `<button type="button" class="btn alt xgb" data-xpick aria-expanded="${xPick}"><b>${xPick ? 'Close' : 'Change game'}</b></button>` : ''}</div>
+    ${host && xPick ? `<div class="xgg">${XON_KEYS.map(card).join('')}</div>` : `<ul class="xgl">${G.how.map(x => `<li>${x}</li>`).join('')}</ul>${dn}`}</div>`;
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#roomBody [data-xpick]'); if (!b || !net || !net.host || !net.room) return; xPick = !xPick; tone(700, 0.04, 'triangle', 0.025); renderRoom(netRoomPub(), 'h'); const f = document.querySelector('#roomBody [data-xpick]'); if (f) f.focus(); });
+// how it ended, on both sides
+function xOverTxt(w) { const k = modeX, nm = niceName(teams[w].name), a = teams[w].score, b = teams[1 - w].score; if (!k || !MX[k]) return '';
+  return k === 'turf' ? `${nm} hold ${a} zone${a === 1 ? '' : 's'} to ${b}.` : k === 'tug' ? `${nm} pulled it all the way.` : `${xOn(k).n}: ${nm} win, ${a} to ${b}.`; }
+{ const _a = afterGame; afterGame = function (w) { const r = _a.apply(this, arguments); try { if (net && net.ready && modeX) { const t = xOverTxt(w); if (t) $('overSub').textContent = t; } } catch (e) {} return r; }; }
+{ const _n = netShowOver; netShowOver = function (w) { const r = _n.apply(this, arguments); try { const nm = niceName(teams[w].name); $('overSub').textContent = xOverTxt(w) || `${nm} win, ${teams[w].score} to ${teams[1 - w].score}.`; } catch (e) {} return r; }; }
+{ const _w = whereNow; whereNow = function () { const r = _w.apply(this, arguments); try { if (net && net.ready && modeX && MX[modeX]) return 'Online ' + MX[modeX].n; } catch (e) {} return r; }; }
 
 
 })();
@@ -17018,4 +17078,21 @@ html:not(#_):not(#_):not(#_):not(#_):not(#_) body.hxpage #panel[data-page="shop"
   html:not(#_):not(#_):not(#_):not(#_):not(#_) body #panel #lbName{display:inline-flex;align-items:center;min-height:32px;padding:5px 8px}
 }
 /*GAMESHOP*/html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) #panelBody{overflow:hidden!important;display:flex;flex-direction:column;padding-bottom:0}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .shophead{flex:none;margin-bottom:8px}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .shopbody{flex:1;min-height:0;align-items:stretch;grid-template-rows:minmax(0,1fr)}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .shopgrid{overflow-y:auto;min-height:0;padding:2px 6px 14px 2px}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .shopv{position:static;align-self:stretch;min-height:0;overflow:auto;justify-content:flex-start;padding:10px;gap:8px}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .shopv>.btn{position:sticky;bottom:0;margin-top:auto;flex:none;padding:10px 12px!important}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #wrap.small #panel:has(.shopbody) .shopbody{grid-template-columns:minmax(170px,.62fr) minmax(0,2fr);gap:10px}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #wrap.small #panel:has(.shopbody) .shopgrid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}@media (max-height:470px){html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .shopv{padding:6px 8px;gap:4px}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .shopv-stage{width:auto;max-width:100%;height:92px}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) :is(.lookpv){height:92px}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .shopv-info b{font-size:17px}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .shopv-info small:not(.shopv-price):not([data-keep]){display:none}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .emoi.big{font-size:38px;margin:4px 0}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .shopv-icon{min-height:52px;transform:none}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .shopv>.btn{padding:7px 10px!important}}@media (max-width:700px) and (orientation:portrait){html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #wrap.small #panel:has(.shopbody) .shopbody{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .shopv{overflow:hidden!important;box-sizing:border-box}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .shopv>*{max-width:100%;box-sizing:border-box;margin-left:auto;margin-right:auto}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .shopv>:not(.btn){margin-top:0;margin-bottom:0;flex-shrink:1;min-height:0}@media (max-height:470px){html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .shopv:has(.emoslots) .shopv-info small{display:none!important}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .shopv:has(.emoslots) .emoi.big{font-size:30px;margin:0}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .shopv:has(.emoslots) .shopv-icon{min-height:38px}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .emoslots{gap:3px;margin-top:auto}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .emoslots>small{display:none}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .emoslots button{height:36px}}@media (max-height:470px){html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .shopv:has(.emoslots){display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto 1fr;align-items:center;justify-items:start;gap:6px 10px}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .shopv:has(.emoslots) .shopv-info{margin:0;text-align:left;justify-items:start;align-items:flex-start}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .shopv .emoslots{grid-column:1/-1;align-self:end;margin:0}}@media (max-height:470px){html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .shoptabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:4px;padding:3px 0}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .shoptabs .gtab{padding:0 9px;height:34px}}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .sheet{height:calc(100% - 16px)!important;max-height:640px!important;display:flex;flex-direction:column}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) #panelBody{flex:1;min-height:0;width:100%}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) :is(#panelBtns,h2){flex:none}/*END*/
+</style>
+<style id="hhV255">
+html:not(#_):not(#_):not(#_):not(#_):not(#_) body .xgame{padding:max(calc(var(--k)*10),9px) max(calc(var(--k)*14),12px);background:#1d1732;display:grid;gap:9px;text-align:left}
+.xgh{display:flex;align-items:center;gap:12px}.xgh>div{flex:1;min-width:0}.xgh .pxi{width:40px;height:40px;flex:none}
+.xgh small,.xgd>small{display:block;font:500 13px/1.2 var(--pixel);color:#c3bfe0}.xgh b{font:700 20px/1.1 var(--pixel);color:#fffaf0}
+html:not(#_):not(#_):not(#_):not(#_):not(#_) body #panel .xgb{width:auto;min-width:0;min-height:44px;margin:0;padding:6px 14px}
+html:not(#_):not(#_):not(#_):not(#_):not(#_) body #panel .xgb b{font:700 16px/1 var(--pixel);white-space:nowrap}
+html:not(#_):not(#_):not(#_):not(#_):not(#_) body #panel .xgl{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+html:not(#_):not(#_):not(#_):not(#_):not(#_) body #panel .xgl li{display:block;background:none;padding:0;font:500 15px/1.3 var(--pixel);color:#e6e1fb}
+.xgd{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.xgg{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:7px}
+html:not(#_):not(#_):not(#_):not(#_):not(#_) body #panel .xgc{display:flex;align-items:center;gap:10px;min-height:54px;padding:7px 10px;border:0;background:#2a1f4d;color:#fffaf0;text-align:left;cursor:pointer;clip-path:var(--cut2)}
+html:not(#_):not(#_):not(#_):not(#_):not(#_) body #panel .xgc:hover{background:#3a2c68}
+html:not(#_):not(#_):not(#_):not(#_):not(#_) body #panel .xgc[aria-pressed=true]{background:#ffb52e;color:#1a0f08}
+html:not(#_):not(#_):not(#_):not(#_):not(#_) body #panel .xgc:disabled{opacity:.45;cursor:default}
+.xgc .pxi{width:32px;height:32px;flex:none}.xgc span{display:grid;gap:2px;min-width:0}.xgc b{font:700 16px/1.05 var(--pixel)}.xgc small{font:500 13px/1.15 var(--pixel);color:#c3bfe0}.xgc[aria-pressed=true] small{color:#4a2a08}
+.xonp{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 10px;font:500 16px/1.3 var(--pixel);color:#e6e1fb}.xonp .pxi{width:32px;height:32px;flex:none}.xonp b{color:#ffcf4a}
 </style>
