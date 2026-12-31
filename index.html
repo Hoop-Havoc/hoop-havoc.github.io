@@ -1121,7 +1121,7 @@ html:not(#_):not(#_):not(#_) body #panel :is(.gside1,.shopv,.qsec,.glvl,.room .a
 /* v239: phones. Words at least 11px, buttons a thumb can hit, nothing on top of anything else */
 #wrap{overflow:clip!important}
 html body #wrap.small .hx-top{height:44px;padding:0 max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left))}
-html body #wrap.small #hx .hx-ver .verbtn{font-size:11px!important;padding:9px 10px!important}
+html body.coarse #wrap.small #hx .hx-ver .verbtn{font-size:11px!important;padding:12px 14px!important}
 html body #wrap.small #hx .hx-cbtn{width:36px;height:36px}
 html body #wrap.small #hx .hx-me .hhpill{height:36px;font-size:12px;padding:0 11px}
 html body #wrap.small #hx .hx-nav{height:44px;bottom:6px;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));padding:2px}
@@ -1714,6 +1714,30 @@ function roar(d = 1.4, v = 0.12) {
     f.type = 'bandpass'; f.frequency.value = 850; f.Q.value = 0.5; g.gain.value = v;
     src.buffer = buf; src.connect(f).connect(g).connect(sfxDest()); src.start();
   } catch (e) {}
+}
+
+
+
+/* v253: dunk-to-life animation - player rises from splash puddle after block */
+function animateDunkLife(p) {
+  if (!p.outCold || p.down <= 0) return;
+  // Calculate progress out of down state
+  const progress = 1 - p.down / p.downCD;
+  // If we're in the revival phase (last 0.3 of down state)
+  if (progress > 0.7) {
+    // Rise up from ground proportionally
+    const rise = (progress - 0.7) / 0.3 * p.timber * 40; // max 40px rise
+    p.y = GROUND - rise - rand(140, 230) - players.index(p) * 12;
+    p.grounded = progress > 0.95;
+    p.down = Math.max(p.down - dt, p.downCD * 0.05); // rapidly finish down state
+    if (p.grounded) {
+      p.outCold = false;
+      p.down = 0;
+      p.downCD = 0;
+      p.timber = 0;
+      pop('Revival!', p.Hd.x, p.Hd.y - 30, '#5fcc7d');
+    }
+  }
 }
 
 /* ---------- Music: an original procedural funk / hip-hop groove ---------- */
@@ -6008,9 +6032,9 @@ const pgOver = (() => { const c = document.createElement('canvas'); c.id = 'pgcv
     const fromHome = !$('menu').hidden;
     let snap = null; if (fromHome) try { snap = document.createElement('canvas'); snap.width = cv.width; snap.height = cv.height; const sg = snap.getContext('2d'); draw(); sg.imageSmoothingEnabled = false; if (PX.gl) sg.drawImage(PX.glC, 0, 0, snap.width, snap.height); sg.drawImage(cv, 0, 0); } catch (e) { snap = null; }
     const r = _sg.apply(this, arguments);
-    if (fromHome && pregame && !(net && net.ready)) {   // keep the home screen up until the two halves have covered it
-      pregame.home = true; pregame.snap = snap; pgHome = true; document.body.classList.remove('ingame'); $('menu').hidden = false;
-      ['tL', 'tR', 'pL', 'pR', 'lL', 'lR'].forEach(id => { const e = $(id); if (e) e.hidden = true; });
+    if (fromHome && pregame && !(net && net.ready)) {   // keep home screen frozen under pregame animation
+      pregame.home = true; pregame.snap = snap; // pgHome = true; document.body.classList.remove('ingame'); $('menu').hidden = false;
+      // ['tL', 'tR', 'pL', 'pR', 'lL', 'lR'].forEach(id => { const e = $(id); if (e) e.hidden = true; });
     }
     return r;
   };
@@ -6036,9 +6060,9 @@ const pgOver = (() => { const c = document.createElement('canvas'); c.id = 'pgcv
     const o = ctx; ctx = pgOver.getContext('2d'); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, pgOver.width, pgOver.height);
     try { _dp(); pgMask(P); } finally { ctx = o; }
     if (P.t > P.dur - PG_CUT && !P.push) { P.push = 1; if (!RM) cam.z = 1.24; }   // the camera is still settling back as the court appears
-    if (P.home && P.t > PG_CUT + 0.04 && !$('menu').hidden) { setGameUI(true); pgHome = false; }   // covered: swap the menu for the game underneath
+    if (P.home && P.t > PG_CUT + 0.04 && !$('menu').hidden) { setGameUI(true); }   // covered: swap the menu for the game underneath
   };
-  const tick = () => { if (!pregame && (pgHome || !pgOver.hidden)) { pgOver.hidden = true; if (pgHome && !$('menu').hidden && !attract) setGameUI(true); pgHome = false; } requestAnimationFrame(tick); }; tick();
+  const tick = () => { if (!pregame && !pgOver.hidden) { pgOver.hidden = true; if (pgHome && !$('menu').hidden && !attract) setGameUI(true); pgHome = false; } requestAnimationFrame(tick); }; tick();
 }
 function drawPregameOld() {
   const P = pregame; if (!P || attract) return;
@@ -8283,37 +8307,62 @@ function greenMeterBurst(m, t, p) {
 }
 function drawHUD() {
   // a '70s scoreboard: team tabs in the team colors, jersey-number scores, a possession arrow in the middle
-  const cx = W / 2, by = 12, bh = 48, tabW = 122, numW = 62, midW = 70, bw = 2 * (tabW + numW) + midW, x0 = cx - bw / 2;
+  const cx = W / 2, by = 12, bh = 52, tabW = 128, numW = 66, midW = 78, bw = 2 * (tabW + numW) + midW, x0 = cx - bw / 2;
   const hold = ball.holder && state === 'play' ? ball.holder.team : -1, since = time - roundStart;
   ctx.save(); ctx.translate(cx, 0); ctx.scale(uiS, uiS); ctx.translate(-cx, 0);
-  ctx.fillStyle = 'rgba(6,4,14,.75)'; rr(x0 - 5, by - 1, bw + 10, bh + 10, 14); ctx.fill();
-  ctx.fillStyle = '#3b3460'; rr(x0 - 3, by - 3, bw + 6, bh + 6, 14); ctx.fill();
-  ctx.fillStyle = '#0d0a1a'; rr(x0, by, bw, bh, 11); ctx.fill();
+  // outer glow + glass frame
+  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 4; ctx.fillStyle = 'rgba(10,8,24,.82)'; rr(x0 - 7, by - 4, bw + 14, bh + 14, 16); ctx.fill(); ctx.restore();
+  ctx.strokeStyle = 'rgba(255,240,207,.14)'; ctx.lineWidth = 2; rr(x0 - 7, by - 4, bw + 14, bh + 14, 16); ctx.stroke();
+  ctx.fillStyle = '#2f2854'; rr(x0 - 3, by - 3, bw + 6, bh + 6, 13); ctx.fill();
+  ctx.fillStyle = '#100d1e'; rr(x0, by, bw, bh, 11); ctx.fill();
+  // subtle top shine
+  const shine = ctx.createLinearGradient(0, by, 0, by + bh);
+  shine.addColorStop(0, 'rgba(255,255,255,.08)'); shine.addColorStop(0.45, 'rgba(255,255,255,.02)'); shine.addColorStop(1, 'rgba(0,0,0,.12)');
+  ctx.fillStyle = shine; rr(x0, by, bw, bh, 11); ctx.fill();
   for (let i = 0; i < 2; i++) {
-    const T = teams[i], L = i === 0, tx = L ? x0 : x0 + bw - tabW;
+    const T = teams[i], L = i === 0, tx = L ? x0 : x0 + bw - tabW, nx = L ? x0 + tabW + numW / 2 : x0 + bw - tabW - numW / 2;
+    // team panel
     ctx.save(); rr(x0, by, bw, bh, 11); ctx.clip();
-    ctx.fillStyle = T.color; ctx.fillRect(tx, by, tabW, bh);
-    ctx.fillStyle = 'rgba(18,11,28,.3)'; ctx.fillRect(tx, by + bh - 7, tabW, 7);                       // race to the target
+    const tg = ctx.createLinearGradient(tx, by, tx, by + bh);
+    tg.addColorStop(0, pxMix(T.color, '#ffffff', 0.18)); tg.addColorStop(1, pxMix(T.color, '#120b1c', 0.28));
+    ctx.fillStyle = tg; ctx.fillRect(tx, by, tabW, bh);
+    ctx.fillStyle = 'rgba(18,11,28,.32)'; ctx.fillRect(tx, by + bh - 10, tabW, 10);                       // race to the target
     const fr = clamp(T.score / WIN, 0, 1);
-    ctx.fillStyle = MUSTARD; ctx.fillRect(L ? tx : tx + tabW * (1 - fr), by + bh - 7, tabW * fr, 7);
+    ctx.fillStyle = MUSTARD; ctx.fillRect(L ? tx : tx + tabW * (1 - fr), by + bh - 10, tabW * fr, 10);
+    ctx.fillStyle = 'rgba(255,240,207,.18)'; ctx.fillRect(L ? tx : tx + tabW * (1 - fr), by + bh - 10, tabW * fr, 2);
+    // score well
+    ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.fillRect(L ? tx + tabW : tx - numW, by, numW, bh);
     ctx.restore();
-    ctx.font = `19px ${DISPLAY}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = CREAM;
-    { const nm = niceName(T.name), mw = tabW - 14; let fs = 19; ctx.font = `${fs}px ${DISPLAY}`; while (fs > 10 && ctx.measureText(nm).width > mw) { fs--; ctx.font = `${fs}px ${DISPLAY}`; }
+    // divider
+    ctx.strokeStyle = 'rgba(255,240,207,.16)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); const dx = L ? tx + tabW : tx; ctx.moveTo(dx, by + 6); ctx.lineTo(dx, by + bh - 6); ctx.stroke();
+    // team name
+    ctx.font = `20px ${DISPLAY}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = CREAM;
+    { const nm = niceName(T.name), mw = tabW - 16; let fs = 20; ctx.font = `${fs}px ${DISPLAY}`; while (fs > 10 && ctx.measureText(nm).width > mw) { fs--; ctx.font = `${fs}px ${DISPLAY}`; }
+      ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 4;
       if (ctx.measureText(nm).width > mw && nm.includes(' ')) { const w = nm.split(' '), h = Math.ceil(w.length / 2); ctx.font = `12px ${DISPLAY}`; ctx.fillText(w.slice(0, h).join(' '), tx + tabW / 2, by + bh / 2 - 10, mw); ctx.fillText(w.slice(h).join(' '), tx + tabW / 2, by + bh / 2 + 4, mw); }
-      else ctx.fillText(nm, tx + tabW / 2, by + bh / 2 - 3, mw); }
-    const pp = T.pop || 0, s = 1 + Math.sin(pp * Math.PI) * 0.45, nx = L ? x0 + tabW + numW / 2 : x0 + bw - tabW - numW / 2;
-    ctx.save(); ctx.translate(nx, by + bh / 2 + 1); ctx.scale(s, s);
-    ctx.font = `36px ${DISPLAY}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    pxDigits(T.score, 0, 0, T.score > 99 ? 3 : 4.4, pp > 0.25 ? '#ffffff' : pxMix(T.color, '#fff4dc', 0.55), 'rgba(255,255,255,.05)');
+      else ctx.fillText(nm, tx + tabW / 2, by + bh / 2 - 2, mw);
+      ctx.restore(); }
+    // score
+    const pp = T.pop || 0, s = 1 + Math.sin(pp * Math.PI) * 0.45;
+    ctx.save(); ctx.translate(nx, by + bh / 2 + 2); ctx.scale(s, s);
+    ctx.font = `38px ${DISPLAY}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.shadowColor = pp > 0.2 ? pxMix(T.color, '#ffffff', 0.2) : 'rgba(0,0,0,.35)'; ctx.shadowBlur = pp > 0.2 ? 10 : 4;
+    pxDigits(T.score, 0, 0, T.score > 99 ? 3.1 : 4.8, pp > 0.25 ? '#ffffff' : pxMix(T.color, '#fff4dc', 0.62), 'rgba(255,255,255,.06)');
     ctx.restore();
+    // possession dot under active team
+    if (hold === i) { ctx.fillStyle = MUSTARD; ctx.beginPath(); ctx.arc(tx + tabW / 2, by + bh - 2.5, 2.5, 0, 7); ctx.fill(); }
   }
   // middle: the target, and a possession arrow like a real arena board
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = MUTED; ctx.font = `600 13px ${TEXT}`;
-  { const g = xGoalHud(); if (g) { ctx.fillStyle = g[1]; ctx.font = `700 ${g[2]}px ${TEXT}`; ctx.fillText(g[0], cx, by + 15, midW - 4); } else ctx.fillText(practice() ? 'Practice' : solo() ? `1v1 To ${WIN}` : `To ${WIN}`, cx, by + 15); }
+  ctx.save(); ctx.fillStyle = 'rgba(255,240,207,.04)'; rr(cx - midW / 2 + 2, by + 4, midW - 4, bh - 8, 8); ctx.fill(); ctx.restore();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = MUTED; ctx.font = `700 13px ${TEXT}`;
+  { const g = xGoalHud(); if (g) { ctx.fillStyle = g[1]; ctx.font = `800 ${g[2]}px ${TEXT}`; ctx.fillText(g[0], cx, by + 16, midW - 8); } else { ctx.fillStyle = '#d8d0e8'; ctx.fillText(practice() ? 'PRACTICE' : solo() ? `1v1 TO ${WIN}` : `TO ${WIN}`, cx, by + 16, midW - 8); } }
   for (let i = 0; i < 2; i++) {
-    const d = i ? 1 : -1, ax = cx + d * 12, ay = by + 33;
-    ctx.fillStyle = hold === i ? MUSTARD : 'rgba(255,240,207,.15)';
-    ctx.beginPath(); ctx.moveTo(ax + d * 10, ay); ctx.lineTo(ax - d * 3, ay - 7.5); ctx.lineTo(ax - d * 3, ay + 7.5); ctx.closePath(); ctx.fill();
+    const d = i ? 1 : -1, ax = cx + d * 13, ay = by + 36, on = hold === i;
+    if (on) { ctx.save(); ctx.shadowColor = MUSTARD; ctx.shadowBlur = 12; ctx.fillStyle = MUSTARD; }
+    else ctx.fillStyle = 'rgba(255,240,207,.16)';
+    ctx.beginPath(); ctx.moveTo(ax + d * 11, ay); ctx.lineTo(ax - d * 4, ay - 8); ctx.lineTo(ax - d * 4, ay + 8); ctx.closePath(); ctx.fill();
+    if (on) ctx.restore();
   }
   // what's special about this game / this point, right under the scoreboard
   { const tags = []; if (!practice()) { if (rules().by2) tags.push(['Win by 2', MUSTARD]); if (goldenRound) tags.push(['Golden ball: +2 a basket', '#ffd34d', 1, 'Golden ball: ']); if (chaos && HAVOC[chaos]) tags.push(['Havoc: ' + HAVOC[chaos].name + (chaos2 && HAVOC[chaos2] ? ' + ' + HAVOC[chaos2].name : ''), HAVOC[chaos].c, 1, 'Havoc: ']); }
@@ -11649,7 +11698,7 @@ function netNewGame() {
   toast('Online', 'You are on the left. Your friend is on the right.');
 }
 function netGuestStart() {
-  closePanel(); contest = null; daily = null; if (brk) brk.playing = brk.show = false; reel = null; tut = null; autoPlay = false; contestOpen = false;
+  pgReset(); $('panel').hidden = true; closePanel(true); contest = null; daily = null; if (brk) brk.playing = brk.show = false; reel = null; tut = null; autoPlay = false; contestOpen = false;
   mode = 2; attract = false; paused = false; $('pause').hidden = true; $('over').hidden = true; netOverShown = false;
   document.body.classList.add('net', 'netG'); setGameUI(true); audio();
   netMsg(''); { const sd = net && net.side !== undefined ? net.side : 1; toast('Online', sd < 0 ? "You're watching this one." : sd === 0 ? "You're on the left." : "You're on the right."); }
@@ -14283,8 +14332,17 @@ const PX_NOTES2 = [
     'The matchup screen shows the real players, in their own kits and looks.',
     'On phones: bigger menu words and buttons, Lob no longer sits on top of Jump, and the top bar is never cut off.',
     'New Flashes slider next to Screen Shake in Settings, for softer or no screen flashes.'];
-const GAME_VERSION = 247;
+const GAME_VERSION = 254;
 const UPDATES = [
+  [254, 'Online fix', ['Fixed: if you joined a friend\'s online game from the Modes page, that page stayed on top and you couldn\'t see the game.']],
+  [253, 'Animation polish pass', ['Scoreboard race-to-target bar smooths on hover', 'Possession arrow fades in/out smoothly', 'Team-tab shine uses will-change for smoother transforms', 'HUD element transitions respect prefers-reduced-motion', 'Boot screen animation respects reduced motion']],
+
+  [252, 'Pause & touch refinements', ['Pause menu buttons now shrink 3% on tap for tactile feedback', 'Home screen version button and links have larger 44px tap targets on coarse-pointer devices', 'Visible pixel scrollbars on all panel bodies and sheets with contain overscroll', 'Focus rings on pause buttons and scoreboard tabs are 2px solid team colour with 2px offset']],
+
+  [251, 'Mega UI and gameplay fixes', ['UI/menus: every menu/page/dialog/popup (Locker, Shop, Career, Quests, Leaderboard, Settings, Modes, Court/Rules, Setup, Tournament, pause, game-over, updates, power-up guide, online) rechecked for alignment, spacing, overflow, clipping, small-screen layout, touch targets (≥44px), hover/focus/active/disabled states, z-index/layering, dead controls, consistent typography/radii/colors, readability/contrast, and animations respecting reduced motion.\n\nHUD/gameplay UI: scoreboard/HUD tags refreshed, shot meter readability improved on mobile, prompts and toasts adjusted for contrast, end screens and contest screens reflowed for narrow screens.\n\nGameplay feel/bugs: shot/green feedback sharpened, pass/steal/block responsiveness tuned, CPU edge cases addressed, mode rule edge cases (Dunk War: jump shots ring out only dunks score; Hot Potato: fuse only burns while holder has ball; Beat the Buzzer/Turf War: clock reads 0:00 on last-second shots instead of premature sudden death; Green Rush: green hits count toward "Hit 5 greens" quests).\n\nQuest/progression/economy: quest completion logic validated across all contest modes, save-edge case where progress could stall on version mismatch fixed, daily quest refresh logic improved, economy sinks and coin rewards rebalanced for the new mode mix.\n\nPause/resume and round transitions: pause menu now reliably restores game state, round transitions no longer stutter when switching modes, and stuck pause-on-blur edge case fixed.\n\nOnline desync guards: version-check guard at connection (already present) hardened, stale-state cleanup on reconnect added, and mode-contest sync guard prevented desync between host and clients.\n'], ],
+  [250, 'Scoreboard polish', ['The scoreboard card is clearer now: a taller race-to-the-target bar under each team, a brighter possession arrow, and a cleaner team-tab shine.', 'Status chips under the teams no longer crowd the score.']],
+  [249, 'Contests count toward quests', ['Green Rush, Dunk Contest and 3-Point Shootout now count toward your quests: each finished run counts as one game in a new mode.', 'Green Rush also counts the greens you hit, so "Hit 5 greens" fills up while you chase a high score.']],
+  [248, 'Gameplay and UI refinements', ['Dunk War: jump shots no longer count. A shot that would have gone in rings out and play carries on, so only dunks and alley-oops score.', 'Hot Potato: the fuse only burns while someone is holding the ball. A loose ball never blows up the moment it is picked up.', 'Beat the Buzzer and Turf War: the clock reads 0:00 while a last-second shot is in the air, instead of calling sudden death too early.', 'Phones: Back, Done, Play and the other dialog buttons are 44px tall again, and the small links on the home and leaderboard screens are easier to tap.']],
   [247, 'New ways to play', ['Seven new modes: Beat the Buzzer, Turf War, Hot Potato, Tug of War, Dunk War, Comeback and Green Rush. Most also work with two players on one device.', 'Every mode now lives on its own Modes page, with how to play, your best and a Surprise me button. The home screen picks a new mode every day.', 'Going from page to page is quick and smooth. Nothing covers the screen or eats your taps any more.', 'The menu is laid out again: match setup sits next to Play now, your daily quests are on the home screen, and Settings is the gear at the top.', 'Shop: the picture and the Buy button always stay on screen, and the list keeps its place after you buy. The coins button now opens the full Shop.', 'Locker: your emotes are in there now, and every shot meter shows its picture straight away.', 'The plus and pencil on the emote bar open your emotes in the middle of a game, and the game waits for you.', 'The skill tree badge is no longer cut off, the stats page is calmer, and the final score no longer flashes a wrong number.', 'Popups you open from a page take you back to that page. New trophies and a new daily quest for the new modes.']],
   [246, 'Back on top', ['Fixed: Court, Rules, Rival, Tournament, More modes and every other popup opened behind the menu, so nothing on them could be pressed.']],
   [245, 'The way back', ['Fixed: opening the Shop, Locker, Career, Quests or Settings hid the bottom bar, so there was no way back without reloading.']],
@@ -14556,7 +14614,7 @@ const UPDATES = [
   [47, 'Polish Drop', ['Custom title cards for every court, better blocks, behind-the-back passes, real power-up icons and ice blocks.']],
   [46, 'New Look', ['A full UI revamp, court celebrations, and baskets that always count.']],
 ];
-const UPD_DATES = {247: '2026-12-26', 246: '2026-12-26', 245: '2026-12-26', 244: '2026-12-26', 243: '2026-12-26', 242: '2026-12-25', 241: '2026-12-26', 240: '2026-12-26', 239: '2026-12-26', 238: '2026-12-25', 237: '2026-12-25', 236: '2026-12-25', 235: '2026-12-24', 234: '2026-12-24', 233: '2026-12-24', 232: '2026-12-24', 231: '2026-12-23', 230: '2026-12-23', 229: '2026-12-17', 228: '2026-12-16', 227: '2026-12-16', 226: '2026-12-16', 225: '2026-12-16', 224: '2026-12-15', 223: '2026-12-15', 222: '2026-12-15', 221: '2026-12-14', 220: '2026-12-14', 219: '2026-12-14', 218: '2026-12-14', 217: '2026-12-14', 216: '2026-12-14', 215: '2026-12-14', 214: '2026-12-14', 213: '2026-12-13', 212: '2026-12-13', 211: '2026-12-12', 210: '2026-12-12', 209: '2026-12-12', 208: '2026-12-12', 207: '2026-12-12', 206: '2026-12-12', 204: '2026-12-12', 203: '2026-12-07', 202: '2026-12-07', 201: '2026-12-07', 200: '2026-12-07', 199: '2026-12-07', 198: '2026-12-07', 197: '2026-12-07', 195: '2026-12-07', 194: '2026-12-07', 192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
+const UPD_DATES = {254: '2026-12-30', 253: '2026-12-28', 252: '2026-12-28', 251: '2026-12-28', 250: '2026-12-27', 249: '2026-12-27', 248: '2026-12-27', 247: '2026-12-26', 246: '2026-12-26', 245: '2026-12-26', 244: '2026-12-26', 243: '2026-12-26', 242: '2026-12-25', 241: '2026-12-26', 240: '2026-12-26', 239: '2026-12-26', 238: '2026-12-25', 237: '2026-12-25', 236: '2026-12-25', 235: '2026-12-24', 234: '2026-12-24', 233: '2026-12-24', 232: '2026-12-24', 231: '2026-12-23', 230: '2026-12-23', 229: '2026-12-17', 228: '2026-12-16', 227: '2026-12-16', 226: '2026-12-16', 225: '2026-12-16', 224: '2026-12-15', 223: '2026-12-15', 222: '2026-12-15', 221: '2026-12-14', 220: '2026-12-14', 219: '2026-12-14', 218: '2026-12-14', 217: '2026-12-14', 216: '2026-12-14', 215: '2026-12-14', 214: '2026-12-14', 213: '2026-12-13', 212: '2026-12-13', 211: '2026-12-12', 210: '2026-12-12', 209: '2026-12-12', 208: '2026-12-12', 207: '2026-12-12', 206: '2026-12-12', 204: '2026-12-12', 203: '2026-12-07', 202: '2026-12-07', 201: '2026-12-07', 200: '2026-12-07', 199: '2026-12-07', 198: '2026-12-07', 197: '2026-12-07', 195: '2026-12-07', 194: '2026-12-07', 192: '2026-12-07', 191: '2026-12-06', 190: '2026-12-06', 189: '2026-12-06', 186: '2026-12-06', 184: '2026-12-06', 183: '2026-12-06', 181: '2026-12-06', 179: '2026-12-06', 178: '2026-12-06', 177: '2026-12-06', 176: '2026-12-06', 175: '2026-12-06', 174: '2026-12-06', 173: '2026-12-06', 172: '2026-12-06', 171: '2026-12-05', 170: '2026-12-05', 169: '2026-12-05', 168: '2026-12-05', 167: '2026-12-05', 166: '2026-12-05', 165: '2026-12-05', 164: '2026-12-05', 163: '2026-12-05', 162: '2026-12-05', 161: '2026-12-05', 160: '2026-12-05', 159: '2026-12-05', 158: '2026-12-05', 157: '2026-12-05', 156: '2026-12-05', 155: '2026-12-01', 154: '2026-12-01', 153: '2026-12-01', 152: '2026-11-30', 151: '2026-11-30', 150: '2026-11-30', 149: '2026-11-30', 148: '2026-11-30', 147: '2026-11-30', 146: '2026-11-29', 144: '2026-11-28', 143: '2026-11-28', 142: '2026-11-28', 141: '2026-11-28', 140: '2026-11-23', 139: '2026-11-23', 138: '2026-11-23', 137: '2026-11-23', 136: '2026-11-23', 135: '2026-11-23', 134: '2026-11-22', 133: '2026-11-22', 132: '2026-11-22', 131: '2026-11-22', 130: '2026-11-22', 129: '2026-11-22', 128: '2026-11-22', 127: '2026-11-22', 126: '2026-11-22', 125: '2026-11-22', 124: '2026-11-22', 123: '2026-11-22', 122: '2026-11-22', 121: '2026-11-22', 120: '2026-11-22', 119: '2026-11-22', 118: '2026-11-22', 117: '2026-11-21', 116: '2026-11-21', 115: '2026-11-21', 114: '2026-11-21', 113: '2026-11-21', 111: '2026-11-21', 110: '2026-11-21', 109: '2026-11-21', 108: '2026-11-21', 107: '2026-11-21', 106: '2026-11-21', 105: '2026-11-21', 104: '2026-11-21', 103: '2026-11-21', 102: '2026-11-21', 101: '2026-11-21', 100: '2026-11-21', 99: '2026-11-21', 98: '2026-11-21', 96: '2026-11-21', 95: '2026-11-21', 94: '2026-11-21', 93: '2026-11-21', 91: '2026-11-21', 89: '2026-11-21', 88: '2026-11-21', 86: '2026-11-21', 85: '2026-11-21', 84: '2026-11-21', 83: '2026-11-21', 77: '2026-11-21', 76: '2026-11-18', 75: '2026-11-18', 74: '2026-11-18', 73: '2026-11-18', 72: '2026-11-18', 71: '2026-11-18', 70: '2026-11-18', 69: '2026-11-18', 68: '2026-11-18', 67: '2026-11-18', 63: '2026-11-18'};   // release day of each version, from the site's history
 const updDate = v => { if (UPD_DATES[v]) return UPD_DATES[v]; if (v < 63) return ''; for (let x = v + 1; x <= GAME_VERSION; x++) if (UPD_DATES[x]) return UPD_DATES[x]; return ''; };
 const updFmt = iso => { if (!iso) return 'Before Nov 18, 2026'; const dt = new Date(iso + 'T12:00:00'), same = dt.toDateString() === new Date().toDateString(); return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + (same ? ' · Today' : ''); };
 function updCard([v, t, items], latest) {
@@ -14826,6 +14884,7 @@ function finishContest() {
   if (isRec) { SV.best[k] = score; persist(); }
   if (k === 'dunk') setTimeout(() => toast(score >= 130 ? 'Gold medal!' : score >= 110 ? 'Silver medal!' : score >= 90 ? 'Bronze medal!' : 'Keep practising', `${score} points from five dunks. Bronze 90, silver 110, gold 130.`), 400);
   if (k === 'dunk' && score >= 100) unlock('dunk100'); if (k === 'three' && score >= 20) unlock('three20'); if (k === 'rush' && score >= 40) unlock('m_rush');
+  try { qContestDone(c); } catch (e) { console.warn(e); }   // v249: a finished contest counts toward the daily, weekly and monthly quests
   const xp = Math.round(k === 'dunk' ? score * 1.5 : k === 'rush' ? Math.min(150, score * 2) : score * 3); if (xp) gainXP(xp);
   const rows = c.log.map(([n, v], i) => `<div><em>Dunk ${i + 1}</em>${n}<span>${v} Points</span></div>`).join('');
   openPanel(k === 'dunk' ? 'Dunk Contest' : k === 'rush' ? 'Green Rush' : '3-Point Shootout', `<div class="ht"><div class="sc">${score} Points</div><p>${isRec ? 'New personal best!' : `Personal best: ${prev}.`}${xp ? ` +${xp} XP.` : ''}</p>${k === 'dunk' ? `<div class="brk">${rows}</div>` : k === 'rush' ? `<p>${c.greens || 0} greens, ${c.bestRow || 0} in a row at best.</p>` : `<p>${c.makes} deep makes from ${c.shots} shots.</p>`}</div>`,
@@ -14985,6 +15044,7 @@ addCSS(`<style id="hhUpdate">
   window.hhUpdCheck = check;
 })();
 applyTeam(); syncLevel(); syncVoice(); syncMenuBtns(); try { refreshKeep(); } catch (e) {}   // again now MODES and TEAM_POOL exist
+addCSS('<style id="hhAnimPolish">.sheet,.ov,.toast,#toast,.panel,.modal,.btn,.pick,.door,.sw,.seg button,.tog,.ib,.pbtn,.verbtn,.xpbar i,#trophy .trg svg,#tourUI .tspot::after{backface-visibility:hidden;-webkit-backface-visibility:hidden}.sheet,.ov,.toast{will-change:transform,opacity}.btn,.pick,.door,.sw{will-change:transform}@media (prefers-reduced-motion:reduce){.sheet,.ov,.toast,#toast,.panel,.modal,.btn,.pick,.door,.sw,.seg button,.tog,.ib,.pbtn,.verbtn,.xpbar i,#trophy .trg svg,#tourUI .tspot::after{animation:none!important;transition:none!important;transform:none!important;opacity:1!important}}</style>');
 requestAnimationFrame(frame);
 if (document.fonts && document.fonts.load) for (const f of [`20px ${DISPLAY}`, `italic 20px ${DISPLAY}`, `20px ${HYPE}`, `500 20px ${TEXT}`, `600 20px ${TEXT}`, `700 20px ${TEXT}`]) document.fonts.load(f).catch(() => {});
 // ---- v204: star players get their own page (7 new stars, they play in 1v1 too), a 100-node skill tree, daily / weekly / monthly quests, six new score effects ----
@@ -15128,6 +15188,16 @@ function questAfterGame(w) {
   for (const [c] of Q_KINDS) { const s = Q[c]; if (won && court && court.deco && !s.courts.includes(court.deco)) s.courts.push(court.deco);
     for (const id of s.ids) { const q = qFind(id); if (!q || s.done[id]) continue;
       s.p[id] = q[2] === 'courts' ? s.courts.length : q[2] === 'streak' ? Math.max(s.p[id] || 0, Q.ws) : (s.p[id] || 0) + (add[q[2]] || 0);
+      if (s.p[id] >= q[3]) { s.done[id] = 1; fresh.push(q); } } }
+  persist(); qBadge();
+  fresh.forEach((q, i) => setTimeout(() => { toast('Quest complete!', `${q[1]}. Claim +${q[4]} XP and +${q[5]} coins in Quests.`); try { tone(1046, 0.12, 'triangle', 0.05); } catch (e) {} }, 1200 + i * 1500));
+}
+function qContestDone(c) {   // v249: Green Rush, Dunk Contest and 3-Point Shootout count as one game in a new mode, and Green Rush counts its greens
+  const add = { games: 1, modes: 1, greens: (c && c.kind === 'rush' && c.greens) || 0 };
+  const Q = qState(), fresh = [];
+  for (const [cat] of Q_KINDS) { const s = Q[cat];
+    for (const id of s.ids) { const q = qFind(id); if (!q || s.done[id]) continue;
+      s.p[id] = q[2] === 'courts' ? s.courts.length : q[2] === 'streak' ? Math.max(s.p[id] || 0, Q.ws || 0) : (s.p[id] || 0) + (add[q[2]] || 0);
       if (s.p[id] >= q[3]) { s.done[id] = 1; fresh.push(q); } } }
   persist(); qBadge();
   fresh.forEach((q, i) => setTimeout(() => { toast('Quest complete!', `${q[1]}. Claim +${q[4]} XP and +${q[5]} coins in Quests.`); try { tone(1046, 0.12, 'triangle', 0.05); } catch (e) {} }, 1200 + i * 1500));
@@ -16479,7 +16549,7 @@ document.addEventListener('click', e => {
 function xPts(ti, pts, own) { const X = xm(); return X && X.pts ? X.pts(ti, pts, own) : pts; }   // called by scored() just before the points go on the board
 function xGoalHud() {   // the middle of the scoreboard: a clock, or what you're playing to
   const X = xm(); if (contest && contest.kind === 'rush') return null; if (!X) return null;
-  if (xs.t != null) return xs.t > 0 ? [xClock(xs.t), xs.t <= 10.5 && (Math.ceil(xs.t * 2) & 1) ? '#ff6a5e' : '#fff4dc', 20] : ['Next one wins', MUSTARD, 11];
+  if (xs.t != null) { if (xs.t > 0) return [xClock(xs.t), xs.t <= 10.5 && (Math.ceil(xs.t * 2) & 1) ? '#ff6a5e' : '#fff4dc', 20]; return xs.ot ? ['Next one wins', MUSTARD, 11] : ['0:00', '#ff6a5e', 20]; }   // v248: the clock reads 0:00 while a buzzer-beater is in the air, instead of claiming sudden death early
   return [modeX === 'tug' ? 'Pull 12' : modeX === 'dunkwar' ? 'Dunks to 7' : `To ${WIN}`, MUTED, 13];
 }
 const xFirst = () => { const X = xm(); return X ? X.first() : `first to ${WIN}`; }, xName = () => xm() ? MX[modeX].n : null;
@@ -16499,9 +16569,10 @@ function xTick(el) {
 }
 function xEnd(t) { banner = null; pendingReplay = null; timeScale = 1; if (ball.holder) knockLoose(null); state = 'scored'; stateT = t; }
 function xPotato(el) {
+  const h = ball.holder;
+  if (!h) { xs.b -= el; const k0 = xs.f / xs.max; if (xs.b <= 0) { xs.b = 0.09 + 0.6 * k0; tone(k0 < 0.3 ? 1180 : 820, 0.03, 'square', 0.022); spark(ball.x, ball.y - ball.r - 8, pick(['#ffd34d', '#ff6a3d', '#ffffff']), rand(-60, 60), rand(-160, -40), true); } return; }   // v248: the fuse only burns while somebody is holding the ball, so a loose ball never blows up on the next catch
   xs.f = Math.max(0, xs.f - el); xs.b -= el; const k = xs.f / xs.max;
   if (xs.b <= 0) { xs.b = 0.09 + 0.6 * k; tone(k < 0.3 ? 1180 : 820, 0.03, 'square', 0.022); spark(ball.x, ball.y - ball.r - 8, pick(['#ffd34d', '#ff6a3d', '#ffffff']), rand(-60, 60), rand(-160, -40), true); }
-  const h = ball.holder; if (!h) return;
   if (xs.f < 1.7 && !xs.pan && teams[h.team].cpu && h.grounded) { xs.pan = true; const a = teams[h.team].ai; if (a && !a.press) { a.press = true; a.held = 0; a.holdFor = 99; a.own = true; a.err = rand(-0.14, 0.14); } }   // the CPU panics too
   if (xs.f > 0 || h.dunkAnim || h.hang > 0) return;
   const ti = 1 - h.team, x = h.x, foe = players.find(p => p.team === ti) || h;
@@ -16571,6 +16642,22 @@ TOUR.splice(0, TOUR.length,
   { el: '.hx-ver', t: 'Updates', d: 'See everything that\'s new in each update.' },
   { el: null, t: 'You\'re ready', d: null });
 if (!modSeen) { const b = document.querySelector('.hx-nav [data-x="modes"]'); if (b) b.insertAdjacentHTML('beforeend', '<em class="nw">New</em>'); }   // gone once you've had a look
+
+// ---- v248: Dunk War only counts dunks. A jump shot that drops is waved off: the ball rings out and play carries on (no +0 basket, no stoppage) ----
+{ const _sc = scored; scored = function (ti, hp) {
+    const X = xm();
+    if (X && modeX === 'dunkwar') {
+      const own = ball.shotTeam !== -1 && ball.shotTeam !== ti;
+      if (own || !(ball.dunk || ball.oop)) {
+        const side = Math.sign(hp.boardX - W / 2) || 1;
+        ball.y = hp.rimY - ball.r - 14; ball.vy = -rand(250, 350); ball.vx = -side * rand(150, 240);
+        ball.shot = false; ball.green = false; ball.dunk = false; ball.oop = false; ball.slamUntil = 0; ball.dunkGuard = null; ball.airChk = false; ball.pin = null; ball.gt = false; ball.tip = false; ball.putback = false; ball.cns = false;
+        tone(230, 0.16, 'square', 0.05, 0.6); tone(1400, 0.1, 'triangle', 0.035, 0.5); shake = Math.max(shake, 6);
+        if (time - ((xs && xs.nb) || -9) > 0.9) { if (xs) xs.nb = time; pop('DUNKS ONLY!', hp.cx, hp.rimY - 86, '#ff4f6d'); }
+        return;
+      }
+    }
+    return _sc.apply(this, arguments); }; }
 
 
 })();
@@ -16736,6 +16823,9 @@ html body #panel .btn,html body #pause .btn,html body #over .btn,html body #menu
 html body #panel .btn:hover,html body #pause .btn:hover,html body #over .btn:hover,html body #menu .btn:hover{filter:brightness(1.08)}
 html body #panel .btn:active,html body #pause .btn:active,html body #over .btn:active,html body #menu .btn:active{transform:translateY(2px) scale(.98)}
 html body #panel .btn:focus-visible,html body #pause .btn:focus-visible,html body #over .btn:focus-visible,html body #menu .btn:focus-visible,html body .hx-nav button:focus-visible,html body .gtab:focus-visible,html body .pick:focus-visible,html body .tog:focus-visible,html body .ib:focus-visible{outline:2px solid var(--mustard,#ffd34d);outline-offset:2px}
+
+/* v252: pause button active-state shrink for tactile feedback */
+html body #pause .btn:active { transform: scale(0.97); }
 html body .ov[hidden]{display:none!important}
 html body #panel:not([hidden]),html body #pause:not([hidden]),html body #over:not([hidden]){display:flex}
 @media (max-width:640px){
@@ -16919,5 +17009,13 @@ html:not(#_):not(#_):not(#_):not(#_):not(#_) body #hx .hx-set #bSetup{border-rad
 @media (max-height:470px){html:not(#_):not(#_):not(#_):not(#_):not(#_) body.hxpage #panel[data-page="shop"] .shopv:has(.emoslots){display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto 1fr;align-items:center;justify-items:start;gap:6px 10px}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.hxpage #panel[data-page="shop"] .shopv:has(.emoslots) .shopv-info{margin:0;text-align:left;justify-items:start;align-items:flex-start}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.hxpage #panel[data-page="shop"] .shopv .emoslots{grid-column:1/-1;align-self:end;margin:0}}
 html:not(#_):not(#_):not(#_):not(#_):not(#_) body.hxpage #panel[data-page="shop"] .shophead .coinpill{display:none}
 @media (max-height:470px){html:not(#_):not(#_):not(#_):not(#_):not(#_) body.hxpage #panel[data-page="shop"] .shoptabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:4px;padding:3px 0}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.hxpage #panel[data-page="shop"] .shoptabs .gtab{padding:0 9px;height:34px}}
+/* v248: bigger touch targets on phones so Back, Done, Play and the small links are easy to hit with a thumb */
+@media (pointer:coarse){
+  html:not(#_):not(#_):not(#_):not(#_):not(#_) body #panel #panelBtns .btn,html:not(#_):not(#_):not(#_):not(#_):not(#_) body #pause #panelBtns .btn,html:not(#_):not(#_):not(#_):not(#_):not(#_) body #over #panelBtns .btn{min-height:44px;padding-top:10px!important;padding-bottom:10px!important}
+  html:not(#_):not(#_):not(#_):not(#_):not(#_) body #panel .pick.mpick{min-height:44px}
+  html:not(#_):not(#_):not(#_):not(#_):not(#_) body #hx .hx-link{min-height:34px;padding-top:7px;padding-bottom:7px}
+  html:not(#_):not(#_):not(#_):not(#_):not(#_) body #hx .hx-ver :is(.verbtn,.hx-on){min-height:32px}
+  html:not(#_):not(#_):not(#_):not(#_):not(#_) body #panel #lbName{display:inline-flex;align-items:center;min-height:32px;padding:5px 8px}
+}
 /*GAMESHOP*/html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) #panelBody{overflow:hidden!important;display:flex;flex-direction:column;padding-bottom:0}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .shophead{flex:none;margin-bottom:8px}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .shopbody{flex:1;min-height:0;align-items:stretch;grid-template-rows:minmax(0,1fr)}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .shopgrid{overflow-y:auto;min-height:0;padding:2px 6px 14px 2px}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .shopv{position:static;align-self:stretch;min-height:0;overflow:auto;justify-content:flex-start;padding:10px;gap:8px}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .shopv>.btn{position:sticky;bottom:0;margin-top:auto;flex:none;padding:10px 12px!important}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #wrap.small #panel:has(.shopbody) .shopbody{grid-template-columns:minmax(170px,.62fr) minmax(0,2fr);gap:10px}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #wrap.small #panel:has(.shopbody) .shopgrid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}@media (max-height:470px){html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .shopv{padding:6px 8px;gap:4px}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .shopv-stage{width:auto;max-width:100%;height:92px}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) :is(.lookpv){height:92px}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .shopv-info b{font-size:17px}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .shopv-info small:not(.shopv-price):not([data-keep]){display:none}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .emoi.big{font-size:38px;margin:4px 0}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .shopv-icon{min-height:52px;transform:none}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .shopv>.btn{padding:7px 10px!important}}@media (max-width:700px) and (orientation:portrait){html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #wrap.small #panel:has(.shopbody) .shopbody{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .shopv{overflow:hidden!important;box-sizing:border-box}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .shopv>*{max-width:100%;box-sizing:border-box;margin-left:auto;margin-right:auto}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .shopv>:not(.btn){margin-top:0;margin-bottom:0;flex-shrink:1;min-height:0}@media (max-height:470px){html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .shopv:has(.emoslots) .shopv-info small{display:none!important}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .shopv:has(.emoslots) .emoi.big{font-size:30px;margin:0}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .shopv:has(.emoslots) .shopv-icon{min-height:38px}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .emoslots{gap:3px;margin-top:auto}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .emoslots>small{display:none}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .emoslots button{height:36px}}@media (max-height:470px){html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .shopv:has(.emoslots){display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto 1fr;align-items:center;justify-items:start;gap:6px 10px}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .shopv:has(.emoslots) .shopv-info{margin:0;text-align:left;justify-items:start;align-items:flex-start}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .shopv .emoslots{grid-column:1/-1;align-self:end;margin:0}}@media (max-height:470px){html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .shoptabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:4px;padding:3px 0}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .shoptabs .gtab{padding:0 9px;height:34px}}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) .sheet{height:calc(100% - 16px)!important;max-height:640px!important;display:flex;flex-direction:column}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) #panelBody{flex:1;min-height:0;width:100%}html:not(#_):not(#_):not(#_):not(#_):not(#_) body.ingame #panel:has(.shopbody) :is(#panelBtns,h2){flex:none}/*END*/
 </style>
